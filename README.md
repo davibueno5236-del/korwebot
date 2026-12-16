@@ -5,7 +5,7 @@
 O **KorweBot** é um assistente pessoal de inteligência artificial para **Android e web**, com conversa por texto e voz, memória, histórico de conversas, modo de programação/criação e o **Modo Tecnologia**, uma interface futurística controlada por voz.
 
 **Site oficial:** https://korwebot.vercel.app  
-**Versão atual:** **1.0.209** (Android e web na mesma versão)
+**Versão atual:** **1.0.210** (Android e web na mesma versão)
 
 ## Como usar
 
@@ -48,4 +48,4 @@ Encontrou um bug ou tem uma sugestão? Use **Pedir ajuda / feedback** dentro do 
 ## Links
 
 - Site oficial, versão web e download Android: https://korwebot.vercel.app
-- Versão atual: **1.0.209**
+- Versão atual: **1.0.210**
