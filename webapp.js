@@ -4644,7 +4644,7 @@
     return cloudIdToken().then(function(idToken){
       var body={action:"claim-owner",code:String(code||"").trim(),
         email:techTrialEmail(),deviceId:p?p.settings.deviceId:""};
-      if(idToken)body.idToken=idToken;if(extra)Object.assign(body,extra);
+      if(idToken)body.idToken=idToken;
       return fetch("/api/tech-trial",{method:"POST",
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify(body)});
