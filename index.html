@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KorweBot — Assistente de IA gratuito para Android e web</title>
+<meta name="description" content="KorweBot: assistente de IA gratuito para Android e web. Converse por voz, programe e analise imagens e arquivos, sem preencher nada ou com suas chaves.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:site_name" content="KorweBot">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:title" content="KorweBot — Assistente de IA gratuito para Android e web">
+<meta property="og:description" content="KorweBot: assistente de IA gratuito para Android e web. Converse por voz, programe e analise imagens e arquivos, sem preencher nada ou com suas chaves.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://korwebot.pages.dev/assets/logo_mark.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="720">
+<meta property="og:image:height" content="720">
+<meta property="og:image:alt" content="Logo do KorweBot">
+<meta property="og:url" content="https://korwebot.pages.dev/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="KorweBot — Assistente de IA gratuito para Android e web">
+<meta name="twitter:description" content="KorweBot: assistente de IA gratuito para Android e web. Converse por voz, programe e analise imagens e arquivos, sem preencher nada ou com suas chaves.">
+<meta name="twitter:image" content="https://korwebot.pages.dev/assets/logo_mark.png">
+<meta name="twitter:image:alt" content="Logo do KorweBot">
+<meta name="theme-color" content="#090510">
+<meta name="google-site-verification" content="Zu4HBK_YpUb_nSBWJ76x8nBO4V7Fb8XxUCvz1B6NBo4">
+<meta name="msvalidate.01" content="4778E47033EBFACC461B38C732A72B8A">
+<link rel="canonical" href="https://korwebot.pages.dev/">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://korwebot.pages.dev/#website","url":"https://korwebot.pages.dev/","name":"KorweBot","inLanguage":["pt-BR","en","es","ko","fr","de","it","ja","zh","ar","hi","ru","tr","nl","pl","sv","id","vi","th","uk"],"description":"Site oficial do KorweBot, assistente pessoal de IA para Android e web."},{"@type":"SoftwareApplication","@id":"https://korwebot.pages.dev/#app","name":"KorweBot","applicationCategory":"UtilitiesApplication","operatingSystem":"Android, Web","url":"https://korwebot.pages.dev/","downloadUrl":"https://korwebot.pages.dev/downloads.html","image":"https://korwebot.pages.dev/assets/logo_mark.png","softwareVersion":"1.0.231","inLanguage":["pt-BR","en","es","ko","fr","de","it","ja","zh","ar","hi","ru","tr","nl","pl","sv","id","vi","th","uk"],"isAccessibleForFree":true,"description":"Assistente pessoal de IA gratuito para Android e web: conversa por texto e voz, programação, memória, análise de imagens e arquivos, sem preencher nada ou com suas próprias chaves de API.","featureList":["Conversa por texto e voz","Modelos Gemini gratuitos no servidor","Claude, Gemini, Groq, ChatGPT e Muse com chaves próprias","Memória e perfil","Análise de imagens e arquivos","Criação de arquivos e ZIP","Versão web para PC e celular"],"offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"}},{"@type":"FAQPage","@id":"https://korwebot.pages.dev/#perguntas","mainEntity":[{"@type":"Question","name":"O que é o KorweBot?","acceptedAnswer":{"@type":"Answer","text":"O KorweBot é um assistente pessoal de IA para Android e web. Ele conversa por texto e voz, ajuda a programar e criar, guarda memória, analisa imagens e arquivos e cria arquivos para baixar."}},{"@type":"Question","name":"O KorweBot é grátis?","acceptedAnswer":{"@type":"Answer","text":"Sim: no modo servidor você conversa sem preencher nada e sem limite de mensagens do KorweBot. Como o servidor é compartilhado, em horários de muito uso ele pode ficar lento ou temporariamente indisponível. Os planos Plus e Mega Plus são opcionais e dão vozes ilimitadas no app durante o período contratado e conversa prioritária; ElevenLabs/Cartesia só funcionam com suas próprias chaves."}},{"@type":"Question","name":"Preciso de uma chave de API para usar?","acceptedAnswer":{"@type":"Answer","text":"Não. Comece pelo servidor KorweBot, sem preencher nada. Se quiser, use suas próprias chaves para acessar Muse, Claude, Gemini, Groq e ChatGPT num só lugar."}},{"@type":"Question","name":"Funciona no PC e no celular?","acceptedAnswer":{"@type":"Answer","text":"Sim. No Android, baixe o APK direto deste site oficial (o KorweBot não está na Play Store). No PC e no celular, use a versão web no navegador, sem instalar nada; o instalável para Windows vem futuramente."}},{"@type":"Question","name":"Onde ficam minhas chaves e conversas?","acceptedAnswer":{"@type":"Answer","text":"Com suas chaves, elas ficam salvas no seu aparelho ou navegador. No modo servidor, suas mensagens e anexos passam pelo servidor até a IA para gerar a resposta. Veja os detalhes na página de segurança e privacidade."}}]}]}</script>
+<link rel="icon" type="image/png" href="assets/logo_mark.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="site">
+  <div class="wrap nav">
+    <a class="brand" href="index.html"><img src="assets/logo_mark.png" alt="Logo do KorweBot" width="40" height="40">KorweBot</a>
+    <nav aria-label="Principal">
+      <a href="#recursos">Recursos</a>
+      <a href="#modo-tecnologia">Modo tecnologia</a>
+      <a href="downloads.html">Downloads</a>
+      <a href="#seguranca">Segurança</a>
+      <a href="#perguntas">Perguntas frequentes</a>
+      <a href="#ajuda">Ajuda</a>
+      <a class="btn small primary" href="app.html">Abrir na web</a>
+    </nav>
+  </div>
+</header>
+
+<main id="conteudo">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="eyebrow">Assistente pessoal de IA<span class="beta-badge">Versão de teste</span></p>
+        <h1>Converse, crie e programe com o KorweBot</h1>
+        <p class="lead">Um assistente de IA para conversar, criar e programar. Comece na hora, sem preencher nada,
+          ou use suas próprias chaves para ter todas as IAs. No Android, no PC e no navegador.</p>
+        <p class="beta-note"><strong>Versão de teste.</strong> O KorweBot está em fase de teste e desenvolvimento. Recursos podem mudar e, ocasionalmente, algo pode não funcionar como esperado. Seu feedback ajuda a melhorar.</p>
+        <div class="hero-cta">
+          <a class="btn primary" data-android-download href="downloads.html">↓ Baixar o app</a>
+          <a class="btn" href="app.html">Abrir o KorweBot na web</a>
+        </div>
+        <p class="hero-note">Versão atual: <strong data-version>1.0.231</strong> · Download direto do site oficial — o KorweBot não está na Play Store.</p>
+      </div>
+      <div class="phone" aria-hidden="true">
+        <div class="bar"><img src="assets/logo_mark.png" alt="Logo do KorweBot" width="40" height="40">KorweBot</div>
+        <div class="bubble user">Monte um plano de estudos de 2 semanas pra mim</div>
+        <div class="bubble bot">Claro! Vou dividir por dias, com revisão espaçada e pausas. Quer que eu salve na sua memória?</div>
+        <div class="chips"><span class="chip on">Chat / Padrão</span><span class="chip">Programação / Criar</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="recursos">
+    <div class="wrap">
+      <h2>Recursos</h2>
+      <p class="sub">Tudo o que o KorweBot faz — no app Android e na versão web deste site.</p>
+      <div class="grid">
+        <div class="card"><div class="ico"></div><h3>Vários modelos de IA</h3>
+          <p>Claude, Gemini, Groq, ChatGPT e Muse num só lugar, para quem usa as próprias chaves. Ou comece pelo servidor KorweBot, sem preencher nada.</p></div>
+        <div class="card"><div class="ico"></div><h3>Chat e Programação</h3>
+          <p>Modos Chat/Padrão e Programação/Criar, histórico de conversas, fixar chats importantes e respostas em Markdown com código.</p></div>
+        <div class="card"><div class="ico">●</div><h3>Voz</h3>
+          <p>No app Android: conversa por voz, respostas faladas e nome de chamada escolhido por você.</p></div>
+        <div class="card"><div class="ico"></div><h3>Memória e perfil</h3>
+          <p>Suas configurações e APIs ficam salvas no seu perfil. Ao entrar de novo na mesma conta, tudo volta como estava.</p></div>
+        <div class="card"><div class="ico"></div><h3>Web no PC e no celular</h3>
+          <p>Sem instalar nada: abra a versão web em tela cheia no computador ou com visual de app no celular.</p></div>
+        <div class="card"><div class="ico"></div><h3>Você no controle</h3>
+          <p>Com suas chaves, elas ficam no seu aparelho. Pelo servidor, você conversa sem preencher nada.</p></div>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="block alt" id="modo-tecnologia">
+    <div class="wrap">
+      <h2>Modo tecnologia</h2>
+      <p class="sub">Veja como é o Modo tecnologia sem precisar executar: uma interface futurista focada só em conversa por voz, com a bola azul no centro, a silhueta girando e painéis animados espalhados pela tela. Para usar, abra Configurações e ligue o Modo tecnologia.</p>
+      <p class="tech-pc-only" style="font-size:1.15rem;font-weight:700;border:2px solid currentColor;border-radius:12px;padding:14px 16px;margin:16px 0">O Modo Tecnologia funciona na versão web para computador. No celular, use o chat completo com conversa por voz.</p>
+      <p class="tech-pc-only" style="font-size:1.15rem;font-weight:700;border:2px solid currentColor;border-radius:12px;padding:14px 16px;margin:16px 0">Tocar música também é na versão web para computador. No celular não toca música — suas músicas salvas ficam guardadas na sua conta para usar no computador.</p>
+      <figure class="tech-shot tech-shot-main">
+        <a href="assets/modo-tecnologia-pc.jpg" target="_blank" rel="noopener noreferrer">
+          <picture>
+            <source srcset="assets/modo-tecnologia-pc.webp" type="image/webp">
+            <img src="assets/modo-tecnologia-pc.jpg" alt="Foto real do Modo tecnologia do KorweBot no PC: bola azul no centro, silhueta à esquerda e painéis de horário, sistema, sinal, medidores, clima, rede e globo" width="1600" height="899" loading="lazy">
+          </picture>
+        </a>
+        <figcaption>Foto real no PC/TV: muitos painéis e símbolos animados, bola azul central que se mexe com a sua voz e com a voz da IA, e opções espalhadas pela tela. Toque na imagem para ampliar.</figcaption>
+      </figure>
+      <div class="tech-shots">
+        <figure class="tech-shot">
+          <a href="assets/modo-tecnologia-paineis.jpg" target="_blank" rel="noopener noreferrer">
+            <picture>
+              <source srcset="assets/modo-tecnologia-paineis.webp" type="image/webp">
+              <img src="assets/modo-tecnologia-paineis.jpg" alt="Recorte da foto real: painéis da esquerda do Modo tecnologia, com horário, sistema, modelo de IA e sinal da internet" width="700" height="1078" loading="lazy">
+            </picture>
+          </a>
+          <figcaption>Painéis com informações úteis: horário, clima, sistema, modelo de IA, rede, energia e sinal. Dá para mover cada peça e travar com o cadeado.</figcaption>
+        </figure>
+        <figure class="tech-shot">
+          <a href="assets/modo-tecnologia-voz.jpg" target="_blank" rel="noopener noreferrer">
+            <picture>
+              <source srcset="assets/modo-tecnologia-voz.webp" type="image/webp">
+              <img src="assets/modo-tecnologia-voz.jpg" alt="Recorte da foto real: silhueta azul e bola central do Modo tecnologia, com opções espalhadas pela tela" width="980" height="750" loading="lazy">
+            </picture>
+          </a>
+          <figcaption>Só voz: o que você fala não aparece como texto na tela. Pedir um arquivo, código ou link faz ele aparecer animado na interface, para copiar ou baixar ali mesmo.</figcaption>
+        </figure>
+        <figure class="tech-shot">
+          <a href="assets/modo-tecnologia-direita.jpg" target="_blank" rel="noopener noreferrer">
+            <picture>
+              <source srcset="assets/modo-tecnologia-direita.webp" type="image/webp">
+              <img src="assets/modo-tecnologia-direita.jpg" alt="Recorte da foto real: painéis da direita do Modo tecnologia, com medidores, clima e rede/energia" width="678" height="780" loading="lazy">
+            </picture>
+          </a>
+          <figcaption>Medidores, clima e rede/energia também ficam na tela, junto das opções de configurações e ajuda.</figcaption>
+        </figure>
+      </div>
+      <div class="tech-steps">
+        <h3>Como entrar no Modo tecnologia</h3>
+        <ol>
+          <li>Abra o KorweBot na web pelo botão <strong>“Abrir na web”</strong> aqui do site.</li>
+          <li>Entre na sua conta ou toque em <strong>continuar sem login</strong>.</li>
+          <li>Abra <strong>Configurações</strong>.</li>
+          <li>Role a tela até a opção <strong>“Modo tecnologia”</strong> e toque nela.</li>
+          <li>Ligue a chave <strong>“Modo tecnologia”</strong>.</li>
+          <li>A interface muda na hora: toque na <strong>bola azul</strong> para falar.</li>
+        </ol>
+        <p>É a tela completa das fotos acima, na versão web para computador. No celular não tem Modo Tecnologia: use o chat completo com conversa por voz. Para sair, desligue a mesma chave em Configurações ou use <strong>“Sair do Modo tecnologia”</strong> na tela.</p>
+        <p><strong>Teste grátis de 48 horas:</strong> na primeira vez que você ativar o Modo Tecnologia, aparece um aviso e a contagem das 48 horas grátis começa ao confirmar — e continua correndo mesmo se você sair do modo. Depois do teste, o Modo Tecnologia fica nos planos Plus (R$ 14,90/semana) e Mega Plus (R$ 49,90/mês). O chat normal continua grátis.</p>
+        <p><a class="btn primary" href="app.html">Abrir na web no computador e entrar no Modo tecnologia</a></p>
+      </div>
+      <div class="grid">
+        <div class="card"><h3>Conversa só por voz</h3>
+          <p>Sem barra lateral e sem chat de texto nesse modo: você fala, a bola azul se mexe e a IA responde falando.</p></div>
+        <div class="card"><h3>Peças que você arruma</h3>
+          <p>Destrave o cadeado, arraste cada painel e botão para onde quiser e trave de novo para salvar do seu jeito.</p></div>
+        <div class="card"><h3>No celular, chat completo</h3>
+          <p>O Modo Tecnologia é só da versão web para computador. No celular, na web e no app Android, você usa o chat completo com conversa por voz.</p></div>
+      </div>
+      <p style="margin-top:20px"><a class="btn primary" href="app.html">Abrir o KorweBot na web</a>
+        <a class="btn" href="downloads.html">Baixar o app</a></p>
+    </div>
+  </section>
+
+  <section class="block" id="como-usar">
+    <div class="wrap">
+      <h2>Duas formas de usar</h2>
+      <p class="sub">Escolha a que combina com você — dá para trocar quando quiser, no app e na versão web.</p>
+      <div class="dl-grid">
+        <div class="dl-card">
+          <span class="badge">Para começar agora</span>
+          <h3>Servidor KorweBot</h3>
+          <p>Converse sem preencher nada, <strong>sem limite de mensagens do KorweBot</strong>.
+             Como o servidor é compartilhado, em horários de muito uso ele pode ficar lento ou temporariamente indisponível.
+             <strong>Divulgue e ganhe Plus grátis:</strong> compartilhe seu link de divulgação (em Apoiar o KorweBot, dentro do app/site) em posts, vídeos e anúncios. Cada pessoa nova que se cadastrar pelo seu link conta 1 ponto; com 5 pontos você ganha 1 mês de Plus grátis, liberado automaticamente, e divulgando mais ganha mais meses. Cadastros repetidos e autoindicação não contam. Conheça como o KorweBot surgiu em <a href="https://korwebot-historia.vercel.app">korwebot-historia.vercel.app</a>. Quem quiser pode assinar via Pix: Plus (R$ 14,90 por uma semana) ou Mega Plus (R$ 49,90 por um mês) dão vozes ilimitadas no app durante o período contratado e conversa prioritária quando a cota compartilhada aperta (muita gente usando ao mesmo tempo). ElevenLabs/Cartesia funcionam somente no modo Minhas chaves, com sua própria chave; limites e custos da sua conta nesses provedores continuam valendo. A conversa no servidor continua liberada para todos, com ou sem plano.</p>
+          <p><a class="btn primary" href="app.html">Começar a conversar</a></p>
+        </div>
+        <div class="dl-card">
+          <span class="badge">Mais completo</span>
+          <h3>Suas chaves de API</h3>
+          <p>Use todas as IAs — Muse, Claude, Gemini, Groq e ChatGPT — com as suas próprias chaves,
+             Suas chaves ficam guardadas no seu aparelho.</p>
+          <p data-android-download><a class="btn" href="downloads.html">Baixar o app</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block alt" id="downloads">
+    <div class="wrap">
+      <h2>Baixar o KorweBot</h2>
+      <p class="sub">Escolha sua plataforma. O app Android é baixado direto daqui, sem Play Store.</p>
+      <div class="dl-grid">
+        <div class="dl-card" data-android-download>
+          <span class="badge">Android · <span data-version>1.0.231</span></span>
+          <h3> App Android</h3>
+          <p>APK oficial, direto do site. Instale por cima da versão anterior para manter suas configurações.</p>
+          <p><a class="btn primary" data-download href="downloads/KorweBot1231.apk" download>Baixar APK <span data-version>1.0.231</span></a>
+             <a class="btn" href="downloads.html#android">Como instalar</a></p>
+        </div>
+        <div class="dl-card" data-app-installed hidden>
+          <span class="badge">Android · já instalado</span>
+          <h3> App Android</h3>
+          <p>O app KorweBot já está instalado neste aparelho, então não precisa baixar de novo.
+             Para atualizar, o próprio app avisa quando houver versão nova.</p>
+          <p><a class="btn primary" href="korwebot://open">Abrir o app KorweBot</a></p>
+        </div>
+        <div class="dl-card">
+          <span class="badge">Windows · web</span>
+          <h3> Windows / PC</h3>
+          <p>Por enquanto não há instalável para Windows: use a <strong>versão web em tela cheia</strong>, idêntica ao app.
+             O instalável para PC vem futuramente.</p>
+          <p><a class="btn primary" href="app.html">Usar no PC (web)</a></p>
+        </div>
+        <div class="dl-card" id="extensao-pc">
+          <span class="badge">PC · Chrome/Edge · grátis</span>
+          <h3>Extensão para PC</h3>
+          <p>Quer as mesmas vantagens no computador? Com a extensão companheira, <strong>grátis e opcional</strong>,
+             a IA navega e age em sites <strong>com a sua autorização</strong> e envia mensagem no WhatsApp Web
+             depois de confirmar a pessoa e o texto e você dizer “autorizo”. Nada é feito sem autorização:
+             ela recusa senhas e pede confirmação antes de ações importantes.</p>
+          <p><a class="btn primary" href="downloads/KorweBotExtensao.zip" download>Baixar extensão para PC</a>
+             <a class="btn" href="downloads.html#extensao">Como instalar</a></p>
+          <p>Instalação rápida: baixe o ZIP, extraia a pasta, abra <strong>chrome://extensions</strong> ou
+             <strong>edge://extensions</strong>, ative o modo de desenvolvedor, clique em
+             <strong>“Carregar sem compactação”</strong>, escolha a pasta e autorize no KorweBot.
+             Não apague a pasta extraída enquanto a extensão estiver instalada. Atualização 1.0.114 da extensão (aviso de contato principal mais rápido, em segundos, inclusive mandar mensagem para si mesmo com o próprio número marcado como principal): em Configurações &gt; Contatos do WhatsApp você marca contatos principais e, no Modo Tecnologia com o WhatsApp Web aberto e logado em outra aba, ela avisa por voz em segundos quando um deles mandar mensagem nova, sem abrir, responder ou marcar como lida. Depois de atualizar, recarregue também a aba do WhatsApp Web. Também continua o Google seguro: pedindo “adicione a conta nome@gmail.com no Google”, ela preenche só o e-mail e para na tela da senha — nunca digita, lê ou guarda senha. Quem já tinha a extensão deve baixar o ZIP novo, substituir o conteúdo da pasta (sem apagar a pasta), recarregar em edge://extensions ou chrome://extensions e conferir se a autorização continua ligada no popup.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="seguranca">
+    <div class="wrap">
+      <h2>Segurança e privacidade</h2>
+      <p class="sub">O KorweBot foi feito para suas chaves e conversas ficarem com você.</p>
+      <div class="grid">
+        <div class="card"><h3>Chaves só no seu aparelho</h3>
+          <p>Se você usar suas chaves, elas ficam salvas localmente (celular ou navegador). No modo servidor, nenhuma chave sua é pedida.</p></div>
+        <div class="card"><h3>Download direto e oficial</h3>
+          <p>Sem Play Store: baixe somente deste site. O app avisa quando há versão nova e você atualiza por aqui.</p></div>
+        <div class="card"><h3>Backup cifrado por senha</h3>
+          <p>Exporte suas configurações num arquivo cifrado com senha e importe em outro aparelho, sem perder suas APIs.</p></div>
+        <div class="card"><h3>Visitante sem login</h3>
+          <p>Use sem criar conta. Se criar, seu perfil restaura APIs e configurações ao voltar à mesma conta.</p></div>
+      </div>
+      <p style="margin-top:20px"><a href="privacidade.html">Ler a página completa de segurança e privacidade →</a></p>
+    </div>
+  </section>
+
+
+  <section class="block" id="elogios" hidden>
+    <div class="wrap">
+      <h2>O que as pessoas estão dizendo</h2>
+      <p class="sub" id="elogios-media"></p>
+      <div class="grid" id="elogios-grid"></div>
+    </div>
+  </section>
+
+  <section class="block" id="perguntas">
+    <div class="wrap">
+      <h2>Perguntas frequentes</h2>
+      <p class="sub">Respostas rápidas sobre o assistente de IA KorweBot, o app Android e a versão web.</p>
+      <div class="grid">
+        <div class="card"><h3>O que é o KorweBot?</h3>
+          <p>O KorweBot é um assistente pessoal de IA para Android e web. Ele conversa por texto e voz, ajuda a programar e criar, guarda memória, analisa imagens e arquivos e cria arquivos para baixar.</p></div>
+        <div class="card"><h3>O KorweBot é grátis?</h3>
+          <p>Sim: no modo servidor você conversa sem preencher nada e sem limite de mensagens do KorweBot. Como o servidor é compartilhado, em horários de muito uso ele pode ficar lento ou temporariamente indisponível. Os planos Plus e Mega Plus são opcionais e dão vozes ilimitadas no app durante o período contratado e conversa prioritária; ElevenLabs/Cartesia só funcionam com suas próprias chaves.</p></div>
+        <div class="card"><h3>Preciso de uma chave de API para usar?</h3>
+          <p>Não. Comece pelo servidor KorweBot, sem preencher nada. Se quiser, use suas próprias chaves para acessar Muse, Claude, Gemini, Groq e ChatGPT num só lugar.</p></div>
+        <div class="card"><h3>Funciona no PC e no celular?</h3>
+          <p>Sim. No Android, baixe o APK direto deste site oficial (o KorweBot não está na Play Store). No PC e no celular, use a versão web no navegador, sem instalar nada; o instalável para Windows vem futuramente.</p></div>
+        <div class="card"><h3>Onde ficam minhas chaves e conversas?</h3>
+          <p>Com suas chaves, elas ficam salvas no seu aparelho ou navegador. No modo servidor, suas mensagens e anexos passam pelo servidor até a IA para gerar a resposta. Veja os detalhes na página de segurança e privacidade.</p></div>
+      </div>
+      <p style="margin-top:20px"><a class="btn primary" href="downloads.html">Baixar o app</a>
+        <a class="btn" href="app.html">Abrir o KorweBot na web</a>
+        <a class="btn" href="privacidade.html">Segurança e privacidade</a></p>
+    </div>
+  </section>
+
+  <section class="block alt" id="ajuda">
+    <div class="wrap">
+      <h2>Ajuda, feedback e denúncia</h2>
+      <p class="sub">Teve uma dificuldade, achou um bug, quer mandar um feedback ou fazer uma denúncia?
+        Para dificuldades, você pode receber uma resposta agora; nos outros casos, envie para o desenvolvedor.</p>
+      <form class="help" id="help-form" novalidate>
+        <div class="field">
+          <label for="help-type">Tipo</label>
+          <select id="help-type" required>
+            <option value="dificuldade">Dificuldade (preciso de ajuda)</option>
+            <option value="bug">Bug (algo quebrou)</option>
+            <option value="feedback">Feedback / sugestão</option>
+            <option value="denuncia">Denúncia</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="help-text">Descreva</label>
+          <textarea id="help-text" required placeholder="Conte o que aconteceu, com o máximo de detalhes que puder. Não cole suas chaves de API aqui."></textarea>
+          <p class="field-guide">Descreva com suas palavras: o que você tentou fazer, o que esperava e o que deu errado. Não cole suas chaves de API aqui. Em dificuldade, “Responder agora” responde na hora mesmo sem nenhuma API preenchida.</p>
+        </div>
+        <div class="field">
+          <label for="help-contact">Contato para resposta (opcional)</label>
+          <input type="text" id="help-contact" autocomplete="email" placeholder="Seu e-mail, se quiser receber resposta">
+          <p class="field-guide">Opcional: um e-mail ou WhatsApp para o desenvolvedor responder, se você enviar para ele. Pode deixar vazio.</p>
+        </div>
+        <div class="field" id="help-consent-wrap" hidden>
+          <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer">
+            <input type="checkbox" id="help-publish-consent" style="margin-top:3px">
+            <span>Autorizo mostrar meu elogio na página inicial</span>
+          </label>
+          <p class="field-guide">Só aparece depois da aprovação do desenvolvedor. Seu e-mail/contato nunca é mostrado. Sem marcar, nada é publicado.</p>
+          <label for="help-display-name" style="margin-top:8px">Nome para exibição (opcional)</label>
+          <input type="text" id="help-display-name" maxlength="40" placeholder="Ex.: Maria S.">
+        </div>
+        <fieldset class="field" style="border:0;padding:0;margin:0 0 16px">
+          <legend style="font-weight:700;margin-bottom:6px">Como quer a resposta?</legend>
+          <div class="radio-row">
+            <label><input type="radio" name="help-mode" value="agora" checked> Responder agora (só para dificuldade)</label>
+            <label><input type="radio" name="help-mode" value="desenvolvedor"> Enviar para o desenvolvedor</label>
+          </div>
+        </fieldset>
+        <button class="btn primary" type="submit">Enviar</button>
+        <button class="btn" type="button" id="help-copy" hidden>Copiar mensagem</button>
+        <div class="status" id="help-status" role="status" aria-live="polite"></div>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <span><strong>KorweBot</strong> · versão <span data-version>1.0.231</span></span>
+    <nav aria-label="Rodapé">
+      <a href="downloads.html">Downloads</a>
+      <a href="app.html">Versão web</a>
+      <a href="privacidade.html">Segurança e privacidade</a>
+      <a href="#ajuda">Ajuda</a>
+    </nav>
+  </div>
+</footer>
+
+
+<script src="config.js" defer></script>
+<script src="no-visit.js" defer></script>
+<script src="feedback.js" defer></script>
+<script src="i18n.js" defer></script>
+<script src="site.js" defer></script>
+<script src="app-installed.js" defer></script>
+<script src="rating.js" defer></script>
+</body>
+</html>

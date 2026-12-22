@@ -1,0 +1,11 @@
+name = "korwebot"
+pages_build_output_dir = "."
+compatibility_date = "2026-12-22"
+compatibility_flags = ["nodejs_compat"]
+
+# Variáveis (só nomes; valores no painel da Cloudflare / cofre):
+# DATABASE_URL, VOXCALL_DATABASE_URL, VOXCALL_USE_DATABASE_URL,
+# FEEDBACK_TOKEN, FIREBASE_API_KEY, KV_REST_API_URL, KV_REST_API_TOKEN,
+# UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, OPENROUTER_API_KEY,
+# PLUS_DEVICES, PLUS_VOICE_DEVICES, PLUS_MAIOR_VOICE_DEVICES,
+# MEGA_PLUS_DEVICES

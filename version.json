@@ -1,0 +1,9 @@
+{
+  "downloadUrl": "downloads/KorweBot1231.apk",
+  "latestVersion": "1.0.231",
+  "latestVersionCode": "232",
+  "notes": "KorweBot 1.0.231 (versão de teste em desenvolvimento): ideia do dono — a versão exclusiva dele no Modo Tecnologia virou só visual (painéis, animação, robô/balão, mapa e câmera continuam; a barra de onda sonora continua captando o microfone só para desenhar a onda, sem entender nem responder voz; o painel de conversa por voz com ativar/desativar sumiu; a barra de escrever responde só por texto). Toda a conversa por voz dele mora no programa separado Víck Voz PC, leve e em segundo plano, com vozes Microsoft, banco automático local, reserva rápida, abrir site e tocar música do YouTube por voz. Público e Juliana sem mudança. APK opcional, só paridade; testável no site.",
+  "updatedAt": "2026-12-18T18:00:00-03:00",
+  "webUrl": "app.html",
+  "versionCode": 232
+}

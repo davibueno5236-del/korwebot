@@ -1,0 +1,29 @@
+{
+  "background_color": "#090510",
+  "description": "Assistente pessoal de IA gratuito para Android e web: conversa por texto e voz, memória, programação e análise de imagens e arquivos.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "720x720",
+      "src": "assets/logo_mark.png",
+      "type": "image/png"
+    }
+  ],
+  "lang": "pt-BR",
+  "name": "KorweBot",
+  "short_name": "KorweBot",
+  "start_url": "app.html",
+  "theme_color": "#090510",
+  "related_applications": [
+    {
+      "platform": "play",
+      "id": "com.korwe.bot"
+    }
+  ],
+  "prefer_related_applications": false,
+  "categories": [
+    "productivity",
+    "utilities"
+  ]
+}

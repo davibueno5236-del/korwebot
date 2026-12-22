@@ -1,0 +1,26 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.korwe.bot",
+      "sha256_cert_fingerprints": [
+        "AB:66:34:27:10:B3:59:94:16:BC:17:6D:7C:6D:13:1F:48:8E:9E:C3:AC:21:2E:6A:85:99:B7:65:F5:5D:37:83"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.davi.familia",
+      "sha256_cert_fingerprints": [
+        "B4:B6:04:50:A1:76:BE:07:DD:80:F9:9B:83:D5:A7:08:D6:51:A8:C0:DD:33:4B:B5:85:6C:47:C2:18:42:7B:A4"
+      ]
+    }
+  }
+]

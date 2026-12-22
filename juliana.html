@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Minha loja e clientes — KorweBot</title>
+<link rel="stylesheet" href="video-editor.css">
+<style>
+textarea,input,select{width:100%;padding:10px;border:1px solid #33506b;border-radius:10px;background:#0a1f36;color:#eaf6ff;font-size:15px}
+label{display:block;margin:10px 0} .linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.peca,.cliente{border:1px solid #33506b;border-radius:12px;padding:10px;margin:10px 0}
+.vencido{border-color:#ffb020} .ok{color:#7dffb0} .alerta{color:#ffd27d}
+</style>
+</head>
+<body>
+<header>
+  <a href="app.html" class="voltar">← Voltar ao KorweBot</a>
+  <h1>Minha loja e clientes</h1>
+  <p id="gate" role="status">Confirmando sua conta…</p>
+</header>
+<main id="ferramentas" hidden>
+  <section class="cartao">
+    <h2>1. Atendente da minha loja</h2>
+    <p class="ajuda">Cadastre só informações verdadeiras. A atendente responde aos clientes somente com o que estiver aqui. O que não estiver cadastrado, negociação e pedido ela passa para o seu WhatsApp, sem inventar.</p>
+    <label>Nome da loja <input id="loja-nome" maxlength="80"></label>
+    <label>Seu WhatsApp (com DDD, só números) <input id="loja-whats" inputmode="tel" maxlength="30" placeholder="5511999999999"></label>
+    <label>Pagamento <textarea id="loja-pagamento" rows="2" placeholder="Ex.: Pix e cartão em até 3x"></textarea></label>
+    <label>Entrega <textarea id="loja-entrega" rows="2" placeholder="Ex.: envio para todo o Brasil, prazo de 3 a 7 dias úteis"></textarea></label>
+    <label>Horário <input id="loja-horario" maxlength="200" placeholder="Ex.: segunda a sábado, 9h às 18h"></label>
+    <h3>Peças</h3>
+    <div id="pecas"></div>
+    <div class="linha"><button id="peca-add" type="button">+ Adicionar peça</button>
+    <button id="loja-salvar" type="button" class="principal">Salvar loja</button></div>
+    <p id="loja-estado" role="status"></p>
+    <h3>Código para colar no site da loja</h3>
+    <p class="ajuda">Quando o site estiver pronto, cole este código no fim da página, antes de fechar o corpo da página. Ele cria o botão “Perguntar à loja”.</p>
+    <textarea id="widget-codigo" rows="3" readonly></textarea>
+    <div class="linha"><button id="widget-copiar" type="button">Copiar código</button></div>
+    <h3>Testar a atendente</h3>
+    <label>Pergunta de cliente <input id="teste-pergunta" placeholder="Ex.: quanto custa a primeira peça?"></label>
+    <div class="linha"><button id="teste-enviar" type="button">Perguntar</button></div>
+    <p id="teste-resposta" role="status"></p>
+  </section>
+
+  <section class="cartao">
+    <h2>2. Catálogo falado</h2>
+    <p class="ajuda">Escolha a foto da peça para olhar, fale ou escreva os dados e gere a descrição e a legenda prontas para postar. Preço ou material que você não informar não serão inventados: ela pede o que falta.</p>
+    <label class="botao secundario" for="cat-foto">Escolher foto da peça</label>
+    <input id="cat-foto" type="file" accept="image/*" hidden>
+    <img id="cat-previa" alt="" style="max-width:240px;border-radius:12px;display:none">
+    <label>Nome da peça <input id="cat-nome" maxlength="80"></label>
+    <label>Preço <input id="cat-preco" maxlength="40" placeholder="Ex.: R$ 189,90"></label>
+    <label>Material <input id="cat-material" maxlength="120" placeholder="Ex.: prata 925"></label>
+    <label>Tamanho <input id="cat-tamanho" maxlength="80"></label>
+    <label>Fale da peça (ou escreva) <textarea id="cat-desc" rows="3" placeholder="Ex.: brinco leve, brilha muito na luz, bom para presente"></textarea></label>
+    <div class="linha">
+      <button id="cat-falar" type="button">🎤 Falar a descrição</button>
+      <button id="cat-gerar" type="button" class="principal">Gerar descrição e legenda</button>
+    </div>
+    <p id="cat-falta" class="alerta" role="status"></p>
+    <label>Descrição pronta <textarea id="cat-saida-desc" rows="4" readonly></textarea></label>
+    <label>Legenda pronta para postar <textarea id="cat-saida-legenda" rows="4" readonly></textarea></label>
+    <div class="linha"><button id="cat-copiar-desc" type="button">Copiar descrição</button>
+    <button id="cat-copiar-legenda" type="button">Copiar legenda</button>
+    <button id="cat-para-loja" type="button">Adicionar esta peça à loja</button></div>
+  </section>
+
+  <section class="cartao">
+    <h2>3. Lembrete de clientes</h2>
+    <p class="ajuda">Registre quem pediu orçamento. Na data de chamar de volta, a cliente aparece destacada. O botão abre o WhatsApp com o texto pronto: quem envia é você, nada é enviado sozinho.</p>
+    <label>Nome da cliente <input id="cli-nome" maxlength="80"></label>
+    <label>WhatsApp dela (com DDD) <input id="cli-fone" inputmode="tel" maxlength="30"></label>
+    <label>Peça do orçamento <input id="cli-peca" maxlength="120"></label>
+    <label>Data do pedido <input id="cli-data" type="date"></label>
+    <label>Chamar de volta em <input id="cli-lembrete" type="date"></label>
+    <div class="linha"><button id="cli-add" type="button" class="principal">Registrar cliente</button></div>
+    <p id="cli-estado" role="status"></p>
+    <h3>Para chamar hoje ou vencidas</h3>
+    <div id="cli-vencidas"></div>
+    <h3>Todas</h3>
+    <div id="cli-lista"></div>
+  </section>
+
+  <section class="cartao">
+    <h2>4. Lâmpadas da sala e da cozinha</h2>
+    <p class="ajuda">Funciona com lâmpadas Wi-Fi Tuya/Smart Life já pareadas no aplicativo, com o interruptor da parede ligado e Wi-Fi 2.4 GHz. Para comandar pelo KorweBot é preciso criar um projeto gratuito em iot.tuya.com e colar aqui o Client ID e o segredo dele, mais o código de cada lâmpada. Nunca passe sua senha do Smart Life: aqui entra só o segredo do projeto, que fica cifrado no servidor e nunca volta para esta tela. Sem isso cadastrado, ela avisa que não está configurado e não finge comando.</p>
+    <label>Região da conta Tuya
+      <select id="lamp-regiao"><option value="us">América (us)</option><option value="eu">Europa (eu)</option><option value="cn">China (cn)</option><option value="in">Índia (in)</option></select></label>
+    <label>Client ID do projeto Tuya <input id="lamp-client" maxlength="80" autocomplete="off"></label>
+    <label>Segredo do projeto (só ao cadastrar ou trocar) <input id="lamp-secret" type="password" maxlength="120" autocomplete="new-password" placeholder="Deixe vazio para manter o já salvo"></label>
+    <label>Código da lâmpada da sala <input id="lamp-sala" maxlength="80" autocomplete="off"></label>
+    <label>Código da lâmpada da cozinha <input id="lamp-cozinha" maxlength="80" autocomplete="off"></label>
+    <div class="linha"><button id="lamp-salvar" type="button" class="principal">Salvar lâmpadas</button></div>
+    <p id="lamp-estado" role="status"></p>
+    <h3>Comandar</h3>
+    <label>Comando <input id="lamp-comando" placeholder="Ex.: acende a sala, apaga a cozinha, sala azul, cozinha brilho 50"></label>
+    <div class="linha"><button id="lamp-falar" type="button">🎤 Falar comando</button>
+    <button id="lamp-enviar" type="button">Enviar comando</button></div>
+    <div class="linha">
+      <button data-lamp="sala:on" type="button">Acender sala</button>
+      <button data-lamp="sala:off" type="button">Apagar sala</button>
+      <button data-lamp="cozinha:on" type="button">Acender cozinha</button>
+      <button data-lamp="cozinha:off" type="button">Apagar cozinha</button>
+    </div>
+  </section>
+
+  <section class="cartao">
+    <h2>5. Editor de vídeos por voz</h2>
+    <p class="ajuda">No editor, com a sua conta, aparece o botão de comando por voz: cortar começo e fim, legenda, formato, prévia e exportar com confirmação.</p>
+    <a class="botao" href="video-editor.html" target="_blank" rel="noopener">Abrir editor de vídeos</a>
+  </section>
+</main>
+<script src="cloud.js"></script>
+<script src="juliana.js"></script>
+</body>
+</html>

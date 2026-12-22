@@ -1,0 +1,5 @@
+Contact: https://korwebot.pages.dev/#ajuda
+Expires: 2027-12-11T23:59:59-03:00
+Preferred-Languages: pt-BR, en
+Canonical: https://korwebot.pages.dev/.well-known/security.txt
+Policy: https://korwebot.pages.dev/privacidade.html

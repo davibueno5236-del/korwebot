@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KorweBot na web — Assistente de IA no navegador</title>
+<meta name="description" content="Versão web do KorweBot para PC e celular: assistente de IA com chat, voz, memória e análise de imagens e arquivos, sem preencher nada ou com suas chaves.">
+<meta name="robots" content="noindex,follow">
+<meta name="theme-color" content="#090510">
+<link rel="icon" type="image/png" href="assets/logo_mark.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="app.css">
+<link rel="canonical" href="https://korwebot.pages.dev/app.html">
+</head>
+<body>
+<script>
+// Janela filha do Modo tecnologia (?janela=biblioteca|configuracoes|estudos&tech=1):
+// marca o tema tecnologia leve já na abertura, sem piscar o HUD/chat.
+(function(){try{var p=new URLSearchParams(location.search),j=p.get("janela");
+var ua=navigator.userAgent||"",phone=(navigator.userAgentData&&navigator.userAgentData.mobile===true)||/Android.*Mobile|iPhone|iPod|Windows Phone|webOS|BlackBerry|Opera Mini|IEMobile/i.test(ua)||((window.matchMedia&&window.matchMedia("(pointer: coarse)").matches)&&Math.min(window.screen?screen.width:9999,window.screen?screen.height:9999)<=600);
+if(!phone&&p.get("tech")==="1"&&(["biblioteca","configuracoes","estudos","ajuda","memoria","rastreador","capacidades","modo-tecnologia","ev-servidor","ev-mapa","ev-sessao","ev-funcoes","ev-sistema","ev-ambiente","ev-onda"].indexOf(j)>=0)){
+document.body.classList.add("tech-child","tech-child-"+j);if(j.indexOf("ev-")===0)document.body.classList.add("tech-ev-child","ev-static");
+document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos de tecnologia":"Configurações")+" — KorweBot";}}catch(e){}})();
+</script>
+
+<!-- Autenticação -->
+<div class="overlay" id="auth-overlay" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="dialog-head">
+      <button class="back-btn" id="auth-back" type="button" aria-label="Voltar ao site" title="Voltar">←</button>
+      <h2 id="auth-title">Bem-vindo ao KorweBot</h2>
+      <button class="auth-close" id="auth-close" type="button" aria-label="Fechar e voltar" title="Fechar">✕</button>
+    </div>
+    <div class="brand" style="justify-content:center;margin-top:8px"><img src="assets/logo_mark.png" alt="Logo do KorweBot" width="40" height="40">KorweBot <span class="beta-badge">Teste</span></div>
+    <p class="hint" style="text-align:center"><strong>Versão de teste.</strong> O KorweBot está em fase de teste e desenvolvimento. Recursos podem mudar e, ocasionalmente, algo pode não funcionar como esperado. Seu feedback ajuda a melhorar.</p>
+    <p class="sub" id="auth-sub">Entre na sua conta para recuperar suas APIs e configurações salvas neste navegador,
+      crie um cadastro ou continue como visitante.</p>
+    <div class="tabs" role="tablist">
+      <button type="button" id="tab-login" class="on">Entrar</button>
+      <button type="button" id="tab-register">Criar conta</button>
+    </div>
+    <form id="auth-form">
+      <div class="field" id="name-field" hidden>
+        <label for="auth-name">Seu nome</label>
+        <input type="text" id="auth-name" autocomplete="name" placeholder="Como o KorweBot deve te chamar">
+        <p class="field-guide">Escreva como você quer ser chamado nas conversas. É só um nome de exibição neste navegador.</p>
+      </div>
+      <div class="field">
+        <label for="auth-email">E-mail</label>
+        <input type="email" id="auth-email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="voce@exemplo.com">
+        <p class="field-guide">Escreva seu e-mail. Ele identifica sua conta neste navegador: entrar de novo com o mesmo e-mail aqui traz suas APIs e configurações de volta já preenchidas.</p>
+      </div>
+      <div class="field">
+        <label for="auth-password">Senha</label>
+        <input type="password" id="auth-password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="Sua senha">
+        <p class="field-guide">Crie/informe a senha desta conta no KorweBot (não precisa ser a senha do seu e-mail — nunca compartilhe). Guarde bem: é ela que protege seu perfil neste navegador.</p>
+      </div>
+      <div class="field terms-field">
+        <label>Termos de Uso do KorweBot</label>
+        <div class="terms-box" tabindex="0" aria-label="Termos de Uso do KorweBot">
+          <p><strong>Termos de Uso do KorweBot (versão de teste)</strong></p>
+          <p>1. O KorweBot é um assistente de IA em desenvolvimento; as respostas podem conter erros e não substituem orientação profissional (médica, jurídica, financeira etc.). Confira informações importantes.</p>
+          <p>2. Use o KorweBot de forma lícita e respeitosa. Não use para atividades ilegais, abuso, spam ou violação de direitos de terceiros.</p>
+          <p>3. No modo servidor, suas mensagens e anexos são enviados ao provedor de IA para gerar a resposta. Não envie senhas, chaves ou dados sensíveis que não queira compartilhar.</p>
+          <p>4. Suas chaves de API e configurações ficam salvas no seu aparelho/navegador; você é responsável por guardá-las e pelo uso feito com elas.</p>
+          <p>5. Recursos, modelos gratuitos e limites podem mudar ou ficar temporariamente indisponíveis (cota compartilhada do servidor).</p>
+          <p>6. Os planos Plus são opcionais e a ativação é manual, após a confirmação do pagamento.</p>
+          <p>Ao continuar, você declara que leu e aceita estes Termos de Uso e a <a href="privacidade.html" target="_blank" rel="noopener noreferrer">Política de Privacidade</a>.</p>
+        </div>
+        <label class="terms-accept"><input type="checkbox" id="terms-accept"> Li e aceito os Termos de Uso do KorweBot</label>
+      </div>
+      <button class="primary" type="submit" id="auth-submit" disabled>Entrar</button>
+    </form>
+    <button class="ghost" type="button" id="guest-btn" disabled>Continuar como visitante (sem login)</button>
+    <div id="auth-google-wrap" hidden style="display:flex;justify-content:center;margin-top:10px"></div>
+    <button class="ghost" type="button" id="auth-forgot" hidden>Esqueci minha senha</button>
+    <div class="status" id="auth-status" role="status" aria-live="polite"></div>
+    <p class="hint" id="auth-hint">Conta local deste navegador: suas configurações ficam salvas aqui e voltam ao entrar de novo na mesma conta.
+      Para outro aparelho, exporte o backup cifrado em Configurações. Suas chaves de API nunca são enviadas para servidor nosso.</p>
+  </div>
+</div>
+
+<div class="app" id="app" hidden>
+  <div class="tech-hud" id="tech-hud">
+    <!-- Modo tecnologia (1.0.126): só na web para computador, HUD
+         denso completo. No celular esta interface nunca aparece. -->
+    <div class="tech-boot" id="tech-boot" hidden aria-hidden="true">
+      <div class="tech-boot-flash"></div>
+      <div class="tech-boot-ring r1"></div><div class="tech-boot-ring r2"></div><div class="tech-boot-ring r3"></div><div class="tech-boot-ring r4"></div>
+      <div class="tech-boot-core"></div>
+      <div class="tech-boot-corner tl"></div><div class="tech-boot-corner tr"></div><div class="tech-boot-corner bl"></div><div class="tech-boot-corner br"></div>
+      <div class="tech-boot-label">KORWEBOT<span>INICIALIZANDO MODO TECNOLOGIA</span>
+        <div class="tech-boot-bar"><i></i></div><div class="tech-boot-pct">0%</div></div>
+      <div class="tech-boot-scan"></div>
+    </div>
+    <div class="hud-stars" aria-hidden="true"></div>
+    <div class="tech-scan" aria-hidden="true"></div>
+    <div class="hud-ruler hud-ruler-t" aria-hidden="true"></div>
+    <div class="hud-ruler hud-ruler-b" aria-hidden="true"></div>
+    <div class="hud-scale hud-scale-l" aria-hidden="true"></div>
+    <div class="hud-scale hud-scale-r" aria-hidden="true"></div>
+    <div class="tech-grid-ring r1" aria-hidden="true"></div>
+    <div class="tech-grid-ring r2" aria-hidden="true"></div>
+    <div class="tech-grid-ring r3" aria-hidden="true"></div>
+    <div class="hud-tick-ring tr1" aria-hidden="true"></div>
+    <div class="hud-tick-ring tr2" aria-hidden="true"></div>
+    <div class="hud-cross hc-tl" aria-hidden="true">+</div>
+    <div class="hud-cross hc-tr" aria-hidden="true">+</div>
+    <div class="hud-cross hc-bl" aria-hidden="true">+</div>
+    <div class="hud-cross hc-br" aria-hidden="true">+</div>
+    <div class="hud-sym hs1" aria-hidden="true">⬡</div>
+    <div class="hud-sym hs2" aria-hidden="true">◎</div>
+    <div class="hud-sym hs3" aria-hidden="true">✦</div>
+    <div class="hud-sym hs4" aria-hidden="true">⌁</div>
+    <div class="hud-sym hs5" aria-hidden="true">◐</div>
+    <div class="hud-sym hs6" aria-hidden="true">≋</div>
+    <div class="hud-title" aria-hidden="true"><span>KORWEBOT</span><i></i><span>MODO TECNOLOGIA</span></div>
+
+    <!-- Horario e data reais -->
+    <section class="hud-panel p-clock">
+      <div class="hud-head"><b>◷</b> HORÁRIO</div>
+      <div class="hud-clock-ring"><span id="tech-clock">--:--</span></div>
+      <div class="tech-date" id="tech-date"></div>
+    </section>
+
+    <!-- Onda sonora: reage ao barulho real do microfone no PC -->
+    <section class="hud-panel p-wave hud-opt">
+      <div class="hud-head"><b>∿</b> ONDA</div>
+      <svg class="hud-wave-svg" viewBox="0 0 220 56" preserveAspectRatio="none" aria-hidden="true">
+        <path class="hw-b" d="M0 28 L18 20 L36 36 L55 16 L73 40 L92 22 L110 34 L128 18 L147 38 L165 24 L183 32 L202 21 L220 28"/>
+        <path class="hw-a" d="M0 28 L18 34 L36 20 L55 38 L73 18 L92 36 L110 24 L128 40 L147 20 L165 34 L183 23 L202 33 L220 28"/>
+      </svg>
+      <div class="hud-glyphs" aria-hidden="true">▦ ▦ ▦ ▦ ▦ ▦</div>
+    </section>
+
+    <!-- Medidores animados -->
+    <section class="hud-panel p-gauges hud-opt">
+      <div class="hud-head"><b>◎</b> MEDIDORES</div>
+      <div class="hud-gauge-row" aria-hidden="true">
+        <div class="hud-gauge g1"><span>◐</span></div>
+        <div class="hud-gauge g2"><span>◎</span></div>
+        <div class="hud-gauge g3"><span>⬡</span></div>
+      </div>
+      <div class="hud-mini-bars" aria-hidden="true"><i style="--h:45%;--d:0.00s"></i><i style="--h:70%;--d:0.09s"></i><i style="--h:55%;--d:0.18s"></i><i style="--h:90%;--d:0.27s"></i><i style="--h:62%;--d:0.36s"></i><i style="--h:100%;--d:0.45s"></i><i style="--h:74%;--d:0.54s"></i><i style="--h:52%;--d:0.63s"></i><i style="--h:84%;--d:0.72s"></i><i style="--h:66%;--d:0.81s"></i></div>
+    </section>
+
+
+
+    <!-- Clima real -->
+    <section class="hud-panel p-weather">
+      <div class="hud-head"><b>☁</b> CLIMA</div>
+      <div class="tech-weather" id="tech-weather">Clima: carregando…</div>
+      <div class="hud-dots" aria-hidden="true"><i style="--d:0.00s"></i><i style="--d:0.18s"></i><i style="--d:0.36s"></i><i style="--d:0.54s"></i><i style="--d:0.72s"></i><i style="--d:0.90s"></i><i style="--d:1.08s"></i><i style="--d:1.26s"></i></div>
+      <div class="hud-mini-bars" aria-hidden="true"><i style="--h:35%;--d:0.00s"></i><i style="--h:55%;--d:0.09s"></i><i style="--h:75%;--d:0.18s"></i><i style="--h:95%;--d:0.27s"></i><i style="--h:65%;--d:0.36s"></i><i style="--h:85%;--d:0.45s"></i><i style="--h:100%;--d:0.54s"></i><i style="--h:70%;--d:0.63s"></i></div>
+    </section>
+
+    <!-- Sistema / modelo / contagens reais -->
+    <section class="hud-panel p-system">
+      <div class="hud-head"><b>⬡</b> SISTEMA</div>
+      <div class="tech-line" id="tech-system">Sistema KorweBot</div>
+      <div class="tech-line" id="tech-model"></div>
+      <div class="tech-model-picker">
+        <label for="tech-model-select">MODELO DE IA</label>
+        <select id="tech-model-select" aria-label="Modelo de IA" title="Modelo de IA"></select>
+        <input id="tech-model-name" type="text" aria-label="Nome do modelo do provedor" title="Nome do modelo do provedor" hidden>
+      </div>
+      <div class="tech-line" id="tech-counts"></div>
+      <div class="hud-bars" aria-hidden="true"><i style="--h:40%;--d:0.00s"></i><i style="--h:65%;--d:0.09s"></i><i style="--h:50%;--d:0.18s"></i><i style="--h:85%;--d:0.27s"></i><i style="--h:60%;--d:0.36s"></i><i style="--h:100%;--d:0.45s"></i><i style="--h:72%;--d:0.54s"></i><i style="--h:48%;--d:0.63s"></i><i style="--h:90%;--d:0.72s"></i><i style="--h:58%;--d:0.81s"></i><i style="--h:78%;--d:0.90s"></i><i style="--h:44%;--d:0.99s"></i><i style="--h:95%;--d:1.08s"></i><i style="--h:68%;--d:1.17s"></i></div>
+    </section>
+
+
+
+    <!-- DNA animado -->
+    <section class="hud-panel p-dna hud-opt2" aria-hidden="true">
+      <div class="hud-head"><b>≋</b> DNA</div>
+      <div class="hud-dna"><span style="--d:0.00s"><b></b><em></em><b></b></span><span style="--d:0.22s"><b></b><em></em><b></b></span><span style="--d:0.44s"><b></b><em></em><b></b></span><span style="--d:0.66s"><b></b><em></em><b></b></span><span style="--d:0.88s"><b></b><em></em><b></b></span><span style="--d:1.10s"><b></b><em></em><b></b></span></div>
+    </section>
+
+    <!-- Rede e bateria reais -->
+    <section class="hud-panel p-net">
+      <div class="hud-head"><b>≋</b> REDE · ENERGIA</div>
+      <div class="tech-line" id="tech-online"></div>
+      <div class="tech-line" id="tech-battery"></div>
+      <div class="hud-bars" aria-hidden="true"><i style="--h:30%;--d:0.00s"></i><i style="--h:45%;--d:0.09s"></i><i style="--h:60%;--d:0.18s"></i><i style="--h:75%;--d:0.27s"></i><i style="--h:88%;--d:0.36s"></i><i style="--h:96%;--d:0.45s"></i><i style="--h:100%;--d:0.54s"></i></div>
+      <div class="hud-dots" aria-hidden="true"><i style="--d:0.00s"></i><i style="--d:0.18s"></i><i style="--d:0.36s"></i><i style="--d:0.54s"></i><i style="--d:0.72s"></i><i style="--d:0.90s"></i><i style="--d:1.08s"></i></div>
+    </section>
+
+
+
+
+
+
+    <!-- Radar animado -->
+    <section class="hud-panel p-radar hud-opt2" aria-hidden="true">
+      <div class="hud-head"><b>◎</b> RADAR</div>
+      <div class="hud-radar"><div class="hr-sweep"></div><i class="hr-blip b1"></i><i class="hr-blip b2"></i><i class="hr-blip b3"></i></div>
+    </section>
+
+    <!-- Espectro: barras reagem ao microfone no PC -->
+    <section class="hud-panel p-spectrum hud-opt">
+      <div class="hud-head"><b>▦</b> ESPECTRO</div>
+      <div class="hud-spectrum" aria-hidden="true"><i style="--h:35%;--d:0.00s"></i><i style="--h:55%;--d:0.09s"></i><i style="--h:42%;--d:0.18s"></i><i style="--h:72%;--d:0.27s"></i><i style="--h:58%;--d:0.36s"></i><i style="--h:88%;--d:0.45s"></i><i style="--h:66%;--d:0.54s"></i><i style="--h:95%;--d:0.63s"></i><i style="--h:52%;--d:0.72s"></i><i style="--h:78%;--d:0.81s"></i><i style="--h:62%;--d:0.90s"></i><i style="--h:100%;--d:0.99s"></i><i style="--h:70%;--d:1.08s"></i><i style="--h:48%;--d:1.17s"></i><i style="--h:84%;--d:1.26s"></i><i style="--h:57%;--d:1.35s"></i><i style="--h:92%;--d:1.44s"></i><i style="--h:64%;--d:1.53s"></i><i style="--h:76%;--d:1.62s"></i><i style="--h:50%;--d:1.71s"></i></div>
+      <div class="hud-glyphs" aria-hidden="true">△ ▽ △ ▽ △ ▽ △ ▽</div>
+    </section>
+
+    <!-- Calendário real -->
+    <section class="hud-panel p-cal hud-opt">
+      <div class="hud-head"><b>▦</b> CALENDÁRIO</div>
+      <div class="tech-cal" id="tech-cal"></div>
+      <div class="hud-cal-grid" aria-hidden="true"><i style="--d:0.00s"></i><i style="--d:0.11s"></i><i style="--d:0.22s"></i><i style="--d:0.33s"></i><i style="--d:0.44s"></i><i style="--d:0.55s"></i><i style="--d:0.66s"></i><i style="--d:0.77s"></i><i style="--d:0.88s"></i><i style="--d:0.99s"></i><i style="--d:1.10s"></i><i style="--d:1.21s"></i><i style="--d:1.32s"></i><i style="--d:1.43s"></i><i style="--d:1.54s"></i><i style="--d:1.65s"></i><i style="--d:1.76s"></i><i style="--d:1.87s"></i><i style="--d:1.98s"></i><i style="--d:2.09s"></i><i style="--d:2.20s"></i></div>
+    </section>
+
+    <!-- Nós animados -->
+    <section class="hud-panel p-nodes hud-opt2" aria-hidden="true">
+      <div class="hud-head"><b>✦</b> NÓS</div>
+      <svg class="hud-nodes-svg" viewBox="0 0 160 82">
+        <path d="M18 62 L52 30 L86 52 L118 22 L144 48 M52 30 L86 52 M118 22 L86 52 M18 62 L86 52"/>
+        <circle cx="18" cy="62" r="4"/><circle cx="52" cy="30" r="4"/><circle cx="86" cy="52" r="5"/>
+        <circle cx="118" cy="22" r="4"/><circle cx="144" cy="48" r="4"/>
+      </svg>
+    </section>
+
+    <!-- Matriz de hexágonos -->
+    <section class="hud-panel p-hex hud-opt2" aria-hidden="true">
+      <div class="hud-head"><b>⬡</b> MATRIZ</div>
+      <div class="hud-hexes"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </section>
+
+    <!-- Globo animado -->
+    <section class="hud-panel p-globe hud-opt" aria-hidden="true">
+      <div class="hud-head"><b>◎</b> GLOBO</div>
+      <svg class="hud-globe-svg" viewBox="0 0 104 104">
+        <circle cx="52" cy="52" r="46"/>
+        <ellipse cx="52" cy="52" rx="22" ry="46"/>
+        <ellipse cx="52" cy="52" rx="38" ry="46" class="hg-dash"/>
+        <path d="M8 38 H96 M6 52 H98 M8 66 H96"/>
+        <ellipse cx="52" cy="52" rx="46" ry="18"/>
+      </svg>
+      <div class="hud-orbit-dot"><i></i></div>
+    </section>
+
+    <!-- SINAL real: navigator.onLine + navigator.connection quando o
+         navegador informa (effectiveType/downlink/rtt são estimativas);
+         sem essa API, mostra só online/offline, sem fingir precisão. -->
+    <section class="hud-panel p-graph" id="tech-signal-panel" data-signal="unknown" aria-label="Sinal de internet">
+      <div class="hud-head"><b>⌁</b> SINAL</div>
+      <div class="tech-signal-state" id="tech-signal-state" role="status">Verificando a internet…</div>
+      <div class="sig-bars" id="tech-signal-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="tech-line" id="tech-signal-detail"></div>
+      <svg class="hud-graph-svg" viewBox="0 0 220 56" preserveAspectRatio="none" aria-hidden="true">
+        <path class="hgr-area" d="M0 56 L0 40 L28 34 L55 42 L82 26 L110 34 L138 20 L165 30 L192 16 L220 24 L220 56 Z"/>
+        <path class="hgr-line" d="M0 40 L28 34 L55 42 L82 26 L110 34 L138 20 L165 30 L192 16 L220 24"/>
+      </svg>
+      <div class="hud-mini-bars" aria-hidden="true"><i style="--h:30%;--d:0.00s"></i><i style="--h:48%;--d:0.09s"></i><i style="--h:40%;--d:0.18s"></i><i style="--h:66%;--d:0.27s"></i><i style="--h:55%;--d:0.36s"></i><i style="--h:80%;--d:0.45s"></i><i style="--h:62%;--d:0.54s"></i><i style="--h:90%;--d:0.63s"></i><i style="--h:72%;--d:0.72s"></i><i style="--h:100%;--d:0.81s"></i></div>
+    </section>
+
+
+
+    <!-- Corpo humano holográfico 3D (1.0.100): modelo paramétrico
+         (malha, esqueleto e órgãos) projetado em 3D no Canvas, girando
+         no eixo vertical com perspectiva real — sem foto e sem scaleX. -->
+    <div class="hud-human" aria-hidden="true">
+      <div class="hud-human-stage">
+        <canvas class="hud-human-canvas" id="tech-body-canvas"></canvas>
+      </div>
+    </div>
+
+    <!-- Bola azul central: conversa so por voz, nada do que e falado aparece na tela -->
+    <div class="tech-orb-wrap">
+      <div class="tech-orbit"></div><div class="tech-orbit o2"></div><div class="tech-orbit o3"></div>
+      <button class="tech-orb" id="tech-orb" type="button" aria-label="Falar com o KorweBot">
+        <!-- Orbe central vetorial desenhado pelo sistema (1.0.92): anéis
+             concêntricos, arcos segmentados, tracinhos de escala, núcleo
+             brilhante e linhas de circuito — tudo animado, transparente,
+             sem foto colada. -->
+        <svg class="tech-orb-svg" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
+          <defs>
+            <radialGradient id="orbCoreGrad" cx="42%" cy="38%" r="72%">
+              <stop offset="0%" stop-color="#eafcff" stop-opacity=".95"/>
+              <stop offset="34%" stop-color="#54e0ff" stop-opacity=".72"/>
+              <stop offset="68%" stop-color="#008cff" stop-opacity=".42"/>
+              <stop offset="100%" stop-color="#003c78" stop-opacity=".08"/>
+            </radialGradient>
+            <radialGradient id="orbNucleusGrad" cx="45%" cy="42%" r="65%">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="55%" stop-color="#bdf3ff" stop-opacity=".92"/>
+              <stop offset="100%" stop-color="#00b8ff" stop-opacity=".25"/>
+            </radialGradient>
+            <radialGradient id="orbHaloGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="55%" stop-color="#00beff" stop-opacity=".16"/>
+              <stop offset="82%" stop-color="#008cff" stop-opacity=".07"/>
+              <stop offset="100%" stop-color="#008cff" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle class="orb-halo" cx="200" cy="200" r="196" fill="url(#orbHaloGrad)"/>
+          <g class="orb-circuits" fill="none" stroke-linecap="round">
+            <path d="M6 200 H58 L78 180 H118"/>
+            <path d="M394 200 H342 L322 220 H282"/>
+            <path d="M22 128 H66 L86 148 H112"/>
+            <path d="M378 272 H334 L314 252 H288"/>
+            <path d="M200 6 V44 L220 64 V92"/>
+            <path d="M200 394 V356 L180 336 V308"/>
+          </g>
+          <g class="orb-circuits orb-circuit-pulse" fill="none" stroke-linecap="round">
+            <path d="M6 200 H58 L78 180 H118"/>
+            <path d="M394 200 H342 L322 220 H282"/>
+            <path d="M22 128 H66 L86 148 H112"/>
+            <path d="M378 272 H334 L314 252 H288"/>
+            <path d="M200 6 V44 L220 64 V92"/>
+            <path d="M200 394 V356 L180 336 V308"/>
+          </g>
+          <g class="orb-nodes">
+            <circle cx="6" cy="200" r="4"/><circle cx="394" cy="200" r="4"/>
+            <circle cx="22" cy="128" r="3.4"/><circle cx="378" cy="272" r="3.4"/>
+            <circle cx="200" cy="6" r="3.4"/><circle cx="200" cy="394" r="3.4"/>
+            <circle cx="58" cy="200" r="2.6"/><circle cx="342" cy="200" r="2.6"/>
+          </g>
+          <circle class="orb-pulse-ring" cx="200" cy="200" r="86"/>
+          <circle class="orb-pulse-ring p2" cx="200" cy="200" r="86"/>
+          <g class="orb-rot orb-rot-slow-rev"><circle class="orb-ticks-outer" cx="200" cy="200" r="184"/></g>
+          <g class="orb-rot orb-rot-slower"><circle class="orb-ticks-fine orb-detail" cx="200" cy="200" r="170"/></g>
+          <g class="orb-rot orb-rot-med"><circle class="orb-seg-thick" cx="200" cy="200" r="156"/></g>
+          <g class="orb-rot orb-rot-med-rev"><circle class="orb-arc-thin" cx="200" cy="200" r="140"/></g>
+          <g class="orb-rot orb-rot-fast"><circle class="orb-seg-mid" cx="200" cy="200" r="124"/></g>
+          <g class="orb-rot orb-rot-slow-rev"><circle class="orb-ticks-inner orb-detail" cx="200" cy="200" r="108"/></g>
+          <g class="orb-rot orb-rot-faster-rev"><circle class="orb-arc-bright" cx="200" cy="200" r="92"/></g>
+          <g class="orb-rot orb-orbit-a">
+            <circle class="orb-orbit-trail" cx="200" cy="200" r="148"/>
+            <circle class="orb-dot" cx="200" cy="52" r="5"/>
+            <circle class="orb-dot small" cx="200" cy="52" r="2.4"/>
+          </g>
+          <g class="orb-rot orb-orbit-b orb-detail">
+            <circle class="orb-orbit-trail b" cx="200" cy="200" r="116"/>
+            <circle class="orb-dot" cx="316" cy="200" r="4"/>
+          </g>
+          <g class="orb-rot orb-rot-slower orb-cross">
+            <path d="M200 18 V38 M200 362 V382 M18 200 H38 M362 200 H382"/>
+          </g>
+          <g class="orb-core-g">
+            <circle cx="200" cy="200" r="72" fill="url(#orbCoreGrad)"/>
+            <circle class="orb-core-ring" cx="200" cy="200" r="72"/>
+          </g>
+          <g class="orb-rot orb-rot-fast"><circle class="orb-core-dash" cx="200" cy="200" r="58"/></g>
+          <circle class="orb-nucleus" cx="200" cy="200" r="36" fill="url(#orbNucleusGrad)"/>
+          <circle class="orb-nucleus-dot" cx="200" cy="200" r="13"/>
+          <ellipse class="orb-shine" cx="172" cy="158" rx="34" ry="16"/>
+        </svg>
+      </button>
+      <div class="tech-listen-indicator" id="tech-listen-indicator" hidden>escutando</div>
+      <div class="tech-status" id="tech-status">Toque na bola para falar</div>
+      <div class="tech-files" id="tech-files"></div>
+    </div>
+
+    <!-- Opcoes espalhadas pequenas (sem barra lateral), simbolos animados -->
+    <nav class="tech-nav" aria-label="Opções do Modo tecnologia">
+      <button class="tech-nav-btn tn-voice" data-tech-nav="voice" type="button"><i>●</i><span>Conversa por voz</span></button>
+      <button class="tech-nav-btn tn-wake" data-tech-nav="wake" type="button" aria-pressed="false"><i>◎</i><span>Escuta ativada</span></button>
+      <button class="tech-nav-btn tn-library" data-tech-nav="library" type="button" title="Abre em janela separada, para arrastar a outro monitor/TV" aria-label="Biblioteca de Arquivos (janela separada)"><i>▦</i><span>Biblioteca de Arquivos ⧉</span></button>
+      <button class="tech-nav-btn tn-browser" data-tech-nav="browser" type="button"><i>◎</i><span>Agente de navegador</span></button>
+      <button class="tech-nav-btn tn-agent-screen" data-tech-nav="agent-screen" type="button" aria-pressed="false"><i>▭</i><span>Tela do agente</span></button>
+      <button class="tech-nav-btn tn-cap" data-tech-nav="capabilities" type="button"><i>✦</i><span>O que pode fazer</span></button>
+      <button class="tech-nav-btn tn-studies" data-tech-nav="studies" type="button" title="Abre em janela separada, para arrastar a outro monitor/TV" aria-label="Estudos de tecnologia (janela separada)"><i>▤</i><span>Estudos de tecnologia ⧉</span></button>
+      <button class="tech-nav-btn tn-settings" data-tech-nav="settings" type="button" title="Abre em janela separada, para arrastar a outro monitor/TV" aria-label="Configurações (janela separada)"><i>⚙</i><span>Configurações ⧉</span></button>
+      <button class="tech-nav-btn tn-help" data-tech-nav="help" type="button"><i>?</i><span>Ajuda / feedback</span></button>
+      <button class="tech-nav-btn tn-logout" data-tech-nav="logout" type="button"><i>⎋</i><span>Sair da conta</span></button>
+      <a class="tech-nav-btn tn-download" data-android-download href="downloads.html"><i>↓</i><span>Baixar o app</span></a>
+      <button class="tech-nav-btn tn-lock" id="tech-lock-layout" type="button" aria-pressed="true" title="Travado: usa normalmente, sem mover as peças. Toque para destravar e arrastar."><i id="tech-lock-icon">🔒</i><span id="tech-lock-label">Travado</span></button>
+      <button class="tech-nav-btn tn-save-layout" id="tech-save-layout" type="button" title="Salvar a posição atual de todas as peças neste perfil"><i>💾</i><span>Salvar definições das peças</span></button>
+      <button class="tech-nav-btn tn-reset" id="tech-reset-layout" type="button" title="Voltar cada painel/peça para o lugar original"><i>⌖</i><span>Redefinir posições</span></button>
+      <button class="tech-nav-btn tn-exit" id="tech-exit" type="button"><i>◐</i><span>Sair do Modo tecnologia</span></button>
+    </nav>
+
+
+    <!-- Visual exclusivo do dono (1.0.150): só é liberado pelo
+         servidor após identidade verificada. Para todas as outras
+         contas, este bloco fica oculto e o HUD antigo permanece. -->
+    <div class="ev-shell" id="ev-shell" hidden aria-label="Painéis do Modo Tecnologia">
+      <video class="ev-screen-bg" id="ev-screen-bg" muted playsinline aria-hidden="true"></video>
+      <div class="ev-screen-note" id="ev-screen-note" hidden><span id="ev-screen-note-text"></span> <button type="button" id="ev-screen-bg-switch" hidden>Trocar para tela inteira</button></div>
+      <header class="ev-topbar">
+        <div class="ev-brand"><span class="ev-dot"></span> KORWEBOT <b id="ev-brand-name">// {nome}</b></div>
+        <div class="ev-top-status" id="ev-top-status">verificando identidade…</div>
+        <button class="ev-top-btn" id="ev-screen-bg-btn" type="button" aria-pressed="false" title="Mostra sua área de trabalho atrás dos painéis. No seletor do navegador, escolha Tela inteira e o monitor inicial, não uma aba nem janela. O navegador exige autorizar toda vez. Nada é gravado, enviado ou salvo.">Tela atrás dos painéis</button>
+        <button class="ev-top-btn" id="ev-talk" type="button">● Falar / parar</button>
+      </header>
+      <div class="ev-voice-float" id="ev-voice-float" aria-label="Conversa por voz e ouvir o nome">
+        <div class="ev-voice-drag" id="ev-voice-drag" title="Arraste para colocar onde quiser">⠿ arraste</div>
+        <button type="button" id="ev-voice-main"><span class="ev-voice-dot"></span><span id="ev-voice-main-text">Conversa por voz</span></button>
+        <div class="ev-listen-indicator" id="ev-listen-indicator" hidden>escutando</div>
+        <button type="button" id="ev-wake-btn" aria-pressed="true">Sistema de escuta ativado — desativar</button>
+        <div class="ev-voice-state" id="ev-voice-state">desligado</div>
+      </div>
+      <section class="ev-panel ev-wave" id="ev-wave-panel">
+        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">microfone.onda</button><button type="button" class="ev-tab" aria-pressed="false">nível real</button></span>
+          <span class="ev-wave-state" id="ev-wave-state">microfone: verificando…</span>
+          <button class="ev-mini" type="button" data-ev-window="ev-onda" aria-label="Abrir onda em janela separada">⧉</button></div>
+        <canvas id="ev-wave-canvas" aria-label="Onda de áudio do microfone"></canvas><div class="ev-wave-level" id="ev-wave-level" hidden>nível do microfone: aguardando</div>
+      </section>
+      <section class="ev-panel ev-code ev-code-a minimized" id="ev-code-a">
+        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">servidor.py</button><button type="button" class="ev-tab" aria-pressed="false">modo_tecnologia.js</button></span>
+          <button class="ev-mini" type="button" data-ev-window="ev-servidor" aria-label="Abrir servidor em janela separada">⧉</button><button class="ev-mini" type="button" data-ev-mini="ev-code-a" aria-label="Expandir ou minimizar painel do servidor">▢</button></div>
+        <div class="ev-code-path">korwebot / servidor / estado_real</div>
+        <pre class="ev-code-body" id="ev-code-a-body" aria-label="Registros reais do servidor"></pre>
+      </section>
+      <section class="ev-panel ev-map" id="ev-map-panel">
+        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" id="ev-map-tab" aria-pressed="true">mapa_local</button><button type="button" class="ev-tab" aria-pressed="false">ruas</button></span>
+          <button class="ev-mini" type="button" data-ev-window="ev-mapa" aria-label="Abrir mapa em janela separada">⧉</button><button class="ev-mini" type="button" data-ev-mini="ev-map-panel" aria-label="Expandir ou minimizar mapa">▢</button></div>
+        <div class="ev-map-wrap">
+          <div id="ev-video-drag" title="Segure e arraste para escolher a parte da tela do vídeo" aria-label="Arrastar vídeo para escolher a parte da tela" hidden></div>
+          <iframe id="ev-youtube-panel" title="Painel futurístico em vídeo" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" hidden></iframe>
+          <canvas id="ev-robot-canvas" width="640" height="420" aria-label="Robô de IA leve animado em linhas, com bola verde ao lado" hidden></canvas>
+          <iframe id="ev-map-frame" title="Mapa interativo do Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+          <img id="ev-map-img" alt="Foto do mapa guardado, em versão azul futurística" hidden>
+          <div class="ev-map-controls">
+            <button type="button" data-ev-map="zoom-in" aria-label="Aproximar o mapa">+</button>
+            <button type="button" data-ev-map="zoom-out" aria-label="Afastar o mapa">−</button>
+            <button type="button" data-ev-map="home">minha rua</button>
+            <button type="button" data-ev-map="me">minha localização</button>
+            <button type="button" data-ev-map="foto">foto / mapa</button>
+            <button type="button" data-ev-map="video" id="ev-video-btn" hidden>painel vídeo</button>
+            <button type="button" data-ev-map="robo" id="ev-robot-btn" hidden>robô IA</button>
+            <button type="button" data-ev-map="mapa" id="ev-map-btn" hidden>mapa</button>
+          </div>
+          <span class="ev-map-pin p1"></span><span class="ev-map-pin p2"></span><span class="ev-map-pin p3"></span>
+          <div class="ev-map-info" id="ev-map-info">carregando mapa protegido…</div><div class="ev-map-streets" id="ev-map-streets" hidden><b>Ruas e pontos visíveis no mapa guardado</b><span>R. dos Lírios</span><span>R. Antônio Meleiro</span><span>Rua Ricieri Santucci</span><span>R. Ernesto Lima</span><span>R. Chad Kaid</span><span>R. Ernestino Mendes de Morais</span><span>R. Rotary Club</span><span>MOBSOLAR Energia Fotovoltaica</span><span>Euro Sports</span></div>
+        </div>
+      </section>
+      <section class="ev-panel ev-code ev-code-b minimized" id="ev-code-b">
+        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">sessao.log</button><button type="button" class="ev-tab" aria-pressed="false">sistema</button></span>
+          <button class="ev-mini" type="button" data-ev-window="ev-sessao" aria-label="Abrir sessão em janela separada">⧉</button><button class="ev-mini" type="button" data-ev-mini="ev-code-b" aria-label="Expandir ou minimizar painel da sessão">▢</button></div>
+        <div class="ev-code-path">korwebot / sessao / eventos_reais</div>
+        <pre class="ev-code-body" id="ev-code-b-body" aria-label="Registros reais da sessão"></pre>
+      </section>
+      <section class="ev-panel ev-functions" id="ev-functions">
+        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">funcoes</button><button type="button" class="ev-tab" aria-pressed="false">comandos</button></span><button class="ev-mini" type="button" data-ev-window="ev-funcoes" aria-label="Abrir funções em janela separada">⧉</button></div>
+        <div class="ev-function-grid">
+          <button type="button" data-ev-nav="library">Biblioteca de arquivos</button>
+          <button type="button" data-ev-nav="browser">Agente de navegador</button>
+          <button type="button" data-ev-nav="agent-screen">Tela do agente</button>
+          <button type="button" data-ev-nav="capabilities">O que pode fazer</button>
+          <button type="button" data-ev-nav="studies">Estudos de tecnologia</button>
+          <button type="button" data-ev-nav="settings">Configurações</button>
+          <button type="button" data-ev-nav="help">Ajuda / feedback</button>
+          <button type="button" id="ev-music-pause">Pausar música</button>
+          <button type="button" id="ev-music-resume">Continuar música</button>
+          <button type="button" id="ev-music-stop">Parar música</button>
+          <button type="button" id="ev-ideas">Ideias</button>
+          <button type="button" id="ev-sheet">Planilha</button>
+          <button type="button" id="ev-screen">Ver minha tela</button>
+          <button type="button" class="owner-only" id="ev-camera-open">Câmera / webcam</button>
+          <button type="button" class="owner-only" id="ev-lamps-open">Lâmpadas e palmas</button>
+          <button type="button" class="owner-only" id="ev-training-open">Respostas automáticas</button>
+          <button type="button" id="ev-screen-bg-fn" aria-pressed="false">Tela atrás dos painéis</button>
+          <button type="button" id="ev-code-open">Programação</button>
+          <a href="video-editor.html" target="_blank" rel="noopener">Editor de vídeos</a>
+          <a class="juliana-only" href="juliana.html" target="_blank" rel="noopener">Minha loja e clientes</a>
+          <a class="juliana-only" href="juliana.html" target="_blank" rel="noopener">Catálogo e legenda da peça</a>
+          <a class="juliana-only" href="juliana.html" target="_blank" rel="noopener">Clientes para chamar de volta</a>
+          <a class="juliana-only" href="juliana.html" target="_blank" rel="noopener">Lâmpadas sala e cozinha</a>
+          <button type="button" id="ev-lock">Travado</button>
+          <button type="button" id="ev-save-layout">Salvar lugares dos painéis</button>
+          <button type="button" id="ev-mount-screens">Montar minhas telas</button>
+          <button type="button" id="ev-save-screens">Salvar minhas telas</button>
+          <button type="button" id="ev-reset-layout">Voltar lugares ao padrão</button>
+          <a href="downloads.html">Baixar o app</a>
+          <button type="button" data-ev-nav="logout">Sair da conta</button>
+          <button type="button" id="ev-exit">Sair do Modo Tecnologia</button>
+        </div>
+        <div class="ev-command-list" id="ev-command-list" hidden><b>Comandos que você pode falar ou escrever</b><span>“{nome}, abra a biblioteca”</span><span>“{nome}, abra as configurações”</span><span>“{nome}, abra o WhatsApp”</span><span>“{nome}, pesquise receita de bolo no Google”</span><span>“{nome}, toque a música salva”</span><span>“{nome}, crie uma planilha de gastos”</span><span>“{nome}, fechar site”</span></div><p class="ev-screen-hint">Tela atrás dos painéis: o seletor abre preferindo a tela inteira. Escolha o monitor da sua área de trabalho inicial, não uma aba nem janela do navegador. O navegador exige escolher e autorizar toda vez; o site não captura sozinho nem força a escolha. É só a imagem ao vivo atrás, sem clicar atrás. Nada é gravado, enviado ou salvo, fica só nesta aba. Cuidado para não mostrar senha ou banco atrás dos painéis.</p>
+      </section>
+      <section class="ev-panel ev-camera owner-only" id="ev-camera-panel" hidden aria-label="Câmera webcam ao vivo">
+        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">camera.webcam</button><button type="button" class="ev-tab" aria-pressed="false">sem gravar</button></span>
+          <span class="ev-camera-live" id="ev-camera-live" hidden>● CÂMERA LIGADA · sem gravar vídeo</span>
+          <button class="ev-mini" type="button" data-ev-window="ev-camera" aria-label="Abrir câmera em janela separada">⧉</button><button class="ev-mini" type="button" id="ev-camera-close" aria-label="Fechar painel da câmera">✕</button></div>
+        <div class="ev-camera-body">
+          <video id="ev-camera-video" muted playsinline aria-label="Imagem ao vivo da webcam"></video>
+          <label class="ev-camera-label" for="ev-camera-select">Webcam do notebook</label>
+          <select id="ev-camera-select" aria-label="Escolher webcam"><option value="">Webcam do notebook (automática)</option></select>
+          <div class="ev-camera-actions">
+            <button type="button" id="ev-camera-toggle">Ligar câmera</button>
+            <button type="button" id="ev-camera-ask">O que você está vendo?</button>
+          </div>
+          <p class="ev-camera-status" id="ev-camera-status" role="status">Desligada. Toque em Ligar câmera e permita a webcam do notebook no navegador. Nada é gravado; com ela ligada, quadros espaçados são analisados para saber presença, postura e mudanças, com alguns segundos de atraso.</p>
+          <p class="ev-camera-desc" id="ev-camera-desc" aria-live="polite"></p>
+        </div>
+      </section>
+      
+      <section class="ev-panel ev-robot3d owner-only" id="ev-robot3d-panel" aria-label="Robô complexo 3D leve">
+        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">robo_3d</button><button type="button" class="ev-tab" aria-pressed="false">leve · 20 fps</button></span>
+          <button class="ev-mini" type="button" data-ev-window="ev-robo3d" aria-label="Abrir robô 3D em janela separada">⧉</button></div>
+        <div class="ev-robot3d-wrap"><canvas id="ev-robot3d-canvas" width="520" height="380" aria-label="Robô complexo em 3D girando com animação leve"></canvas>
+          <div class="ev-robot3d-info">robô 3D leve · bola sincronizada com a sua voz e com a fala dela</div></div>
+      </section>
+      <section class="ev-panel ev-code-editor" id="ev-code-editor" hidden aria-label="Ambiente de programação do dono">
+        <div class="ev-panel-head"><span class="ev-code-title">programação</span><span class="ev-tabs" id="ev-code-tabs"></span>
+          <button class="ev-mini" type="button" id="ev-code-close" aria-label="Fechar programação">✕</button></div>
+        <div class="ev-code-tools">
+          <button type="button" id="ev-code-new">Novo arquivo</button>
+          <button type="button" id="ev-code-open-file">Abrir</button>
+          <input type="file" id="ev-code-file-input" accept=".html,.css,.js,.py,.txt,.md,.json" hidden>
+          <button type="button" id="ev-code-save">Salvar</button>
+          <button type="button" id="ev-code-run">▶ Executar</button>
+          <button type="button" id="ev-code-clear">Limpar saída</button>
+          <button type="button" id="ev-code-download">Baixar arquivo</button>
+          <button type="button" id="ev-code-apply-site">Aplicar no meu site</button>
+          <button type="button" id="ev-code-revert-site">Voltar ao site normal</button>
+          <span id="ev-code-status">salva sozinho na sua conta</span><span class="ev-code-note">Prévia viva do seu site/aplicativo web: botões e interações funcionam aqui. Aplicativo Android instalável (APK) não compila dentro do navegador — aqui você cria e testa a versão web e baixa os arquivos. “Aplicar no meu site” salva HTML/CSS/JS como camada pessoal só na sua conta e ela carrega ao dar F5; não publica para outras pessoas. Publicar para todo mundo continua precisando revisão e publicação. Se der erro, use “Voltar ao site normal”.</span>
+        </div>
+        <div class="ev-code-main">
+          <div class="ev-code-editwrap"><pre id="ev-code-lines" aria-hidden="true">1</pre>
+            <textarea id="ev-code-text" spellcheck="false" aria-label="Editor de código"></textarea></div>
+          <div class="ev-code-outwrap">
+            <iframe id="ev-code-preview" title="Prévia do seu site" sandbox="allow-scripts"></iframe>
+            <pre id="ev-code-output" aria-label="Saída do programa">Saída: aperte Executar. HTML/CSS/JS mostram a prévia aqui; Python roda no navegador, sem instalar nada.</pre>
+          </div>
+        </div>
+      </section>
+<section class="ev-panel ev-system" id="ev-system-panel">
+        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">sistema</button><button type="button" class="ev-tab" aria-pressed="false">modelo</button></span><button class="ev-mini" type="button" data-ev-window="ev-sistema" aria-label="Abrir sistema em janela separada">⧉</button></div>
+        <div class="ev-system-lines" id="ev-system-lines"></div>
+        <label class="ev-model-label" for="ev-model-select">MODELO DE IA</label>
+        <select id="ev-model-select" aria-label="Modelo de IA"></select>
+        <input id="ev-model-name" type="text" aria-label="Nome do modelo do provedor" hidden>
+      </section>
+      <section class="ev-panel ev-info" id="ev-info-panel">
+        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">ambiente</button><button type="button" class="ev-tab" aria-pressed="false">rede</button></span><button class="ev-mini" type="button" data-ev-window="ev-ambiente" aria-label="Abrir ambiente em janela separada">⧉</button></div>
+        <div class="ev-info-lines" id="ev-info-lines"></div>
+      </section>
+    </div>
+
+    <!-- Arquivo/código pedido por voz: painel HUD no canto, conteúdo
+         surgindo palavra por palavra (só o arquivo; a conversa falada
+         continua sem aparecer na tela) -->
+    <section class="tech-file-panel" id="tech-file-panel" hidden aria-label="Prompt, código ou arquivo criado por voz">
+      <div class="tfp-head">
+        <div class="tfp-title">
+          <span class="tfp-kicker"><i>▭</i> ARQUIVO CRIADO</span>
+          <strong class="tfp-name" id="tech-file-name"></strong>
+          <span class="tfp-meta" id="tech-file-meta"></span>
+        </div>
+        <button class="tfp-close" id="tech-file-close" type="button" aria-label="Fechar painel do arquivo">✕ <span>Fechar</span></button>
+      </div>
+      <div class="tfp-tabs" id="tech-file-tabs" hidden></div>
+      <pre class="tfp-code" id="tech-file-code" tabindex="0" aria-label="Conteúdo do arquivo"><code id="tech-file-text"></code><span class="tfp-cursor" id="tech-file-cursor" aria-hidden="true"></span></pre>
+      <div class="tfp-foot">
+        <span class="tfp-status" id="tech-file-status" role="status"></span>
+        <button class="tfp-copy" id="tech-file-copy" type="button" disabled>⧉ Copiar</button>
+        <button class="tfp-download" id="tech-file-download" type="button" disabled>↓ Baixar</button>
+      </div>
+    </section>
+
+    <!-- Link de site/YouTube pedido por voz: surge animado na tela,
+         com Abrir e Copiar; a conversa falada continua fora da tela -->
+    <section class="tech-link-panel" id="tech-link-panel" hidden aria-label="Link pedido por voz">
+      <div class="tlp-head">
+        <div class="tfp-title">
+          <span class="tfp-kicker"><i>↗</i> LINK NA TELA</span>
+          <strong class="tfp-name" id="tech-link-title">Link</strong>
+          <span class="tfp-meta">Toque em Abrir em nova aba ou Copiar</span>
+        </div>
+        <button class="tfp-close" id="tech-link-close" type="button" aria-label="Fechar painel do link">✕ <span>Fechar</span></button>
+      </div>
+      <div class="tlp-list" id="tech-link-list"></div>
+    </section>
+
+
+    <!-- Arrastar imagem/link de outra janela (1.0.102): indicação de
+         soltar + painel da imagem solta. Só aparece durante o arrasto
+         ou após soltar; o visual permanente do HUD não muda. -->
+    <div class="tech-drop-overlay" id="tech-drop-overlay" hidden aria-hidden="true">
+      <div class="tdo-box"><i>◉</i><strong>Solte a imagem ou o link aqui</strong>
+      <span>Eu identifico, leio o texto da imagem ou resumo o site por voz</span></div>
+    </div>
+    <section class="tech-link-panel tech-image-panel" id="tech-image-panel" hidden aria-label="Imagem solta no Modo tecnologia">
+      <div class="tlp-head">
+        <div class="tfp-title">
+          <span class="tfp-kicker"><i>◉</i> IMAGEM SOLTA</span>
+          <strong class="tfp-name" id="tech-image-title">Imagem</strong>
+          <span class="tfp-meta" id="tech-image-status" role="status">Analisando…</span>
+        </div>
+        <button class="tfp-close" id="tech-image-close" type="button" aria-label="Fechar painel da imagem">✕ <span>Fechar</span></button>
+      </div>
+      <div class="tip-thumbs" id="tech-image-thumbs"></div>
+    </section>
+
+    <!-- Ver minha tela (1.0.102): selo visível enquanto compartilha -->
+    <section class="tech-link-panel tech-screen-panel" id="tech-screen-panel" hidden aria-label="Compartilhamento de tela ativo">
+      <div class="tlp-head">
+        <div class="tfp-title">
+          <span class="tfp-kicker"><i>◉</i> VENDO SUA TELA</span>
+          <strong class="tfp-name">Fotos a cada poucos segundos</strong>
+          <span class="tfp-meta">Só para guiar por voz · nada fica salvo</span>
+        </div>
+        <button class="tfp-close" id="tech-screen-stop" type="button" aria-label="Parar de ver minha tela">✕ <span>Parar</span></button>
+      </div>
+    </section>
+
+    <!-- Tela do agente: painel lateral que mostra ao vivo a navegação
+         pedida por voz (etapa, site, resultados e página quando o site
+         permite incorporar). Não controla outras abas/contas logadas. -->
+    <section class="tech-agent-panel" id="tech-agent-panel" hidden aria-label="Tela do agente de navegador">
+      <div class="tlp-head">
+        <div class="tfp-title">
+          <span class="tfp-kicker"><i>◎</i> TELA DO AGENTE</span>
+          <strong class="tfp-name" id="tech-agent-title">Navegação do KorweBot</strong>
+          <span class="tfp-meta" id="tech-agent-step">Peça por voz: “pesquise…”, “entre no site da…”</span>
+        </div>
+        <button class="tfp-close" id="tech-agent-close" type="button" aria-label="Fechar tela do agente">✕ <span>Fechar</span></button>
+      </div>
+      <div class="tap-url" id="tech-agent-url"></div>
+      <div class="tap-url" id="tech-agent-ext">Extensão companheira: verificando…</div>
+      <img id="tech-agent-capture" alt="Captura da aba que o agente está mexendo" hidden style="width:100%;border-radius:8px;border:1px solid rgba(0,229,255,.5)">
+      <div class="tap-frame-wrap" id="tech-agent-frame-wrap" hidden>
+        <iframe id="tech-agent-frame" title="Página que o agente está acessando" sandbox="allow-scripts allow-popups" referrerpolicy="no-referrer" loading="lazy"></iframe>
+      </div>
+      <div class="tap-body" id="tech-agent-body"></div>
+      <p class="tap-note">Alguns sites bloqueiam aparecer dentro do painel; nesses casos mostro a leitura pública (título, texto e links) e você abre em nova aba. Controlar suas outras abas ou contas logadas a partir da página não é possível por segurança do navegador — isso exigiria uma extensão companheira instalada no seu Chrome/Edge.</p>
+      <div class="tfp-foot">
+        <span class="tfp-status" id="tech-agent-status" role="status"></span>
+        <button class="tfp-copy" id="tech-agent-stop" type="button">■ Parar</button>
+        <button class="tfp-download" id="tech-agent-open" type="button" disabled>↗ Abrir em nova aba</button>
+      </div>
+    </section>
+
+    <!-- Planilha de sugestões de ideias pedida por voz: surge animada
+         no centro do HUD, linhas entrando uma a uma, com Executar em
+         cada linha; a conversa falada continua fora da tela -->
+    <section class="tech-ideas-panel" id="tech-ideas-panel" hidden aria-label="Planilha de sugestões de ideias">
+      <div class="tip-scan" aria-hidden="true"></div>
+      <div class="tip-head">
+        <div class="tfp-title">
+          <span class="tfp-kicker"><i>▦</i> PLANILHA DE IDEIAS</span>
+          <strong class="tfp-name">Sugestões para você fazer</strong>
+          <span class="tfp-meta" id="tech-ideas-meta">Toque em Executar numa linha</span>
+        </div>
+        <button class="tfp-close" id="tech-ideas-close" type="button" aria-label="Fechar planilha de ideias">✕ <span>Fechar</span></button>
+      </div>
+      <div class="tip-progress-wrap" aria-hidden="true"><div class="tip-progress" id="tech-ideas-progress"></div></div>
+      <div class="tip-scroll" tabindex="0" aria-label="Ideias sugeridas">
+        <table class="tip-table">
+          <thead><tr><th scope="col">Nº</th><th scope="col">Ideia</th><th scope="col">Categoria</th><th scope="col">Tempo</th><th scope="col">Impacto</th><th scope="col"><span class="tip-sr">Ação</span></th></tr></thead>
+          <tbody id="tech-ideas-body"></tbody>
+        </table>
+      </div>
+      <div class="tfp-foot">
+        <span class="tfp-status" id="tech-ideas-status" role="status"></span>
+        <button class="tfp-copy" id="tech-ideas-copy" type="button">⧉ Copiar</button>
+        <button class="tfp-download" id="tech-ideas-download" type="button">↓ Baixar planilha (CSV)</button>
+      </div>
+    </section>
+
+    <!-- Estudos de tecnologia: planilha HUD animada de temas de estudo -->
+    <section class="tech-ideas-panel tech-studies-panel" id="tech-studies-panel" hidden aria-label="Estudos de tecnologia">
+      <div class="tip-scan" aria-hidden="true"></div>
+      <div class="tip-head">
+        <div class="tfp-title">
+          <span class="tfp-kicker"><i>▤</i> ESTUDOS DE TECNOLOGIA</span>
+          <strong class="tfp-name" id="tech-studies-title">Estudos de tecnologia</strong>
+          <span class="tfp-meta" id="tech-studies-meta">Temas para estudar e praticar</span>
+        </div>
+        <button class="tfp-close" id="tech-studies-close" type="button" aria-label="Fechar estudos de tecnologia">✕ <span>Fechar</span></button>
+      </div>
+      <div class="tip-scroll" tabindex="0" aria-label="Temas de estudo de tecnologia">
+        <table class="tip-table">
+          <thead><tr><th scope="col">Tema</th><th scope="col">Nível</th><th scope="col">Explicação</th><th scope="col">Estudar / praticar</th></tr></thead>
+          <tbody id="tech-studies-body"></tbody>
+        </table>
+      </div>
+      <div class="tfp-foot">
+        <span class="tfp-status" id="tech-studies-status" role="status"></span>
+        <button class="tfp-copy" id="tech-studies-copy" type="button">⧉ Copiar</button>
+        <button class="tfp-download" id="tech-studies-newtab" type="button">↗ Abrir em nova janela</button>
+      </div>
+    </section>
+
+    <!-- Abrir aba por voz: a tela pedida se materializa no HUD (1.0.87) -->
+    <div class="tech-nav-flash" id="tech-nav-flash" hidden aria-hidden="true">
+      <span class="tnf-scan"></span>
+      <i id="tech-nav-flash-symbol">◎</i>
+      <strong id="tech-nav-flash-label"></strong>
+    </div>
+
+    <!-- Barra de texto do Modo Tecnologia (1.0.113): escrever no canto
+         da tela; ela responde por voz + texto palavra por palavra.
+         Comando falado continua respondendo só por voz. -->
+    <div class="tech-textbar" id="tech-textbar">
+      <span class="ttb-grip" aria-hidden="true" title="Arraste para mudar de lugar">⌁</span>
+      <button id="tech-mic-btn" type="button" aria-label="Gravar áudio" title="Gravar áudio: toque, fale pelo tempo que quiser e toque de novo para enviar">🎙</button>
+      <span id="tech-rec-indicator" hidden><span class="tri-dot" aria-hidden="true"></span><span id="tech-rec-time">0:00</span><span class="tri-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></span>
+      <button id="tech-rec-cancel" type="button" hidden aria-label="Cancelar gravação" title="Cancelar gravação">✕</button>
+      <span id="tech-mic-off-indicator" hidden role="status" aria-live="polite"></span>
+      <input id="tech-text-input" type="text" placeholder="Escreva aqui..." autocomplete="off" enterkeyhint="send" aria-label="Escreva aqui">
+      <button id="tech-text-send" type="button">Enviar</button>
+    </div>
+    <section class="tech-written-panel" id="tech-written-panel" hidden aria-label="Resposta">
+      <div class="twp-head">
+        <span class="twp-grip" aria-hidden="true" title="Arraste pelo cabeçalho para mudar o texto de lugar">⠿</span>
+        <span class="twp-title" id="tech-written-title">RESPOSTA</span>
+        <span class="twp-live" aria-hidden="true"></span>
+        <button id="tech-written-window" type="button" title="Separar o texto em janela própria para arrastar a outro monitor (a voz continua na tela principal)">⧉ Janela</button>
+        <button id="tech-written-copy" type="button">⧉ Copiar</button>
+        <button id="tech-written-close" type="button">✕ Fechar</button>
+      </div>
+      <div class="twp-heard" id="tech-heard-live" hidden aria-live="polite"><span class="twp-heard-label">VOCÊ</span><span class="twp-heard-text" id="tech-heard-text"></span></div>
+      <div class="twp-body" id="tech-written-body"><span class="twp-cursor" aria-hidden="true"></span></div>
+      <div class="twp-source" id="tech-written-source" hidden>Resposta automática local · banco treinado (sem servidor)</div>
+      <div class="twp-scan" aria-hidden="true"></div>
+    </section>
+    <!-- Funções do KorweBot: cards voam e se encaixam um por um (sem conversa na tela) -->
+    <section class="tech-caps" id="tech-caps" hidden aria-label="O que o KorweBot pode fazer">
+      <div class="tech-caps-head">
+        <button class="tech-caps-btn" id="tech-caps-back" type="button" aria-label="Voltar">← <span>Voltar</span></button>
+        <h2><i>✦</i> O que o KorweBot pode fazer</h2>
+        <button class="tech-caps-btn" id="tech-caps-close" type="button" aria-label="Fechar">✕ <span>Fechar</span></button>
+      </div>
+      <div class="tech-caps-grid" id="tech-caps-grid"></div>
+    </section>
+  </div>
+
+  <!-- Janela filha do Modo tecnologia: aparece quando a tela
+       (Biblioteca/Configurações) é fechada até a raiz. -->
+  <div class="ev-child-status" id="ev-child-status" hidden role="status" aria-live="polite">
+    <div class="ev-child-status-card">
+      <div class="ev-child-spinner" aria-hidden="true"></div>
+      <h1 id="ev-child-status-title">Painel — janela separada</h1>
+      <p id="ev-child-status-text">Carregando o painel e confirmando a conta do dono no servidor…</p>
+      <div class="row" style="justify-content:center">
+        <button class="btn primary2" id="ev-child-retry" type="button" hidden>Tentar de novo</button>
+        <button class="btn" id="ev-child-status-close" type="button">Fechar janela</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tech-child-home" id="tech-child-home" hidden>
+    <div class="tech-child-card">
+      <img src="assets/logo_mark.png" alt="Logo do KorweBot" width="52" height="52">
+      <h1 id="tech-child-title">KorweBot</h1>
+      <p>Janela separada do Modo tecnologia. Arraste-a para outro monitor ou para a TV; a janela principal continua no Modo tecnologia e as mudanças sincronizam entre as duas.</p>
+      <div class="row" style="justify-content:center">
+        <button class="btn primary2" id="tech-child-reopen" type="button">Reabrir esta tela</button>
+        <button class="btn" id="tech-child-close" type="button">Fechar janela</button>
+      </div>
+    </div>
+  </div>
+
+  <aside class="sidebar" id="sidebar" aria-label="Histórico de conversas">
+    <div class="brand">
+      <button class="back-btn sidebar-back" id="sidebar-back" type="button" aria-label="Voltar à conversa" title="Voltar">←</button>
+      <img src="assets/logo_mark.png" alt="Logo do KorweBot" width="40" height="40"><a href="index.html">KorweBot</a> <span class="beta-badge">Teste</span>
+    </div>
+    <button class="new-chat" id="new-chat" type="button">+ Nova conversa</button>
+    <input class="search" id="conv-search" type="search" placeholder="Buscar conversas…" aria-label="Buscar conversas">
+    <div class="conv-list" id="conv-list"></div>
+    <div class="side-foot">
+      <div class="account-line" id="account-line">Visitante</div>
+      <button class="side-btn" data-nav="voice" type="button">● Conversa por voz</button>
+      <button class="side-btn" id="wake-listener-btn" type="button" aria-pressed="false">○ Ouvir nome de chamada</button>
+      <button class="side-btn" data-nav="library" type="button">▦ Biblioteca de Arquivos</button>
+      <a class="side-btn" href="video-editor.html" target="_blank" rel="noopener" style="text-decoration:none">🎬 Editor de vídeos</a>
+      <a class="side-btn" id="juliana-tools-link" href="juliana.html" target="_blank" rel="noopener" style="text-decoration:none" hidden>◆ Minha loja e clientes</a>
+      <button class="side-btn" data-nav="browser" type="button">◎ Agente de navegador</button>
+      <button class="side-btn" data-nav="capabilities" type="button"> O que o KorweBot pode fazer</button>
+      <button class="side-btn" data-nav="settings" type="button">⚙ Configurações</button>
+      <button class="side-btn" data-nav="help" type="button">? Ajuda / feedback / denúncia</button>
+      <button class="side-btn" id="logout-btn" type="button">Sair da conta</button>
+      <a class="side-btn" data-android-download href="downloads.html" style="text-decoration:none">↓ Baixar o app Android</a>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <main class="main">
+    <div class="topbar">
+      <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="Abrir histórico">☰</button>
+      <button class="back-btn conv-back" id="conv-back" type="button" aria-label="Voltar ao histórico" title="Voltar">←</button>
+      <div class="title"><img src="assets/logo_mark.png" alt="Logo do KorweBot" width="40" height="40">KorweBot <span class="beta-badge">Teste</span></div>
+      <div class="spacer"></div>
+      <span class="hint" id="provider-label"></span>
+      <button class="icon-btn" id="new-chat-top" type="button" aria-label="Nova conversa" title="Nova conversa">＋</button>
+      <button class="icon-btn" id="pin-top" type="button" aria-label="Fixar conversa" title="Fixar/desafixar conversa">◆</button>
+      <button class="icon-btn" id="export-top" type="button" aria-label="Exportar conversa" title="Exportar conversa">↓</button>
+      <button class="icon-btn" data-nav="settings" type="button" aria-label="Configurações">⚙</button>
+    </div>
+
+    <div class="messages" id="messages">
+      <div class="messages-inner" id="messages-inner"></div>
+    </div>
+
+    <div class="composer">
+      <div class="composer-inner">
+        <button class="capability-btn" data-nav="capabilities" type="button"> O que o KorweBot pode fazer</button>
+        <div class="mode-banner" id="mode-banner" hidden></div>
+        <div class="modes" role="group" aria-label="Modo">
+          <button class="mode on" id="mode-chat" type="button">Chat / Padrão</button>
+          <button class="mode" id="mode-code" type="button">Programação / Criar</button>
+        </div>
+        <div class="attach-chips" id="attach-chips"></div>
+        <div class="attach-row">
+          <button class="icon-btn" id="attach-file" type="button" title="Anexar arquivo" aria-label="Anexar arquivo"></button>
+          <button class="icon-btn" id="attach-image" type="button" title="Anexar imagem" aria-label="Anexar imagem">▦</button>
+          <button class="icon-btn" id="paste-image" type="button" title="Colar imagem da área de transferência" aria-label="Colar imagem">⧉</button>
+          <button class="icon-btn" id="record-audio" type="button" title="Gravar áudio" aria-label="Gravar áudio">●</button>
+          <span class="hint" id="record-status"></span>
+        </div>
+        <form class="input-row" id="composer-form">
+          <textarea id="composer-input" rows="1" placeholder="Mensagem para o KorweBot…" aria-label="Mensagem para o KorweBot"></textarea>
+          <select id="server-model" class="server-model" aria-label="Modelo gratuito do servidor" title="Modelo gratuito do servidor"></select>
+          <button class="icon-btn mic-btn" id="dictate-btn" type="button" title="Ditar por voz" aria-label="Ditar por voz">●</button>
+          <button class="send" id="send-btn" type="submit" aria-label="Enviar">→</button>
+          <button class="send stop" id="stop-btn" type="button" aria-label="Interromper" hidden>■</button>
+        </form>
+        <input type="file" id="file-input" hidden>
+        <input type="file" id="image-input" accept="image/*" hidden>
+        <div class="composer-note">Suas chaves ficam neste navegador e vão direto ao provedor de IA escolhido. Nunca são enviadas para servidor nosso.</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Painel de telas internas (pilha de navegação com setinha de voltar) -->
+<div class="overlay panel-overlay" id="panel-overlay" hidden>
+  <div class="dialog wide panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+    <div class="dialog-head panel-head">
+      <button class="back-btn" id="panel-back" type="button" aria-label="Voltar" title="Voltar">←</button>
+      <h2 id="panel-title">Tela</h2>
+      <button class="icon-btn" id="panel-close" type="button" aria-label="Fechar">✕</button>
+    </div>
+    <div class="panel-body" id="panel-body"></div>
+  </div>
+</div>
+
+<script src="config.js" defer></script>
+<script src="no-visit.js" defer></script>
+<script src="feedback.js" defer></script>
+<script src="cloud.js" defer></script>
+<script src="webapp.js" defer></script>
+<script src="app-installed.js" defer></script>
+<script src="rating.js" defer></script>
+<script src="familia-davi.js" defer></script>
+</body>
+</html>

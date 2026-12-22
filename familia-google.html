@@ -1,0 +1,74 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voxcall — Entrar com Google</title>
+<style>
+body{font-family:sans-serif;background:#e8f3e8;margin:0;padding:24px;font-size:20px;color:#122;text-align:center}
+h2{font-size:30px}button{font-size:20px;padding:14px 18px;margin:8px;border-radius:12px;border:0;background:#2e7d32;color:#fff}
+#erro{color:#b71c1c}#ok{color:#2e7d32}
+</style></head><body>
+<img src="/voxcall-logo.png" alt="Logo do Voxcall" style="width:96px;height:96px">
+<h2>Voxcall</h2>
+<p>Escolha sua conta do Google para entrar. Aparecem todas as contas deste aparelho.</p>
+<div id="botao-google" style="display:flex;justify-content:center"></div>
+<p id="ok"></p><p id="erro"></p>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+(function(){
+"use strict";
+var params=new URLSearchParams(location.search);
+var codigo=(params.get("codigo")||"").trim().toUpperCase();
+var erro=document.getElementById("erro"),ok=document.getElementById("ok");
+if(!/^[A-Z0-9-]{8,24}$/.test(codigo)){
+  erro.textContent="Faltou o código da família. Volte ao app, escreva o código da família e toque em Entrar com Google de novo.";
+  return;
+}
+var confirmando=false;
+async function aoLogar(resp){
+  if(confirmando)return;
+  if(!resp||!resp.credential){erro.textContent="Login do Google cancelado.";return}
+  confirmando=true;
+  erro.textContent="";
+  // Se o servidor estiver ocupado, repete sozinho com espera em vez
+  // de mostrar erro: o login é o mesmo nas repetições e entra na
+  // mesma conta. Erro na tela só se falhar de verdade no fim.
+  for(var tentativa=1;tentativa<=6;tentativa++){
+    ok.textContent=tentativa===1?"Confirmando sua conta...":"Servidor ocupado, tentando de novo ("+tentativa+" de 6)...";
+    try{
+      var r=await fetch("/api/familia",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({acao:"google-login",via:"app",codigo:codigo,credencial:resp.credential})});
+      var j=await r.json().catch(function(){return null});
+      if(j&&j.success&&j.troca){
+        ok.textContent="Conta confirmada. Voltando para o app...";
+        // Retorno verificado: este endereço abre direto o app Voxcall
+        // no celular (App Link). O código de troca vale 5 minutos
+        // e só pode ser usado uma vez.
+        location.href="https://korwebot.pages.dev/familia-google-retorno.html?troca="+encodeURIComponent(j.troca);
+        return;
+      }
+      var repetir=!j||j.retryable||j.retryAfter||r.status>=500||r.status===429;
+      if(!repetir){
+        erro.textContent=(j&&j.error)||"Não consegui entrar com o Google agora. Toque no botão do Google e tente de novo.";
+        ok.textContent="";confirmando=false;return;
+      }
+    }catch(e){/* sem conexão neste instante: repete */}
+    if(tentativa<6)await new Promise(function(res){setTimeout(res,Math.min(8000,1000*Math.pow(2,tentativa-1)))});
+  }
+  ok.textContent="";
+  erro.textContent="Não consegui confirmar seu login agora. Confira a internet e toque no botão do Google de novo.";
+  confirmando=false;
+}
+function iniciar(){
+  if(!window.google||!window.google.accounts){setTimeout(iniciar,300);return}
+  google.accounts.id.initialize({
+    client_id:"123225884903-5qmglkf7sus5akjsnh6ei70qpt35d692.apps.googleusercontent.com",
+    callback:aoLogar
+  });
+  google.accounts.id.renderButton(document.getElementById("botao-google"),
+    {theme:"outline",size:"large",text:"signin_with",locale:"pt-BR",width:320});
+  // Painel de contas: mostra as contas do aparelho para escolher.
+  google.accounts.id.prompt();
+}
+iniciar();
+})();
+</script>
+</body></html>

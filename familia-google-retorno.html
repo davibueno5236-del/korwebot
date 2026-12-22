@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voxcall — voltando para o app</title>
+<style>
+body{font-family:sans-serif;background:#e8f3e8;margin:0;padding:24px;font-size:20px;color:#122;text-align:center}
+h2{font-size:30px}#codigo{font-size:28px;letter-spacing:2px;word-break:break-all;background:#fff;border-radius:12px;padding:16px}
+</style></head><body>
+<img src="/voxcall-logo.png" alt="Logo do Voxcall" style="width:96px;height:96px"><h2>Voxcall</h2>
+<p>Conta do Google confirmada. Se o app não abriu sozinho, abra o app <b>Voxcall</b>, toque em <b>Entrar com Google</b> de novo ou escreva este código de retorno no app em até 5 minutos:</p>
+<p id="codigo"></p>
+<script>
+var troca=new URLSearchParams(location.search).get("troca")||"";
+document.getElementById("codigo").textContent=troca||"(sem código)";
+</script>
+</body></html>

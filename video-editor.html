@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Editor de vídeos — KorweBot</title>
+<link rel="stylesheet" href="video-editor.css">
+</head>
+<body>
+<header>
+  <a href="app.html" class="voltar">← Voltar ao KorweBot</a>
+  <h1>Editor de vídeos</h1>
+  <p>Importe gravações de até 1 minuto cada. Junte vários clipes para fazer um vídeo maior, corte, coloque legenda e música, mude o formato e baixe pronto. Tudo é editado neste aparelho, sem enviar seus vídeos para o servidor.</p>
+</header>
+<main>
+  <section class="cartao">
+    <h2>1. Importar vídeos</h2>
+    <label class="botao" for="videos">Escolher vídeos (até 1 minuto cada)</label>
+    <input id="videos" type="file" accept="video/*" multiple hidden>
+    <p class="ajuda">Você pode escolher vários de uma vez. Gravação com mais de 1 minuto não entra: corte ela em pedaços menores no celular e importe os pedaços.</p>
+    <div id="lista" class="lista"><p class="ajuda">Nenhum vídeo importado ainda.</p></div>
+  </section>
+  <section class="cartao">
+    <h2>2. Formato e música</h2>
+    <label>Formato do vídeo pronto
+      <select id="formato">
+        <option value="9:16" selected>Vertical 9:16 (TikTok, Reels, Status)</option>
+        <option value="1:1">Quadrado 1:1 (feed)</option>
+        <option value="16:9">Horizontal 16:9 (YouTube, TV)</option>
+      </select>
+    </label>
+    <label class="botao secundario" for="musica">Escolher música do aparelho</label>
+    <input id="musica" type="file" accept="audio/*" hidden>
+    <span id="musica-nome" class="ajuda">Sem música escolhida. Use uma música que você já tem no aparelho.</span>
+    <label>Volume da música <input id="vol-musica" type="range" min="0" max="100" value="60"></label>
+    <label>Volume do som dos vídeos <input id="vol-original" type="range" min="0" max="100" value="80"></label>
+  </section>
+  <section class="cartao">
+    <h2>3. Prévia e exportar</h2>
+    <canvas id="previa" width="540" height="960"></canvas>
+    <div class="acoes">
+      <button id="assistir" type="button">▶ Assistir prévia</button>
+      <button id="exportar" type="button" class="principal">Exportar e baixar vídeo</button>
+      <button id="cancelar" type="button" hidden>Cancelar</button>
+    </div>
+    <progress id="progresso" max="100" value="0" hidden></progress>
+    <p id="estado" role="status">Importe os vídeos para começar.</p>
+    <a id="baixar" hidden download="korwebot-video.webm">Baixar vídeo pronto</a>
+    <p class="ajuda">A exportação acontece em tempo real neste aparelho: um vídeo final de 2 minutos leva cerca de 2 minutos para ficar pronto. Não feche esta aba durante a exportação. O arquivo sai em WebM, ou MP4 quando o navegador suporta.</p>
+  </section>
+  <section class="cartao" id="voz-editor" hidden>
+    <h2>Comando por voz</h2>
+    <p class="ajuda">Diga por exemplo: cortar começo do clipe 1 em 2 segundos; cortar fim do clipe 1 em 8 segundos; legenda do clipe 1: chegou novidade; formato vertical; formato quadrado; formato horizontal; subir clipe 2; descer clipe 1; remover clipe 2; assistir prévia; exportar. Exportar pede confirmação antes.</p>
+    <div class="acoes"><button id="voz-comando" type="button" class="principal">🎤 Falar comando</button></div>
+    <p id="voz-estado" role="status"></p>
+  </section>
+</main>
+<script src="cloud.js"></script>
+<script src="video-editor.js"></script>
+</body>
+</html>

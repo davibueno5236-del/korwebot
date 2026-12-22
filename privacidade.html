@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Segurança e privacidade — KorweBot</title>
+<meta name="description" content="Como o KorweBot protege suas chaves de API, conversas e configurações: dados no seu aparelho, backup cifrado por senha e download direto oficial.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:site_name" content="KorweBot">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:title" content="Segurança e privacidade — KorweBot">
+<meta property="og:description" content="Como o KorweBot protege suas chaves de API, conversas e configurações: dados no seu aparelho, backup cifrado por senha e download direto oficial.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://korwebot.pages.dev/assets/logo_mark.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="720">
+<meta property="og:image:height" content="720">
+<meta property="og:image:alt" content="Logo do KorweBot">
+<meta property="og:url" content="https://korwebot.pages.dev/privacidade.html">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Segurança e privacidade — KorweBot">
+<meta name="twitter:description" content="Como o KorweBot protege suas chaves de API, conversas e configurações: dados no seu aparelho, backup cifrado por senha e download direto oficial.">
+<meta name="twitter:image" content="https://korwebot.pages.dev/assets/logo_mark.png">
+<meta name="twitter:image:alt" content="Logo do KorweBot">
+<meta name="theme-color" content="#090510">
+<link rel="icon" type="image/png" href="assets/logo_mark.png">
+<link rel="stylesheet" href="styles.css">
+<link rel="canonical" href="https://korwebot.pages.dev/privacidade.html">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="site">
+  <div class="wrap nav">
+    <a class="brand" href="index.html"><img src="assets/logo_mark.png" alt="Logo do KorweBot" width="40" height="40">KorweBot</a>
+    <nav aria-label="Principal">
+      <a href="index.html#recursos">Recursos</a>
+      <a href="downloads.html">Downloads</a>
+      <a href="index.html#ajuda">Ajuda</a>
+      <a class="btn small primary" href="app.html">Abrir na web</a>
+    </nav>
+  </div>
+</header>
+
+<main id="conteudo">
+  <section class="block">
+    <div class="wrap prose">
+      <p class="eyebrow">Segurança e privacidade</p>
+      <h1 style="font-size:clamp(1.6rem,3.4vw,2.2rem);margin:0 0 12px">Suas chaves e conversas ficam com você</h1>
+
+      <h2>Onde ficam seus dados</h2>
+      <p>No app Android, suas configurações, chaves de API, conversas e memória ficam salvas <strong>no seu celular</strong>.
+        Na versão web, ficam salvas <strong>neste navegador</strong> (armazenamento local). Ao entrar de novo na mesma conta
+        no mesmo aparelho/navegador, suas APIs e configurações são restauradas.</p>
+
+      <h2>Suas chaves de API</h2>
+      <ul>
+        <li>Usando <strong>suas chaves</strong>, as chamadas de IA vão direto do seu aparelho/navegador ao provedor escolhido (Google/Gemini, Groq, OpenAI, Anthropic/Claude ou Meta/Muse).</li>
+        <li>Usando o <strong>servidor KorweBot</strong> (sem preencher nada), sua mensagem e os anexos que você enviar para análise (imagem/arquivo) passam pelo nosso servidor até a IA que responde; não guardamos o conteúdo das conversas do modo servidor.</li>
+        <li><strong>Agente de navegador e internet:</strong> com sua autorização, o modo servidor pode ler páginas públicas e buscar informação atual (a pergunta de busca pode ir a um buscador público) citando fontes; nunca acessamos sua conta logada. No app Android, o login no agente é feito por você na página embutida — sua senha não é lida nem guardada pelo KorweBot, e a sessão fica só no aparelho, com botão para limpar cookies/sessão. Na web, o login é feito por você em nova aba.</li>
+        <li>Suas chaves <strong>nunca são enviadas em claro para servidor nosso</strong>. Se você usar a conta na nuvem
+        (abaixo), elas sobem somente <strong>cifradas com a sua senha</strong>, de um jeito que o servidor não consegue ler.</li>
+        <li>Nunca cole suas chaves em formulários de ajuda, prints ou mensagens para outras pessoas.</li>
+        <li>Se desconfiar que uma chave vazou, revogue-a no painel do provedor e gere uma nova.</li>
+      </ul>
+
+      <h2>Conta, visitante e backup</h2>
+      <p>Você pode usar o KorweBot como visitante, sem login. Criar uma conta organiza seu perfil no aparelho/navegador.
+        Para levar suas configurações a outro aparelho sem perder nada, use <strong>Exportar backup cifrado por senha</strong>
+        nas configurações e importe o arquivo no outro lugar. Guarde a senha do backup: sem ela, o arquivo não abre.</p>
+      <p>Sem entrar na conta na nuvem, uma conta só local em outro aparelho não traz suas configurações —
+        nesse caso, é o backup cifrado que faz a transferência com segurança.</p>
+
+      <h2>Conta na nuvem e sincronização automática</h2>
+      <p>A conta na nuvem está ativa. Ao criar/entrar nela (e-mail confirmado ou conta Google),
+        o KorweBot sincroniza automaticamente entre seus aparelhos: configurações, conversas, memória, links e
+        músicas salvas, contatos do WhatsApp, agendamentos, vozes salvas e arquivos da biblioteca. Esses dados
+        ficam guardados no serviço de nuvem do Google (Firebase), separados por conta: só a sua conta acessa os
+        seus dados. Anexos de imagem das conversas não sobem; arquivos muito grandes sobem só com nome e tipo.
+        O MP3 de entrada do Modo Tecnologia que você importa fica guardado só naquele navegador/computador:
+        o arquivo não é enviado para servidor nem para a nuvem (só o nome dele, o volume e a fonte escolhida
+        sincronizam); em outro computador, importe o arquivo lá também.</p>
+      <p><strong>Suas chaves continuam secretas:</strong> chaves de API, chaves de voz e senhas de app sobem
+        somente cifradas com a senha da sua conta (ou com uma senha de sincronização, no login Google). O servidor
+        guarda só o pacote cifrado e não consegue abrir. Se você esquecer a senha e redefini-la pelo e-mail, o
+        pacote antigo de chaves não abre mais e será preciso colar as chaves de novo — conversas e configurações
+        continuam sincronizando normalmente.</p>
+      <p>Sair da conta não apaga nada. Em Configurações &gt; Conta &amp; Sincronização você pode
+        <strong>apagar sua conta e todos os dados da nuvem</strong> com confirmação; os dados que estiverem só
+        neste aparelho continuam aqui até você apagá-los também. O teste de 48 horas, o plano Plus/Mega Plus e o
+        seu código continuam valendo e ficam ligados também à sua conta na nuvem.</p>
+      <p><strong>Para não perder nada:</strong> exporte o backup cifrado de vez em quando e guarde o arquivo e a senha
+        dele. Limpar os dados do navegador, desinstalar o app ou trocar de aparelho sem esse backup apaga conversas,
+        memória, configurações e chaves salvas naquele lugar. No Android, as chaves de API são cifradas pelo sistema do
+        aparelho (Keystore); na web, ficam no armazenamento local do navegador — por isso, proteja o acesso ao seu
+        aparelho/navegador com bloqueio de tela.</p>
+      <h2>Plus, Mega Plus e teste de 48 horas</h2>
+      <p>O Modo Tecnologia funciona só na versão web para computador. O teste grátis de 48 horas do Modo Tecnologia e o plano Plus/Mega Plus ficam ligados ao <strong>seu código</strong>
+        (mostrado em Configurações &gt; Modo tecnologia e na tela dos planos), guardados no servidor só como resumo
+        cifrado (hash), com a data de vencimento do plano. O pagamento é via Pix e a ativação é manual, após a
+        conferência do comprovante enviado com o código — guarde o código e o comprovante até o plano aparecer como
+        ativo. Em outro aparelho/navegador, informar o mesmo código recupera o mesmo teste/plano; por isso, guarde o
+        código como uma senha e não compartilhe. Ele não abre sua conta, conversas nem chaves. Renovar antes de vencer
+        soma o novo período ao vencimento atual.</p>
+
+      <h2>Download direto, sem Play Store</h2>
+      <p>O KorweBot não está na Play Store. Baixe o APK <strong>somente deste site oficial</strong>, na página de
+        <a href="downloads.html">Downloads</a>. Ao atualizar, instale a versão nova por cima da anterior, sem desinstalar,
+        para manter seus dados. O app avisa quando existe versão mais nova neste site.</p>
+
+      <h2>Visitas e downloads do site</h2>
+      <p>Para acompanhar o uso do site oficial, registramos visitas à página inicial e downloads do APK
+        apenas com horário, país e o domínio de onde você veio (por exemplo, github.com ou
+        google.com, ou “direto” quando não há origem) — sem guardar seu IP, sem o endereço
+        completo da página de origem e sem nenhum dado pessoal. Esses registros somem sozinhos após 90 dias.</p>
+
+      <h2>Ajuda, feedback, denúncia e avaliação</h2>
+      <p>Você pode pedir ajuda, reportar bug, enviar feedback ou fazer uma denúncia pelo
+        <a href="index.html#ajuda">formulário de ajuda</a> ou dentro do app/versão web.
+        Ao enviar para o desenvolvedor, só vão o texto que você escreveu, o tipo do envio,
+        o contato que você informar (opcional) e dados básicos do navegador/app — nunca suas
+        chaves de API (se uma chave conhecida for colada sem perceber, ela é apagada antes de o envio ser guardado). Não inclua chaves de API nem senhas nesses envios. Após 5 minutos no site, pode aparecer uma vez um pedido de avaliação (estrelas e comentário opcional), enviado pelo mesmo sistema; se você avaliar ou dispensar, ele não aparece de novo.</p>
+      <h2>Elogios na página inicial</h2>
+      <p>Um elogio ou avaliação boa só aparece na página inicial se você marcar
+        <strong>“Autorizo mostrar meu elogio na página inicial”</strong> ao enviar e o desenvolvedor aprovar
+        depois (moderação contra spam, ofensa ou dado pessoal). Sem marcar, nada é publicado. Na página só
+        aparecem o texto do elogio, as estrelas (se for avaliação) e o nome de exibição que você escrever —
+        nunca seu e-mail ou contato. A média de estrelas, quando aparece, é calculada só das avaliações reais
+        aprovadas e visíveis na página, com a quantidade. Para pedir a retirada de um elogio seu, envie pelo
+        formulário de ajuda.</p>
+
+      <h2>Camadas de segurança</h2>
+      <ul>
+        <li>Conexão sempre cifrada (HTTPS) e cabeçalhos de segurança do navegador.</li>
+        <li>Dados da nuvem separados por conta: uma conta não lê, escreve nem apaga os dados de outra.</li>
+        <li>Segredos (chaves de API e afins) sobem só cifrados com a sua senha; o servidor não consegue ler.</li>
+        <li>Limites contra abuso e tentativas repetidas nas áreas sensíveis (login, código de dono, administração).</li>
+        <li>No Android, chaves cifradas pelo Keystore, configurações com o bloqueio do aparelho e sem backup
+          automático do sistema levando seus dados.</li>
+        <li>Sem rastreadores de publicidade. Visitas/downloads: só horário, país e domínio de origem, sem IP, por 90 dias;
+          feedback: até 1 ano; localização do rastreador: só a última, por 24 horas sem atualização.</li>
+      </ul>
+      <p>Nenhum sistema é 100% inhackeável. Senha fraca ou reusada e aparelho comprometido continuam sendo
+        risco: use uma senha forte e diferente, confirme seu e-mail e proteja o bloqueio de tela.</p>
+
+      <h2>Cookies</h2>
+      <p>Este site não exibe anúncios. Usamos apenas armazenamento local do navegador para suas configurações, conversas e preferências.</p>
+
+
+      <h2>Boas práticas</h2>
+      <ul>
+        <li>Mantenha o bloqueio de tela do celular ativo — as configurações do app podem ser protegidas por ele.</li>
+        <li>Use senhas diferentes para sua conta KorweBot e para o backup cifrado.</li>
+        <li>Revise de vez em quando as chaves criadas nos painéis dos provedores e apague as que não usa.</li>
+      </ul>
+    </div>
+  </section>
+<section><h2>Divulgação e indicação</h2><p>Se você se cadastrar pelo link de divulgação de outra pessoa, guardamos apenas o registro da indicação: código de quem divulgou e o seu em forma resumida (mascarada) e com hash, data, origem do link e pontos, para liberar o Plus de quem divulgou e evitar fraude. Nenhuma senha, conversa ou chave é compartilhada com quem divulgou.</p></section></main>
+
+<footer class="site">
+  <div class="wrap">
+    <span><strong>KorweBot</strong> · versão <span data-version>1.0.127</span></span>
+    <nav aria-label="Rodapé">
+      <a href="index.html">Início</a>
+      <a href="downloads.html">Downloads</a>
+      <a href="app.html">Versão web</a>
+      <a href="index.html#ajuda">Ajuda</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="config.js" defer></script>
+<script src="no-visit.js" defer></script>
+<script src="site.js" defer></script>
+<script src="rating.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#030914;color:#d9f2ff}
+header{max-width:900px;margin:auto;padding:28px 18px 8px}
+h1{color:#59d7ff;margin:10px 0}
+.voltar{color:#59d7ff}
+main{max-width:900px;margin:auto;padding:12px 18px 40px;display:grid;gap:18px}
+.cartao{background:rgba(8,30,58,.9);border:1px solid #1e7fc2;border-radius:16px;padding:20px}
+h2{color:#59d7ff;margin-top:0}
+.botao,button{display:inline-block;margin:8px 8px 8px 0;padding:12px 20px;border:0;border-radius:999px;background:linear-gradient(90deg,#0b6fb8,#19b6ff);color:#fff;font-weight:bold;cursor:pointer;font-size:15px}
+.botao.secundario,button{background:#0a2a4d;border:1px solid #1e7fc2}
+button.principal{background:linear-gradient(90deg,#0b6fb8,#19b6ff)}
+label{display:block;margin:12px 0}
+select,input[type=text],input[type=number]{padding:10px;border-radius:8px;border:1px solid #1e7fc2;background:#041426;color:#d9f2ff}
+input[type=range]{width:220px;vertical-align:middle}
+.ajuda{color:#8fc7e8;line-height:1.5}
+.lista{display:grid;gap:12px;margin-top:14px}
+.clipe{border:1px solid #1e7fc2;border-radius:12px;padding:12px;display:grid;grid-template-columns:120px 1fr;gap:12px}
+.clipe video{width:120px;height:90px;object-fit:cover;border-radius:8px;background:#000}
+.clipe .nome{font-weight:bold;word-break:break-all}
+.clipe label{margin:6px 0;font-size:14px}
+.clipe input[type=number]{width:76px}
+.clipe input[type=text]{width:100%}
+.clipe .mini button{padding:7px 12px;font-size:13px}
+canvas{display:block;margin:auto;background:#000;border:1px solid #1e7fc2;border-radius:12px;max-width:100%;height:auto;max-height:70vh}
+.acoes{text-align:center}
+progress{width:100%;height:22px}
+#estado{font-weight:bold;line-height:1.5}
+#baixar{display:inline-block;padding:14px 26px;border-radius:999px;background:#19b6ff;color:#fff;font-weight:bold;text-decoration:none}
+@media(max-width:560px){.clipe{grid-template-columns:1fr}.clipe video{width:100%;height:160px}}
