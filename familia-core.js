@@ -361,9 +361,26 @@ function caixaNotificacoes(){
 // sem remetente, nem id gerado neste aparelho na caixa de saída).
 // Antes bastava de!==meuId, então eco/identidade diferente/histórico
 // recontado disparava "[Nome] te mandou" logo depois de eu enviar.
-function ehMensagemRecebidaNova(m,c,meuIdAtual,idsProprios,ultimoTs){
+// Ids já vistos neste navegador (persistente): histórico recontado,
+// primeira carga parcial ou contato recriado nunca vira aviso de novo.
+var idsVistos={};try{idsVistos=JSON.parse(localStorage.getItem("familia-ids-vistos")||"{}")}catch(e){}
+function marcarVistos(msgs){
+  var mudou=false;
+  (msgs||[]).forEach(function(m){if(m&&m.id&&!idsVistos[m.id]){idsVistos[m.id]=m.ts||Date.now();mudou=true}});
+  if(!mudou)return;
+  var ids=Object.keys(idsVistos);
+  if(ids.length>2000){ids.sort(function(a,b){return idsVistos[a]-idsVistos[b]});
+    ids.slice(0,ids.length-2000).forEach(function(id){delete idsVistos[id]})}
+  try{localStorage.setItem("familia-ids-vistos",JSON.stringify(idsVistos))}catch(e){}
+}
+function ehMensagemRecebidaNova(m,c,meuIdAtual,idsProprios,ultimoTs,agora){
+  // Janela de 30 min: mensagem antiga que só apareceu agora (carga
+  // parcial, histórico) não avisa; recebida de verdade com a página
+  // aberta chega em segundos. Relógio do outro aparelho pode adiantar.
+  var recente=m&&m.ts>(agora||Date.now())-30*60*1000;
   return !!m&&!!c&&m.tipo!=="apagar"&&!m.apagada&&m.de===c.id&&
-    m.de!==meuIdAtual&&!(idsProprios&&idsProprios[m.id])&&m.ts>ultimoTs;
+    m.de!==meuIdAtual&&!(idsProprios&&idsProprios[m.id])&&
+    !idsVistos[m.id]&&m.ts>ultimoTs&&recente;
 }
 function notificarMensagem(c,ultima){
   if(!ultima||ultima.de===meuId||ultima.de!==c.id)return;
@@ -651,6 +668,7 @@ async function enviarPara(c,obj){
     var x={id:"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,10),
       canal:c.canal,para:c.id,pacote:pacote,obj:obj,ts:Date.now(),confirmado:false};
     caixaSaida.push(x);caixaSaida=caixaSaida.slice(-50);salvarCaixaSaida();
+    marcarVistos([{id:x.id,ts:x.ts}]); // minha nunca avisa, nem eco
     // Aparece na tela na hora e não some: a lista junta servidor +
     // aparelho, nunca substitui apagando o que já estava aqui.
     if(!c.msgs.some(function(m){return m.id===x.id}))c.msgs.push(msgLocalDoPendente(x));
@@ -832,6 +850,7 @@ async function carregarMensagens(){
         return ehMensagemRecebidaNova(m,c,meuId,idsProprios,ultimoTsAntes);
       }).sort(function(a,b){return (a.ts||0)-(b.ts||0)});
       var novas=novasLista.length;
+      marcarVistos(brutas);
       // Ordem certa na tela: mensagem antiga em cima, nova embaixo.
       // Ordena pelo horário antes de desenhar, mesmo se o servidor ou
       // outro aparelho entregar fora de ordem. O texto em si nunca é
