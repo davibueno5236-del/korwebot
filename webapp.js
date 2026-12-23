@@ -4829,6 +4829,61 @@
       ?"Víck Voz PC conectada — gerar novo código"
       :"Conectar Víck Voz PC";
   }
+  function vickBridgeShowCode(code){
+    // Painel fixo com o código: fica na tela até ele fechar, com
+    // botão de copiar. Nada de aviso que some rápido.
+    var old=document.getElementById("vick-bridge-code-panel");
+    if(old)old.remove();
+    var panel=document.createElement("div");
+    panel.id="vick-bridge-code-panel";
+    panel.style.cssText="position:fixed;left:50%;top:50%;"+
+      "transform:translate(-50%,-50%);z-index:99999;"+
+      "background:rgba(6,30,58,.97);border:1px solid rgba(120,215,255,.7);"+
+      "border-radius:16px;padding:22px 26px;text-align:center;"+
+      "color:#dff2ff;box-shadow:0 0 32px rgba(40,150,255,.45);"+
+      "font-family:inherit;max-width:min(92vw,420px)";
+    var title=document.createElement("div");
+    title.textContent="Código da Víck Voz PC";
+    title.style.cssText="font-size:17px;font-weight:700;margin-bottom:10px";
+    var codeEl=document.createElement("div");
+    codeEl.textContent=code;
+    codeEl.style.cssText="font-size:44px;font-weight:800;letter-spacing:6px;"+
+      "user-select:all;-webkit-user-select:all;margin:6px 0 12px";
+    var hint=document.createElement("div");
+    hint.textContent="Digite ou cole esse código no programa Víck Voz PC "+
+      "em até 10 minutos. Ele vale uma vez só. Este painel fica aqui "+
+      "até você fechar.";
+    hint.style.cssText="font-size:14px;opacity:.85;margin-bottom:16px";
+    var copyBtn=document.createElement("button");
+    copyBtn.type="button";copyBtn.textContent="Copiar código";
+    copyBtn.style.cssText="font-size:16px;font-weight:700;padding:12px 18px;"+
+      "border-radius:12px;border:1px solid rgba(120,215,255,.65);"+
+      "background:rgba(20,90,160,.95);color:#fff;cursor:pointer;margin-right:10px";
+    copyBtn.onclick=function(){
+      var done=function(){copyBtn.textContent="Copiado!";};
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        navigator.clipboard.writeText(code).then(done,function(){
+          var r=document.createRange();r.selectNodeContents(codeEl);
+          var sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);
+          try{document.execCommand("copy");done();}catch(e){}
+        });
+      }else{
+        var r=document.createRange();r.selectNodeContents(codeEl);
+        var sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);
+        try{document.execCommand("copy");done();}catch(e){}
+      }
+    };
+    var closeBtn=document.createElement("button");
+    closeBtn.type="button";closeBtn.textContent="Fechar";
+    closeBtn.style.cssText="font-size:16px;font-weight:700;padding:12px 18px;"+
+      "border-radius:12px;border:1px solid rgba(120,215,255,.65);"+
+      "background:rgba(8,38,72,.94);color:#dff2ff;cursor:pointer";
+    closeBtn.onclick=function(){panel.remove();};
+    panel.appendChild(title);panel.appendChild(codeEl);
+    panel.appendChild(hint);panel.appendChild(copyBtn);
+    panel.appendChild(closeBtn);
+    document.body.appendChild(panel);
+  }
   function vickBridgePair(){
     if(!vickBridgeEligible())return;
     vickBridgeBtn.disabled=true;
@@ -4847,9 +4902,7 @@
       }
       try{localStorage.setItem("korwe_vick_bridge_site_token",j.siteToken||"");}catch(e){}
       vickBridgeSyncUi();
-      toast("Código da Víck Voz PC: "+j.code+
-        " — digite esse código no programa Víck Voz PC em até 10 minutos. "+
-        "Ele vale uma vez só.");
+      vickBridgeShowCode(j.code);
       vickBridgeStart();
     }).catch(function(){
       vickBridgeBtn.disabled=false;
