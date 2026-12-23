@@ -168,6 +168,7 @@ window.__familiaAcao=function(acao){
 };
 var minhaInstancia="i"+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 var primeiraCarga=true;
+var carregandoMensagens=false,recarregarMensagens=false;
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function nomeExibido(c){return apelidos[c.id]||c.nome}
@@ -355,7 +356,17 @@ function caixaNotificacoes(){
     document.body.appendChild(cx);}
   return cx;
 }
+// Só avisa mensagem RECEBIDA de verdade nesta conversa individual:
+// remetente tem que ser o contato, nunca eu mesmo (nem outro id, nem
+// sem remetente, nem id gerado neste aparelho na caixa de saída).
+// Antes bastava de!==meuId, então eco/identidade diferente/histórico
+// recontado disparava "[Nome] te mandou" logo depois de eu enviar.
+function ehMensagemRecebidaNova(m,c,meuIdAtual,idsProprios,ultimoTs){
+  return !!m&&!!c&&m.tipo!=="apagar"&&!m.apagada&&m.de===c.id&&
+    m.de!==meuIdAtual&&!(idsProprios&&idsProprios[m.id])&&m.ts>ultimoTs;
+}
 function notificarMensagem(c,ultima){
+  if(!ultima||ultima.de===meuId||ultima.de!==c.id)return;
   var card=document.createElement("div");
   card.className="fam-notificacao";
   card.style.cssText="background:#ffffff;color:#14231a;border:1px solid #cfe3d4;border-left:6px solid #1f9d55;border-radius:16px;padding:14px;font-size:17px;line-height:1.35;box-shadow:0 10px 28px rgba(20,40,25,.22)";
@@ -771,6 +782,12 @@ function voltarLista(){
 // --- Mensagens individuais ---
 async function carregarMensagens(){
   if(!meuId)return;
+  // Enviar chama carregarMensagens e o relógio também: duas cargas ao
+  // mesmo tempo viam o mesmo ultimoTs velho e contavam a mesma
+  // mensagem duas vezes. Uma de cada vez; a segunda só enfileira.
+  if(carregandoMensagens){recarregarMensagens=true;return}
+  carregandoMensagens=true;
+  try{
   var ids=Object.keys(contatos);
   for(var k=0;k<ids.length;k++){
     var c=contatos[ids[k]];
@@ -782,7 +799,7 @@ async function carregarMensagens(){
       for(var i=0;i<j.mensagens.length;i++){
         var m=j.mensagens[i],d=await decifrarCom(c.chavePar,m.pacote||{});
         if(!d)continue;
-        brutas.push({id:m.id,de:d.de,texto:d.texto,tipo:d.tipo||"texto",audio:d.audio||"",mime:d.mime||"",dur:d.dur||0,ts:m.ts,alvo:d.alvo||""});
+        brutas.push({id:m.id,de:d.de||m.de||"",texto:d.texto,tipo:d.tipo||"texto",audio:d.audio||"",mime:d.mime||"",dur:d.dur||0,ts:m.ts,alvo:d.alvo||""});
       }
       // Apagar para todos: marcador cifrado com a chave só do par.
       // Só vale se quem apagou é o autor da mensagem; terceiro não
@@ -792,15 +809,29 @@ async function carregarMensagens(){
         var original=brutas.filter(function(x){return x.id===m.alvo})[0];
         if(original&&original.de===m.de)apagadas[m.alvo]=1;
       });
-      var msgs=[],novas=0;
+      // Ids que nasceram neste aparelho são meus, mesmo se o eco do
+      // servidor voltar com remetente estranho/ausente.
+      var idsProprios={};
+      caixaSaida.forEach(function(x){idsProprios[x.id]=1});
+      (c.msgs||[]).forEach(function(m){if(m.de===meuId)idsProprios[m.id]=1});
+      // Base por contato, não global: contato que aparece depois da
+      // primeira carga (recriado, presença tardia) não pode recontar
+      // o histórico inteiro como novo e avisar logo após um envio meu.
+      var primeiraDoContato=!c.cargaInicialFeita;
+      var ultimoTsAntes=c.ultimoTs||0;
+      var msgs=[];
       brutas.forEach(function(m){
         if(m.tipo==="apagar")return;
         m.apagada=!!apagadas[m.id];
         m.apagadaLocal=!!apagadasLocais[m.id];
         msgs.push(m);
-        if(m.ts>c.ultimoTs&&m.de!==meuId&&!primeiraCarga&&!m.apagada)novas++;
         if(m.ts>c.ultimoTs)c.ultimoTs=m.ts;
       });
+      c.cargaInicialFeita=true;
+      var novasLista=primeiraDoContato?[]:msgs.filter(function(m){
+        return ehMensagemRecebidaNova(m,c,meuId,idsProprios,ultimoTsAntes);
+      }).sort(function(a,b){return (a.ts||0)-(b.ts||0)});
+      var novas=novasLista.length;
       // Ordem certa na tela: mensagem antiga em cima, nova embaixo.
       // Ordena pelo horário antes de desenhar, mesmo se o servidor ou
       // outro aparelho entregar fora de ordem. O texto em si nunca é
@@ -829,9 +860,9 @@ async function carregarMensagens(){
       c.msgs=msgs;
       if(novas>0){
         if(!adicionados[c.id]){adicionados[c.id]=1;salvarAdicionados();salvarContatoEmbutido(c)}
-        var ultimaNova=msgs.filter(function(m){return m.de!==meuId&&!m.apagada}).pop();
+        var ultimaNova=novasLista[novasLista.length-1];
         if(aberto!==c.id)c.naoLidas+=novas;
-        if((aberto!==c.id||document.hidden)&&reivindicar("msg-"+c.canal+"-"+(ultimaNova?ultimaNova.ts:Date.now()))){
+        if(ultimaNova&&(aberto!==c.id||document.hidden)&&reivindicar("msg-"+c.canal+"-"+ultimaNova.id)){
           tocarSom("mensagem",false);
           notificarMensagem(c,ultimaNova);
           try{if(window.Android&&Android.notificarMensagem)
@@ -847,6 +878,10 @@ async function carregarMensagens(){
     }catch(e){}
   }
   primeiraCarga=false;
+  }finally{
+    carregandoMensagens=false;
+    if(recarregarMensagens){recarregarMensagens=false;carregarMensagens()}
+  }
 }
 function desenharMensagens(){
   var caixa=$("fam-msgs");if(!caixa||!aberto)return;
