@@ -1,9 +1,9 @@
 {
-  "downloadUrl": "downloads/KorweBot1231.apk",
-  "latestVersion": "1.0.231",
-  "latestVersionCode": "232",
-  "notes": "KorweBot 1.0.231 + ponte do Víck Voz PC com o Modo Tecnologia da versão do dono (pareamento por código no site). Downloads corrigidos 1.0.232 aguardando envio dos arquivos binários.",
-  "updatedAt": "2026-12-23T17:20:00-03:00",
+  "downloadUrl": "downloads/KorweBot1232.apk",
+  "latestVersion": "1.0.232",
+  "latestVersionCode": "233",
+  "notes": "KorweBot 1.0.232: downloads corrigidos para o endereço oficial korwebot.pages.dev (app Android e extensão chamavam o endereço antigo pausado) e ponte do Víck Voz PC com o Modo Tecnologia da versão do dono (pareamento por código no site, comandos executados na aba do Modo com resultado real). Público e Juliana sem mudança de comportamento.",
+  "updatedAt": "2026-12-23T17:15:00-03:00",
   "webUrl": "app.html",
-  "versionCode": 232
+  "versionCode": 233
 }
