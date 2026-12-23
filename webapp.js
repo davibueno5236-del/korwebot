@@ -772,6 +772,14 @@
     frame.setAttribute("referrerpolicy","strict-origin-when-cross-origin");
     box.querySelector(".ytp-frame").appendChild(frame);
     document.body.appendChild(box);
+    if(typeof isDaviAccount==="function"&&isDaviAccount()){
+      var grip=document.createElement("span");
+      grip.textContent="⠿ arrastar";
+      grip.style.cssText="font-size:12px;opacity:.75;white-space:nowrap";
+      var headEl=box.querySelector(".ytp-head");
+      headEl.insertBefore(grip,headEl.firstChild);
+      makePanelDraggable(box,headEl,"musica");
+    }
     if(opts.entrance)box.classList.add("ytp-entrance");
     ytPlayer={music:music,box:box,frame:frame,volume:startVolume,baseVolume:startVolume,
       entrance:!!opts.entrance,playing:false,embedWarned:false};
@@ -1026,6 +1034,14 @@
       '<p class="ytp-note">MP3 importado por você, guardado neste computador.</p>';
     box.querySelector(".ytp-name").textContent="♪ "+rec.name;
     document.body.appendChild(box);
+    if(typeof isDaviAccount==="function"&&isDaviAccount()){
+      var grip2=document.createElement("span");
+      grip2.textContent="⠿ arrastar";
+      grip2.style.cssText="font-size:12px;opacity:.75;white-space:nowrap";
+      var headEl2=box.querySelector(".ytp-head");
+      headEl2.insertBefore(grip2,headEl2.firstChild);
+      makePanelDraggable(box,headEl2,"musica");
+    }
     if(opts.entrance)box.classList.add("ytp-entrance");
     entryMp3Player={audio:audio,url:url,box:box,name:rec.name,
       baseVolume:startVolume,entrance:!!opts.entrance,playing:false};
@@ -4911,14 +4927,68 @@
     });
   }
   function vickBridgeResult(id,status,text){
-    return vickBridgeApi({action:"result-post",token:vickBridgeToken(),
-      id:id,status:status,text:String(text||"").slice(0,1500)}).catch(function(){});
+    var body={action:"result-post",token:vickBridgeToken(),
+      id:id,status:status,hidden:document.hidden===true,
+      text:String(text||"").slice(0,1500)};
+    // Uma repetição se a rede falhar: resultado perdido era o app
+    // esperando sem nunca ouvir a confirmação.
+    return vickBridgeApi(body).catch(function(){
+      return new Promise(function(r){setTimeout(r,600);})
+        .then(function(){return vickBridgeApi(body);});
+    }).catch(function(){});
   }
+  // Comando rápido de música: executa DIRETO na função real do
+  // tocador, sem modelo de IA, sem esperar fala, sem fila. Era
+  // aqui que "para a música" se perdia atrás de comando lento.
+  function vickBridgeMusicFast(cmd){
+    var n=norm(cmd.text||"").replace(/\s+/g," ").trim();
+    var action=null;
+    if(/^(para|parar|pare|fecha|fechar|feche|encerra|encerrar|desliga|desligar|tira|tirar|cala|calar|mata|acaba com)( a| o| essa| esse)? (musica|som|video|youtube|player)$/.test(n)||
+       /^(para|parar|pare) (de tocar|o som|a musica agora)$/.test(n))
+      action="stop";
+    else if(/^(pausa|pausar|pause|segura|congela)( (a|o|essa|esse) )?(musica|som|video|youtube)?$/.test(n))
+      action="pause";
+    else if(/^(continua|continuar|retoma|retomar|volta|despausa)( (a|o) )?(musica|som|video|youtube)?$/.test(n)||
+       /^volta a tocar( a musica)?$/.test(n))
+      action="resume";
+    if(!action){
+      var mc=null;
+      try{mc=youtubeMusicCommand(cmd.text);}catch(e){}
+      if(mc&&(mc.action==="play"||mc.action==="pause"||
+              mc.action==="resume"||mc.action==="stop"))action=mc.action;
+      else if(mc&&(mc.action==="missing"||mc.action==="ambiguous")){
+        return youtubeMusicAnswer(mc).then(function(text){
+          return vickBridgeResult(cmd.id,"error",text);
+        });
+      }else return null;
+      if(action==="play"){
+        return youtubeMusicAnswer(mc).then(function(){
+          return vickBridgeResult(cmd.id,"done",
+            "Tocando "+mc.music.name+", chefe.");
+        });
+      }
+    }
+    var had=!!(ytPlayer||entryMp3Player);
+    return youtubeMusicAnswer({action:action}).then(function(text){
+      var short=action==="stop"?(had?"Música parada, chefe.":"Não tinha música tocando, chefe.")
+        :action==="pause"?(had?"Música pausada, chefe.":"Não tinha música tocando, chefe.")
+        :(had?"Continuando a música, chefe.":"Não tinha música pausada, chefe.");
+      return vickBridgeResult(cmd.id,had?"done":"error",short);
+    }).catch(function(err){
+      return vickBridgeResult(cmd.id,"error",
+        "Não consegui mexer na música agora, chefe: "+((err&&err.message)||err)+".");
+    });
+  }
+  var vickBridgeSlowChain=Promise.resolve();
   function vickBridgeExecute(cmd){
     if(!vickBridgeEligible()){
       return vickBridgeResult(cmd.id,"error",
         "O site não está no seu Modo Tecnologia agora, chefe. Abra o Modo Tecnologia na sua conta e peça de novo.");
     }
+    // Música primeiro, direto, mesmo com outro comando rodando.
+    var fast=null;
+    try{fast=vickBridgeMusicFast(cmd);}catch(e){fast=null;}
+    if(fast)return fast;
     // Voxcall/família: mesmo envio do painel da família, pelo nome.
     if(cmd.kind==="voxcall"){
       if(typeof window.__voxcallEnviarPorNome!=="function"){
@@ -4939,52 +5009,75 @@
           "Não consegui enviar no Voxcall agora: "+((err&&err.message)||err)+".");
       });
     }
-    var capture=[];
-    window.__vickBridgeCapture=capture;
-    var gen=++techVoiceGen;techVoiceBusy=true;
-    var finish=function(status,fallback){
-      window.__vickBridgeCapture=null;
-      techVoiceBusy=false;
-      var text=capture.filter(Boolean).join(" ").replace(/\s+/g," ").trim();
-      return vickBridgeResult(cmd.id,status,text||fallback);
-    };
-    var run=function(){
-      return Promise.resolve(techAskAndSpeak(cmd.text,gen)).then(function(){
-        // Ele já confirmou no app ("autorizo"): se o site abriu a
-        // confirmação do WhatsApp/painel, confirma aqui com a
-        // autorização que ele já deu, sem pedir duas vezes.
-        if(cmd.confirmed&&(typeof waPending!=="undefined"&&waPending)){
-          return Promise.resolve(techAskAndSpeak("autorizo",++techVoiceGen));
-        }
-        if(cmd.confirmed&&techNavPendingConfirm){
-          var r=techNavConfirmReply("confirmar");
-          if(r)return Promise.resolve(r);
-        }
-        return null;
+    // Comando lento (planilha, código, WhatsApp, painel): fila
+    // própria em série, mas a BUSCA de comandos novos continua —
+    // comando rápido novo não espera este terminar. Teto de 60s:
+    // passou disso, devolve erro honesto em vez de travar tudo.
+    var runSlow=function(){
+      var capture=[];
+      window.__vickBridgeCapture=capture;
+      var gen=++techVoiceGen;techVoiceBusy=true;
+      var finished=false;
+      var finish=function(status,fallback){
+        if(finished)return Promise.resolve();
+        finished=true;
+        if(window.__vickBridgeCapture===capture)window.__vickBridgeCapture=null;
+        techVoiceBusy=false;
+        var text=capture.filter(Boolean).join(" ").replace(/\s+/g," ").trim();
+        return vickBridgeResult(cmd.id,status,text||fallback);
+      };
+      var timer=setTimeout(function(){
+        finish("error","Demorou demais aqui no site, chefe, e eu desisti desse comando para não travar os próximos. Confira a tela e peça de novo.");
+      },60000);
+      var run=function(){
+        return Promise.resolve(techAskAndSpeak(cmd.text,gen)).then(function(){
+          if(cmd.confirmed&&(typeof waPending!=="undefined"&&waPending)){
+            return Promise.resolve(techAskAndSpeak("autorizo",++techVoiceGen));
+          }
+          if(cmd.confirmed&&techNavPendingConfirm){
+            var r=techNavConfirmReply("confirmar");
+            if(r)return Promise.resolve(r);
+          }
+          return null;
+        });
+      };
+      return run().then(function(){
+        clearTimeout(timer);
+        if(typeof waPending!=="undefined"&&waPending)
+          return finish("needs-confirm",
+            "Confirma o envio no WhatsApp, chefe? Diga autorizo para eu mandar, ou cancela.");
+        if(techNavPendingConfirm)
+          return finish("needs-confirm",
+            "Preciso da sua confirmação aqui no site, chefe. Diga confirmar ou cancelar.");
+        return finish("done","Feito no site, chefe.");
+      }).catch(function(err){
+        clearTimeout(timer);
+        return finish("error",techVoiceErrorMessage(err));
       });
     };
-    return run().then(function(){
-      if(typeof waPending!=="undefined"&&waPending)
-        return finish("needs-confirm",
-          "Confirma o envio no WhatsApp, chefe? Diga autorizo para eu mandar, ou cancela.");
-      if(techNavPendingConfirm)
-        return finish("needs-confirm",
-          "Preciso da sua confirmação aqui no site, chefe. Diga confirmar ou cancelar.");
-      return finish("done","Feito no site, chefe.");
-    }).catch(function(err){
-      return finish("error",techVoiceErrorMessage(err));
-    });
+    vickBridgeSlowChain=vickBridgeSlowChain.then(runSlow,runSlow);
+    return vickBridgeSlowChain;
   }
   function vickBridgePoll(){
     if(vickBridgeBusy)return;
     vickBridgeSyncUi();
     if(!vickBridgeEligible()||!vickBridgeToken())return;
     vickBridgeBusy=true;
-    vickBridgeApi({action:"poll",token:vickBridgeToken()}).then(function(j){
-      if(j&&j.success&&j.command){
-        return vickBridgeExecute(j.command);
-      }
-      if(j&&j.code==="not_paired"){
+    vickBridgeApi({action:"poll",token:vickBridgeToken(),
+      hidden:document.hidden===true}).then(function(j){
+      if(j&&j.success){
+        var cmds=j.commands||(j.command?[j.command]:[]);
+        cmds.forEach(function(cmd){
+          // Cada comando com rede de segurança: erro vira resultado
+          // falado no app, nunca silêncio.
+          Promise.resolve().then(function(){return vickBridgeExecute(cmd);})
+            .catch(function(err){
+              return vickBridgeResult(cmd.id,"error",
+                "Deu erro aqui no site nesse comando, chefe: "+
+                ((err&&err.message)||err)+". Peça de novo.");
+            });
+        });
+      }else if(j&&j.code==="not_paired"){
         try{localStorage.removeItem("korwe_vick_bridge_site_token");}catch(e){}
         vickBridgeSyncUi();
       }
@@ -4993,13 +5086,76 @@
   }
   function vickBridgeStart(){
     if(vickBridgeTimer)return;
-    vickBridgeTimer=setInterval(vickBridgePoll,2500);
+    // Busca rápida (400ms) por relógio em segundo plano: o
+    // navegador estrangula timer de aba oculta para 1x/minuto, o
+    // que fazia o comando "nem mandar"; o relógio separado não
+    // sofre esse estrangulamento. Sem ele, cai no timer normal.
+    try{
+      var worker=new Worker(URL.createObjectURL(new Blob(
+        ["setInterval(function(){postMessage(1);},400);"],
+        {type:"text/javascript"})));
+      worker.onmessage=function(){vickBridgePoll();};
+      vickBridgeTimer=worker;
+    }catch(e){
+      vickBridgeTimer=setInterval(vickBridgePoll,400);
+    }
+    document.addEventListener("visibilitychange",function(){
+      if(!document.hidden)vickBridgePoll();
+    });
+    window.addEventListener("focus",function(){vickBridgePoll();});
     vickBridgePoll();
   }
   // Liga junto da autorização do dono; o polling só age com a
   // versão dele aberta no Modo Tecnologia e token pareado.
   setInterval(function(){vickBridgeSyncUi();},4000);
   vickBridgeStart();
+  // Painel móvel (pedido do Davi): arrastar pelo cabeçalho para
+  // qualquer lugar, posição salva neste navegador e restaurada ao
+  // recarregar, sem sair da tela e sem quebrar botões internos.
+  function makePanelDraggable(el,handle,key){
+    if(!el||!handle||el.getAttribute("data-draggable"))return;
+    el.setAttribute("data-draggable","1");
+    var storeKey="korwe.panelPos."+key;
+    function clamp(x,y){
+      var w=el.offsetWidth||300,h=el.offsetHeight||120;
+      return{x:Math.max(0,Math.min(window.innerWidth-Math.min(w,120),x)),
+             y:Math.max(0,Math.min(window.innerHeight-48,y))};
+    }
+    function apply(x,y){
+      var c=clamp(x,y);
+      el.style.left=c.x+"px";el.style.top=c.y+"px";
+      el.style.right="auto";el.style.bottom="auto";
+      return c;
+    }
+    try{
+      var saved=JSON.parse(localStorage.getItem(storeKey)||"null");
+      if(saved&&isFinite(saved.x)&&isFinite(saved.y))apply(saved.x,saved.y);
+    }catch(e){}
+    handle.style.cursor="grab";
+    handle.title="Segure e arraste para mover este painel";
+    handle.addEventListener("pointerdown",function(ev){
+      if(ev.target.closest("button,a,input,select,textarea,iframe"))return;
+      ev.preventDefault();
+      var rect=el.getBoundingClientRect();
+      var dx=ev.clientX-rect.left,dy=ev.clientY-rect.top;
+      handle.style.cursor="grabbing";
+      function move(e){apply(e.clientX-dx,e.clientY-dy);}
+      function up(){
+        document.removeEventListener("pointermove",move);
+        document.removeEventListener("pointerup",up);
+        handle.style.cursor="grab";
+        var r=el.getBoundingClientRect();
+        try{localStorage.setItem(storeKey,
+          JSON.stringify({x:Math.round(r.left),y:Math.round(r.top)}));}catch(e){}
+      }
+      document.addEventListener("pointermove",move);
+      document.addEventListener("pointerup",up);
+    });
+    window.addEventListener("resize",function(){
+      var r=el.getBoundingClientRect();
+      if(el.style.left)apply(r.left,r.top);
+    });
+  }
   function evScreenSurfaceLabel(surface){
     if(surface==="monitor")return "área de trabalho (tela inteira)";
     if(surface==="window")return "uma janela, não a área de trabalho";

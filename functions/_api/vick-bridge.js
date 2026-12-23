@@ -222,6 +222,7 @@ export async function handler(req) {
       const owner = await authBridge(body, "app");
       if (!owner) return json(401, { success: false, error: "App não pareado com o site.", code: "not_paired" }, origin);
       return json(200, { success: true, paired: true,
+        siteHidden: owner.siteHidden === true,
         siteOnline: Date.now() - Number(owner.siteSeenAt || 0) < SITE_ONLINE_MS }, origin);
     }
 
@@ -236,6 +237,16 @@ export async function handler(req) {
         return json(200, { success: false, code: "site_offline",
           error: "O site não está aberto no seu Modo Tecnologia agora." }, origin);
       }
+      // Anti-duplicação: o app pode repetir o envio se a rede
+      // falhar, com o mesmo clientId; aqui vira o mesmo comando,
+      // nunca duas mensagens.
+      const clientId = String(body?.clientId || "").replace(/[^a-zA-Z0-9-]/g, "").slice(0, 64);
+      if (clientId) {
+        const seenKey = `korwe:vickbridge:seen:${owner.bridgeId}:${await sha256(clientId)}`;
+        const seen = await redis(["GET", seenKey]).catch(() => null);
+        if (seen) return json(200, { success: true, id: String(seen),
+          siteOnline: true, siteHidden: owner.siteHidden === true, dedup: true }, origin);
+      }
       const id = randomHex(10);
       const command = {
         id, text,
@@ -243,14 +254,22 @@ export async function handler(req) {
         dest: String(body?.dest || "").slice(0, 120),
         message: String(body?.message || "").slice(0, 1000),
         confirmed: body?.confirmed === true,
+        priority: body?.priority === true,
         at: Date.now(),
       };
       const queueKey = `korwe:vickbridge:queue:${owner.bridgeId}`;
-      await redis(["RPUSH", queueKey, JSON.stringify(command)]);
+      // Prioridade (parar/pausar música) entra na frente da fila:
+      // não fica presa atrás de comando lento.
+      await redis([command.priority ? "LPUSH" : "RPUSH", queueKey, JSON.stringify(command)]);
       await redis(["EXPIRE", queueKey, String(QUEUE_TTL)]);
+      if (clientId) {
+        const seenKey = `korwe:vickbridge:seen:${owner.bridgeId}:${await sha256(clientId)}`;
+        await redis(["SET", seenKey, id, "EX", String(QUEUE_TTL)]).catch(() => {});
+      }
       owner.appSeenAt = Date.now();
       await saveOwner(owner).catch(() => {});
-      return json(200, { success: true, id, siteOnline: true }, origin);
+      return json(200, { success: true, id, siteOnline: true,
+        siteHidden: owner.siteHidden === true }, origin);
     }
 
     // App: busca o resultado real que o site devolveu.
@@ -264,19 +283,27 @@ export async function handler(req) {
       return json(200, { success: true, pending: false, result }, origin);
     }
 
-    // Site: heartbeat + próximo comando da fila (um por vez).
+    // Site: heartbeat + próximos comandos da fila (até 5 de uma
+    // vez; o site executa os rápidos na hora e os lentos em fila
+    // própria, sem travar a busca dos próximos).
     if (action === "poll") {
       const owner = await authBridge(body, "site");
       if (!owner) return json(401, { success: false, error: "Aba não pareada.", code: "not_paired" }, origin);
       owner.siteSeenAt = Date.now();
+      owner.siteHidden = body?.hidden === true;
       await saveOwner(owner).catch(() => {});
-      const raw = await redis(["LPOP", `korwe:vickbridge:queue:${owner.bridgeId}`]);
-      let command = null;
-      if (raw) {
-        try { command = JSON.parse(String(raw)); } catch { command = null; }
-        if (command && Date.now() - Number(command.at || 0) > QUEUE_TTL * 1000) command = null;
+      const commands = [];
+      for (let i = 0; i < 5; i++) {
+        const raw = await redis(["LPOP", `korwe:vickbridge:queue:${owner.bridgeId}`]);
+        if (!raw) break;
+        try {
+          const command = JSON.parse(String(raw));
+          if (command && Date.now() - Number(command.at || 0) <= QUEUE_TTL * 1000)
+            commands.push(command);
+        } catch { /* comando ilegível: descarta e segue */ }
       }
-      return json(200, { success: true, command }, origin);
+      return json(200, { success: true, commands,
+        command: commands[0] || null }, origin);
     }
 
     // Site: devolve o resultado real da execução.
@@ -294,6 +321,7 @@ export async function handler(req) {
       await redis(["SET", `korwe:vickbridge:result:${id}`,
         JSON.stringify(result), "EX", String(RESULT_TTL)]);
       owner.siteSeenAt = Date.now();
+      owner.siteHidden = body?.hidden === true;
       await saveOwner(owner).catch(() => {});
       return json(200, { success: true }, origin);
     }

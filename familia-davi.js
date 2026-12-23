@@ -54,14 +54,57 @@ function css(){
   ".fam-notificacao input{font-size:17px;padding:10px;border-radius:10px;border:1px solid rgba(96,200,255,.65);background:rgba(8,30,54,.95);color:#f2faff;box-sizing:border-box}";
   document.head.appendChild(s);
 }
+
+// Painel do Voxcall móvel (pedido do Davi): arrastar pela barra
+// de cima para qualquer lugar, posição salva neste navegador e
+// restaurada ao recarregar, sem sair da tela.
+function tornarMovel(d){
+  var chave="korwe.panelPos.voxcall";
+  function aplicar(x,y){
+    var w=d.offsetWidth||380;
+    x=Math.max(0,Math.min(window.innerWidth-Math.min(w,120),x));
+    y=Math.max(0,Math.min(window.innerHeight-48,y));
+    d.style.left=x+"px";d.style.top=y+"px";
+    d.style.right="auto";d.style.bottom="auto";
+  }
+  try{
+    var salvo=JSON.parse(localStorage.getItem(chave)||"null");
+    if(salvo&&isFinite(salvo.x)&&isFinite(salvo.y))aplicar(salvo.x,salvo.y);
+  }catch(e){}
+  var barra=d.querySelector("#familia-arrastar");
+  if(!barra)return;
+  barra.addEventListener("pointerdown",function(ev){
+    ev.preventDefault();
+    var r=d.getBoundingClientRect();
+    var dx=ev.clientX-r.left,dy=ev.clientY-r.top;
+    barra.style.cursor="grabbing";
+    function mover(e){aplicar(e.clientX-dx,e.clientY-dy);}
+    function soltar(){
+      document.removeEventListener("pointermove",mover);
+      document.removeEventListener("pointerup",soltar);
+      barra.style.cursor="grab";
+      var r2=d.getBoundingClientRect();
+      try{localStorage.setItem(chave,
+        JSON.stringify({x:Math.round(r2.left),y:Math.round(r2.top)}));}catch(e){}
+    }
+    document.addEventListener("pointermove",mover);
+    document.addEventListener("pointerup",soltar);
+  });
+  window.addEventListener("resize",function(){
+    if(d.style.left){var r=d.getBoundingClientRect();aplicar(r.left,r.top);}
+  });
+}
 function tentar(){
   if(montado)return;
   if(janelaSeparada())return; // família só na janela principal
   if(window.__familiaDavi!==true)return; // só conta verificada do Davi
   montado=true;css();
   var d=document.createElement("div");d.id="familia-painel";
-  d.innerHTML='<div id="familia-raiz"></div>';
+  d.innerHTML='<div id="familia-arrastar" title="Segure e arraste para mover o painel do Voxcall" '+
+    'style="cursor:grab;font-size:14px;opacity:.8;padding:2px 0 8px;user-select:none">⠿ arrastar painel</div>'+
+    '<div id="familia-raiz"></div>';
   document.body.appendChild(d);
+  tornarMovel(d);
   window.FAMILIA_MODO="davi";
   var sc=document.createElement("script");sc.src="familia-core.js?v=20261222d";document.body.appendChild(sc);
 }
