@@ -4785,6 +4785,168 @@
     }
     return true;
   }
+  // ---------- Ponte Víck Voz PC (app separado) ----------
+  // Só na conta verificada do Davi, janela principal, Modo
+  // Tecnologia aberto: botão visível de pareamento, polling leve
+  // da fila e execução pelo MESMO caminho dos comandos de voz do
+  // Modo (techAskAndSpeak), herdando música, WhatsApp, planilha,
+  // código, painéis e sites. O resultado real volta para o app
+  // falar; nada é dado como feito sem o site confirmar. A fala do
+  // site continua só visual na versão dele (a voz mora no app).
+  var vickBridgeTimer=null,vickBridgeBusy=false,vickBridgeBtn=null;
+  function vickBridgeToken(){
+    try{return localStorage.getItem("korwe_vick_bridge_site_token")||"";}catch(e){return "";}
+  }
+  function vickBridgeApi(body){
+    return fetch("/api/vick-bridge",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(body),
+      signal:AbortSignal.timeout?AbortSignal.timeout(10000):undefined
+    }).then(function(r){return r.json();});
+  }
+  function vickBridgeEligible(){
+    return isDaviAccount()&&!childScreen&&techOn();
+  }
+  function vickBridgeSyncUi(){
+    if(!vickBridgeEligible()){
+      if(vickBridgeBtn)vickBridgeBtn.hidden=true;
+      return;
+    }
+    if(!vickBridgeBtn){
+      vickBridgeBtn=document.createElement("button");
+      vickBridgeBtn.type="button";
+      vickBridgeBtn.id="vick-bridge-connect";
+      vickBridgeBtn.textContent="Conectar Víck Voz PC";
+      vickBridgeBtn.style.cssText="position:fixed;left:14px;bottom:14px;z-index:99998;"+
+        "font-size:16px;font-weight:700;padding:12px 16px;border-radius:12px;"+
+        "border:1px solid rgba(120,215,255,.65);background:rgba(8,38,72,.94);"+
+        "color:#dff2ff;cursor:pointer;box-shadow:0 0 16px rgba(40,150,255,.35)";
+      vickBridgeBtn.onclick=vickBridgePair;
+      document.body.appendChild(vickBridgeBtn);
+    }
+    vickBridgeBtn.hidden=false;
+    vickBridgeBtn.textContent=vickBridgeToken()
+      ?"Víck Voz PC conectada — gerar novo código"
+      :"Conectar Víck Voz PC";
+  }
+  function vickBridgePair(){
+    if(!vickBridgeEligible())return;
+    vickBridgeBtn.disabled=true;
+    vickBridgeBtn.textContent="Gerando código…";
+    cloudIdToken().then(function(idToken){
+      var p=profile();
+      var body={action:"pair-create",email:techTrialEmail(),
+        deviceId:p?p.settings.deviceId:""};
+      if(idToken)body.idToken=idToken;
+      return vickBridgeApi(body);
+    }).then(function(j){
+      vickBridgeBtn.disabled=false;
+      if(!j||!j.success||!j.code){
+        toast((j&&j.error)||"Não consegui gerar o código de pareamento agora.");
+        vickBridgeSyncUi();return;
+      }
+      try{localStorage.setItem("korwe_vick_bridge_site_token",j.siteToken||"");}catch(e){}
+      vickBridgeSyncUi();
+      toast("Código da Víck Voz PC: "+j.code+
+        " — digite esse código no programa Víck Voz PC em até 10 minutos. "+
+        "Ele vale uma vez só.");
+      vickBridgeStart();
+    }).catch(function(){
+      vickBridgeBtn.disabled=false;
+      toast("Não consegui falar com o servidor para parear agora. Confira a internet e toque de novo.");
+      vickBridgeSyncUi();
+    });
+  }
+  function vickBridgeResult(id,status,text){
+    return vickBridgeApi({action:"result-post",token:vickBridgeToken(),
+      id:id,status:status,text:String(text||"").slice(0,1500)}).catch(function(){});
+  }
+  function vickBridgeExecute(cmd){
+    if(!vickBridgeEligible()){
+      return vickBridgeResult(cmd.id,"error",
+        "O site não está no seu Modo Tecnologia agora, chefe. Abra o Modo Tecnologia na sua conta e peça de novo.");
+    }
+    // Voxcall/família: mesmo envio do painel da família, pelo nome.
+    if(cmd.kind==="voxcall"){
+      if(typeof window.__voxcallEnviarPorNome!=="function"){
+        return vickBridgeResult(cmd.id,"error",
+          "O painel do Voxcall ainda não carregou nesta aba, chefe. Espere ele aparecer e peça de novo.");
+      }
+      return window.__voxcallEnviarPorNome(cmd.dest,cmd.message).then(function(r){
+        if(r&&r.success)
+          return vickBridgeResult(cmd.id,"done",
+            "Mensagem enviada no Voxcall para "+(r.nome||cmd.dest)+", chefe.");
+        if(r&&r.pendente)
+          return vickBridgeResult(cmd.id,"done",
+            "A mensagem para "+(r.nome||cmd.dest)+" ficou guardada na caixa de saída do Voxcall e o envio continua tentando sozinho, chefe. Ainda não confirmou a entrega.");
+        return vickBridgeResult(cmd.id,"error",
+          (r&&r.error)||"Não consegui enviar no Voxcall agora, chefe.");
+      }).catch(function(err){
+        return vickBridgeResult(cmd.id,"error",
+          "Não consegui enviar no Voxcall agora: "+((err&&err.message)||err)+".");
+      });
+    }
+    var capture=[];
+    window.__vickBridgeCapture=capture;
+    var gen=++techVoiceGen;techVoiceBusy=true;
+    var finish=function(status,fallback){
+      window.__vickBridgeCapture=null;
+      techVoiceBusy=false;
+      var text=capture.filter(Boolean).join(" ").replace(/\s+/g," ").trim();
+      return vickBridgeResult(cmd.id,status,text||fallback);
+    };
+    var run=function(){
+      return Promise.resolve(techAskAndSpeak(cmd.text,gen)).then(function(){
+        // Ele já confirmou no app ("autorizo"): se o site abriu a
+        // confirmação do WhatsApp/painel, confirma aqui com a
+        // autorização que ele já deu, sem pedir duas vezes.
+        if(cmd.confirmed&&(typeof waPending!=="undefined"&&waPending)){
+          return Promise.resolve(techAskAndSpeak("autorizo",++techVoiceGen));
+        }
+        if(cmd.confirmed&&techNavPendingConfirm){
+          var r=techNavConfirmReply("confirmar");
+          if(r)return Promise.resolve(r);
+        }
+        return null;
+      });
+    };
+    return run().then(function(){
+      if(typeof waPending!=="undefined"&&waPending)
+        return finish("needs-confirm",
+          "Confirma o envio no WhatsApp, chefe? Diga autorizo para eu mandar, ou cancela.");
+      if(techNavPendingConfirm)
+        return finish("needs-confirm",
+          "Preciso da sua confirmação aqui no site, chefe. Diga confirmar ou cancelar.");
+      return finish("done","Feito no site, chefe.");
+    }).catch(function(err){
+      return finish("error",techVoiceErrorMessage(err));
+    });
+  }
+  function vickBridgePoll(){
+    if(vickBridgeBusy)return;
+    vickBridgeSyncUi();
+    if(!vickBridgeEligible()||!vickBridgeToken())return;
+    vickBridgeBusy=true;
+    vickBridgeApi({action:"poll",token:vickBridgeToken()}).then(function(j){
+      if(j&&j.success&&j.command){
+        return vickBridgeExecute(j.command);
+      }
+      if(j&&j.code==="not_paired"){
+        try{localStorage.removeItem("korwe_vick_bridge_site_token");}catch(e){}
+        vickBridgeSyncUi();
+      }
+      return null;
+    }).catch(function(){}).then(function(){vickBridgeBusy=false;});
+  }
+  function vickBridgeStart(){
+    if(vickBridgeTimer)return;
+    vickBridgeTimer=setInterval(vickBridgePoll,2500);
+    vickBridgePoll();
+  }
+  // Liga junto da autorização do dono; o polling só age com a
+  // versão dele aberta no Modo Tecnologia e token pareado.
+  setInterval(function(){vickBridgeSyncUi();},4000);
+  vickBridgeStart();
   function evScreenSurfaceLabel(surface){
     if(surface==="monitor")return "área de trabalho (tela inteira)";
     if(surface==="window")return "uma janela, não a área de trabalho";
@@ -16444,6 +16606,12 @@
   // a clonada continua como opção fora do caminho crítico.
   function instantSpeak(text){
     text=String(text||"").replace(/\n\n— Resposta automática local[\s\S]*$/,"").trim();
+    // Comando vindo da Víck Voz PC: o site não fala por cima do
+    // app; o texto vira o resultado que o app fala.
+    if(window.__vickBridgeCapture){
+      if(text)window.__vickBridgeCapture.push(text);
+      return Promise.resolve();
+    }
     voiceTimeMark("wakeSpeakFallback");
     return browserSpeakNative(text,false,{fast:true,allowRepeat:true,
       onStart:function(){voiceTimeMark("wakeSpeak");}});
@@ -20044,6 +20212,11 @@
     return String(text||"").replace(/(^|[.!?…]\s*)pronto[.!]?\s*$/i,"$1").trim();
   }
   function speakText(text,opts){
+    if(window.__vickBridgeCapture){
+      var bridgeClean=stripProntoFinal(String(text||"")
+        .replace(/\n\n— Resposta automática local[\s\S]*$/,""));
+      if(bridgeClean)window.__vickBridgeCapture.push(bridgeClean);
+    }
     if(ownerVisualOnly()){
       // 1.0.231: na versão dele ela responde só por texto.
       var cleanOnly=stripProntoFinal(String(text||"").replace(/\n\n— Resposta automática local[\s\S]*$/,""));

@@ -691,6 +691,35 @@ async function enviarPara(c,obj){
   }finally{pararProcessando()}
 }
 
+// Ponte Víck Voz PC: enviar texto para um contato pelo nome, só
+// no painel do Davi (modo "davi"). Devolve sucesso só quando o
+// servidor confirmou; pendente é dito como pendente, nunca como
+// entregue. Nome não encontrado devolve os nomes disponíveis.
+window.__voxcallEnviarPorNome=async function(destino,texto){
+  if(modo!=="davi")return {success:false,error:"O Voxcall por voz só existe no seu painel, chefe."};
+  if(!meuId)return {success:false,error:"Você ainda não entrou no Voxcall nesta aba, chefe. Entre no painel da família e peça de novo."};
+  var alvo=String(destino||"").trim().toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  var msg=String(texto||"").trim();
+  if(!alvo||!msg)return {success:false,error:"Faltou o nome da pessoa ou o texto da mensagem do Voxcall, chefe."};
+  var lista=Object.keys(contatos).map(function(id){return contatos[id]})
+    .filter(function(c){return c&&!c.excluido&&c.id!==meuId});
+  function chave(c){
+    return String(nomeExibido(c)||"").trim().toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  }
+  var achado=lista.filter(function(c){return chave(c)===alvo})[0]||
+    lista.filter(function(c){
+      return chave(c).indexOf(alvo)===0||alvo.indexOf(chave(c))===0})[0];
+  if(!achado){
+    var nomes=lista.map(function(c){return nomeExibido(c)}).filter(Boolean);
+    return {success:false,error:"Não achei "+destino+" nos contatos do Voxcall, chefe."+
+      (nomes.length?" Os contatos são: "+nomes.join(", ")+".":" Nenhum contato carregou ainda nesta aba.")};
+  }
+  var r=await enviarPara(achado,{nome:nome,texto:msg,de:meuId});
+  return {success:!!(r&&r.success),pendente:!!(r&&r.pendente),nome:nomeExibido(achado)};
+};
+
 // --- Presença e lista de parentes ---
 async function publicarPresenca(){
   if(!meuId)return;
