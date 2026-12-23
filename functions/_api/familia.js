@@ -308,7 +308,7 @@ async function handler(req) {
         const para = String(url.searchParams.get("para") || "");
         if (!idValido(para)) return json(400, { success: false, error: "Destinatário inválido." });
         const desde = Number(url.searchParams.get("desde") || 0);
-        const doBanco = await lerColecao("sinais:" + fam + ":" + para, 1500,
+        const doBanco = await lerColecao("sinais:" + fam + ":" + para, 500,
           "familia:sinais2:" + fam + ":" + para, "familia:sinais3:" + fam + ":" + para, 200);
         const sinais = juntarListas(doBanco, listaMemoria.get("sinais:" + fam + ":" + para) || [])
           .filter((x) => x.ts >= desde);
@@ -318,7 +318,7 @@ async function handler(req) {
         const para = String(url.searchParams.get("para") || "");
         if (!idValido(para)) return json(400, { success: false, error: "Destinatário inválido." });
         const desde = Number(url.searchParams.get("desde") || 0);
-        const doBanco = await lerColecao("avisos:" + fam + ":" + para, 3000,
+        const doBanco = await lerColecao("avisos:" + fam + ":" + para, 800,
           "familia:avisos:" + fam + ":" + para, "familia:avisos3:" + fam + ":" + para, 100);
         const avisos = juntarListas(doBanco, listaMemoria.get("avisos:" + fam + ":" + para) || [])
           .filter((x) => x.ts >= desde);
@@ -331,9 +331,9 @@ async function handler(req) {
         if (!idValido(para)) return json(400, { success: false, error: "Destinatário inválido." });
         const desde = Number(url.searchParams.get("desde") || 0);
         const [bAvisos, bSinais] = await Promise.all([
-          lerColecao("avisos:" + fam + ":" + para, 3000,
+          lerColecao("avisos:" + fam + ":" + para, 800,
             "familia:avisos:" + fam + ":" + para, "familia:avisos3:" + fam + ":" + para, 100),
-          lerColecao("sinais:" + fam + ":" + para, 1500,
+          lerColecao("sinais:" + fam + ":" + para, 500,
             "familia:sinais2:" + fam + ":" + para, "familia:sinais3:" + fam + ":" + para, 200),
         ]);
         return json(200, { success: true,
@@ -342,10 +342,14 @@ async function handler(req) {
       }
       const canal = String(url.searchParams.get("canal") || "");
       if (!canalValido(canal)) return json(400, { success: false, error: "Conversa inválida." });
-      const doBanco = await lerColecao("msgs:" + fam + ":" + canal, 3000,
+      const doBanco = await lerColecao("msgs:" + fam + ":" + canal, 800,
         "familia:msgs2:" + fam + ":" + canal, "familia:msgs3:" + fam + ":" + canal, 300,
         url.searchParams.get("antigas") === "1");
-      const mensagens = juntarListas(doBanco, listaMemoria.get("msgs:" + fam + ":" + canal) || []).slice(-300);
+      // Leitura incremental: cliente que já tem o histórico pede só
+      // ts >= desde (marcador de apagar tem ts novo e entra junto).
+      const desdeMsgs = Number(url.searchParams.get("desde") || 0);
+      const mensagens = juntarListas(doBanco, listaMemoria.get("msgs:" + fam + ":" + canal) || [])
+        .filter((x) => !desdeMsgs || x.ts >= desdeMsgs).slice(-300);
       return json(200, { success: true, mensagens });
     }
     const body = await req.json().catch(() => null);

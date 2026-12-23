@@ -676,6 +676,12 @@ async function enviarPara(c,obj){
     if(aberto===c.id)desenharMensagens();
     if(obj.tipo!=="apagar")tocarSom("enviar",false);
     var ok=await tentarEnviarPendente(x);
+    // Reenvio imediato (0,8s/1,6s) antes de cair no relógio da caixa:
+    // falha passageira não vira espera de 20s para a mensagem chegar.
+    for(var tent=0;!ok&&!x.erro&&tent<2;tent++){
+      await new Promise(function(r){setTimeout(r,800*(tent+1))});
+      ok=await tentarEnviarPendente(x);
+    }
     if(x.erro)alert("Não consegui enviar: "+x.erro);
     else if(!ok)avisoSimples("Servidor ocupado: sua mensagem ficou guardada aqui e o envio continua tentando sozinho. Ela não some da conversa.");
     c.msgs.forEach(function(m){if(m.id===x.id)m.enviando=!x.confirmado});
@@ -789,6 +795,7 @@ function abrirConversa(id){
   $("fam-conversa-nome").textContent=nomeExibido(c);
   desenharMensagens();
   desenharLista();
+  carregarMensagens(); // abrir a conversa busca na hora, sem esperar o relógio
 }
 function voltarLista(){
   aberto=null;
@@ -810,21 +817,26 @@ async function carregarMensagens(){
   for(var k=0;k<ids.length;k++){
     var c=contatos[ids[k]];
     try{
-      var j=await apiGet("?codigo="+encodeURIComponent(codigo)+"&canal="+c.canal+(c.antigasCarregadas?"":"&antigas=1"));
-      c.antigasCarregadas=true;
+      // Leitura incremental: depois da 1ª carga só pede o que chegou
+      // depois do ultimoTs (antes baixava e decifrava o histórico
+      // inteiro, com todos os áudios, a cada consulta).
+      var desde=c.cargaInicialFeita?("&desde="+(c.ultimoTs||0)):"&antigas=1";
+      var j=await apiGet("?codigo="+encodeURIComponent(codigo)+"&canal="+c.canal+desde);
       if(!j.success)continue;
+      c.antigasCarregadas=true;
       var brutas=[],apagadas={};
-      for(var i=0;i<j.mensagens.length;i++){
-        var m=j.mensagens[i],d=await decifrarCom(c.chavePar,m.pacote||{});
-        if(!d)continue;
-        brutas.push({id:m.id,de:d.de||m.de||"",texto:d.texto,tipo:d.tipo||"texto",audio:d.audio||"",mime:d.mime||"",dur:d.dur||0,ts:m.ts,alvo:d.alvo||""});
-      }
+      var decifradas=await Promise.all(j.mensagens.map(async function(m){
+        var d=await decifrarCom(c.chavePar,m.pacote||{});
+        return d?{id:m.id,de:d.de||m.de||"",texto:d.texto,tipo:d.tipo||"texto",audio:d.audio||"",mime:d.mime||"",dur:d.dur||0,ts:m.ts,alvo:d.alvo||""}:null;
+      }));
+      brutas=decifradas.filter(Boolean);
       // Apagar para todos: marcador cifrado com a chave só do par.
       // Só vale se quem apagou é o autor da mensagem; terceiro não
       // tem a chave do par e não consegue forjar nem apagar nada.
       brutas.forEach(function(m){
         if(m.tipo!=="apagar"||!m.alvo)return;
-        var original=brutas.filter(function(x){return x.id===m.alvo})[0];
+        var original=brutas.filter(function(x){return x.id===m.alvo})[0]||
+          (c.msgs||[]).filter(function(x){return x.id===m.alvo})[0];
         if(original&&original.de===m.de)apagadas[m.alvo]=1;
       });
       // Ids que nasceram neste aparelho são meus, mesmo se o eco do
@@ -1101,15 +1113,24 @@ async function sinal(tipo,contato,callId,midia,dados,paraId){
   var tentativas=importante?12:1,ultimo=null;
   for(var i=0;i<tentativas;i++){
     try{ultimo=await apiPost(corpo);if(ultimo&&ultimo.success)return ultimo}catch(e){}
-    if(i<tentativas-1)await new Promise(function(r){setTimeout(r,Math.min(4000,700*(i+1)))});
+    if(i<tentativas-1)await new Promise(function(r){setTimeout(r,Math.min(2000,400*(i+1)))});
   }
   if(importante&&tipo==="oferta")
     avisoSimples("O servidor está ocupado e a ligação ainda não chegou para "+nomeExibido(contato)+". Continue tentando ligar de novo em alguns segundos.");
   return ultimo;
 }
 function novoPC(callId,contato,midia){
-  pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});
-  pc.onicecandidate=function(e){if(e.candidate)sinal("ice",contato,callId,midia,e.candidate.toJSON())};
+  pc=new RTCPeerConnection({iceCandidatePoolSize:4,iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"},{urls:"stun:stun2.l.google.com:19302"},{urls:"stun:stun3.l.google.com:19302"}]});
+  // Candidatos ICE em lote (250ms): um sinal só em vez de um POST por
+  // candidato, a conexão fecha segundos antes.
+  var loteIce=[],timerIce=null;
+  pc.onicecandidate=function(e){
+    if(!e.candidate)return;
+    loteIce.push(e.candidate.toJSON());
+    if(timerIce)return;
+    timerIce=setTimeout(function(){timerIce=null;var lote=loteIce;loteIce=[];
+      sinal("ice",contato,callId,midia,lote.length===1?lote[0]:lote)},250);
+  };
   pc.ontrack=function(e){
     if(!chamada)return;
     chamada.streamRemoto=e.streams[0];
@@ -1468,8 +1489,11 @@ async function checarSinais(){
         await pc.setRemoteDescription(d.dados);
         mostrarChamada("Em ligação com "+nomeExibido(c),false);
       }else if(s.tipo==="ice"&&chamada&&s.callId===chamada.callId&&s.de===chamada.contato.id){
-        if(pc&&pc.remoteDescription){try{await pc.addIceCandidate(d.dados)}catch(e){}}
-        else chamada.ices.push(d.dados);
+        var candidatos=Array.isArray(d.dados)?d.dados:[d.dados];
+        for(var ci=0;ci<candidatos.length;ci++){
+          if(pc&&pc.remoteDescription){try{await pc.addIceCandidate(candidatos[ci])}catch(e){}}
+          else chamada.ices.push(candidatos[ci]);
+        }
       }else if(s.tipo==="renegociar"&&chamada&&s.callId===chamada.callId&&s.de===chamada.contato.id&&pc){
         // A outra pessoa ligou a câmera no meio: aceita o vídeo ao vivo.
         try{
@@ -1897,23 +1921,33 @@ async function entrarDireto(){
   await publicarPresenca();
   await carregarContatos();
   carregarMensagens();checarSinais();
-  // Migração Cloudflare (2026-12-22): polling reduzido p/ não estourar
-  // o limite gratuito de funções. Mensagens 8s->20s, contatos 30s->60s,
-  // caixa de saída 6s->20s; sinais 2s só durante ligação, 5s parado
-  // (chamada nova aparece em até ~5s). Aba oculta: tudo 4x mais lento.
+  // Polling adaptativo (2026-12-22, delay relatado pelo Davi):
+  // conversa aberta e aba visível = rápido (msgs 3s, sinais 2s);
+  // visível sem conversa = médio (5s/3s); aba oculta = lento
+  // (15s/10s, antes mensagens nem consultavam oculto); em ligação
+  // sinais 1s. Leitura incremental mantém cada consulta leve.
   setInterval(publicarPresenca,120000);
   setInterval(function(){if(!document.hidden)carregarContatos()},60000);
-  setInterval(function(){if(!document.hidden)carregarMensagens()},20000);
+  (function loopMensagens(){
+    var base=document.hidden?15000:(aberto?3000:5000);
+    setTimeout(function(){carregarMensagens().then(loopMensagens,loopMensagens)},base);
+  })();
   (function loopSinais(falhas){
     falhas=falhas||0;
-    var base=chamada?2000:(document.hidden?20000:5000);
-    var espera=Math.min(60000,base*Math.pow(2,falhas));
+    var base=chamada?1000:(document.hidden?10000:(aberto?2000:3000));
+    var espera=Math.min(30000,base*Math.pow(2,falhas));
     setTimeout(function(){
       checarSinais().then(function(ok){loopSinais(ok?0:Math.min(falhas+1,4))},
         function(){loopSinais(Math.min(falhas+1,4))});
     },espera);
   })(0);
-  setInterval(processarCaixaSaida,20000);
+  // Caixa de saída só faz requisição se houver pendente: relógio
+  // curto não gasta função nenhuma quando está vazia.
+  setInterval(processarCaixaSaida,5000);
+  document.addEventListener("visibilitychange",function(){
+    if(!document.hidden){carregarMensagens();checarSinais()}
+  });
+  window.addEventListener("focus",function(){carregarMensagens();checarSinais()});
   processarCaixaSaida();
   if(modo==="davi"&&comandosLigados)iniciarEscutaComandos();
   pararProcessando();
