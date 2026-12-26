@@ -1,9 +1,9 @@
 {
   "downloadUrl": "downloads/KorweBot1232.apk",
-  "latestVersion": "1.0.232",
-  "latestVersionCode": "233",
-  "notes": "KorweBot 1.0.232: downloads corrigidos para o endereço oficial korwebot.pages.dev (app Android e extensão chamavam o endereço antigo pausado) e ponte do Víck Voz PC com o Modo Tecnologia da versão do dono (pareamento por código no site, comandos executados na aba do Modo com resultado real). Público e Juliana sem mudança de comportamento.",
-  "updatedAt": "2026-12-23T17:15:00-03:00",
+  "latestVersion": "1.0.233",
+  "latestVersionCode": "234",
+  "notes": "KorweBot 1.0.233: voz de volta no próprio site na versão do dono (escuta pelo nome, botão de escuta, interrupção falando por cima, comandos e ela falando, sem programa separado; ponte Víck Voz PC continua como opção), ElevenLabs direto em Configurações > Voz (chave + ID, botão Testar voz ElevenLabs, velocidade aplicada e erro exato da ElevenLabs na tela se ela recusar) e nova fonte opcional Voz treinada (neste PC) para importar o modelo .onnx + .onnx.json da época 100/2000, rodando só no navegador e carregando só quando escolhida. Público e Juliana sem mudança de comportamento.",
+  "updatedAt": "2026-12-26T17:41:00-03:00",
   "webUrl": "app.html",
-  "versionCode": 233
+  "versionCode": 234
 }

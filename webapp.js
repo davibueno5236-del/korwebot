@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.230", WEB_VERSION_CODE = 231;
+  var WEB_VERSION = "1.0.233", WEB_VERSION_CODE = 234;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -2839,7 +2839,7 @@
   function defaultProfile(){
     var keys={},models={};Object.keys(PROVIDERS).forEach(function(p){keys[p]="";models[p]=PROVIDERS[p].model;});
     return{settings:{displayName:"",displayNameExplicit:false,nameFix1075:false,usageMode:"server",serverModel:"gemini-3.5-flash-lite",deviceId:secureId(),serverRemaining:null,serverPlan:"free",serverLimit:20,provider:"claude",keys:keys,models:models,theme:"dark",techMode:false,techLite:false,clapOpenTech:true,clapMicAsked:false,lampClapsEnabled:true,lampClapSensitivity:100,techEntryMusic:null,techEntryMusicEnabled:true,techEntryMusicVolume:100,techEntryMusicVolumeExplicit:false,techEntryMusicSource:"youtube",techEntryMp3:null,techEntryMp3Volume:100,techEntryMp3StartSec:0,techEntryDelaySec:0,techEntryPhrase:true,techEntryCount:0,techEntryCheck:true,autoLanguage:true,detectedSpeechLang:"",whatsappSend:false,whatsappAlertsEnabled:false,whatsappAlertsRead:false,ownerVisualMode:"panels",ownerScreenBgOnEntry:true,techSfx:true,techSfxVolume:85,techLayout:{},techLayoutLocked:true,language:"system",languageExplicit:false,
-      voiceProvider:"ElevenLabs",voiceKeys:{ElevenLabs:"",Cartesia:"",KorweVoz:"",OpenRouterClonada:""},voices:[],activeVoiceId:"",wakeName:"",wakeListenerEnabled:true,listenEnabled:true,browserVoiceURI:"",browserVoiceName:"",browserVoiceLang:"",browserVoiceManual:false,browserVoiceRate:1.3,voiceVolume:100,micSensitivity:200,speakerOnly:false,speakerThreshold:72,speakerProfile:null,voiceEcho:true,voiceEchoLevel:35,importedVoice:false,importedVoiceName:"",importedVoiceLocal:true,ownerAutoAnswersEnabled:true,ownerAutoAnswers:[],ownerAutoAnswerCounts:{},ownerAutoStats:{bank:0,reserve:0},clonedVoiceId:"",clonedVoiceName:"",clonedVoiceSource:"api",voiceSource:"browser",favoriteBrowserVoices:[],favoriteSavedVoiceIds:[],browserVoiceRateSet:false,browserVoiceAutoMigrated:false,
+      voiceProvider:"ElevenLabs",voiceKeys:{ElevenLabs:"",Cartesia:"",KorweVoz:"",OpenRouterClonada:""},voices:[],activeVoiceId:"",wakeName:"",wakeListenerEnabled:true,listenEnabled:true,browserVoiceURI:"",browserVoiceName:"",browserVoiceLang:"",browserVoiceManual:false,browserVoiceRate:1.3,voiceVolume:100,micSensitivity:200,speakerOnly:false,speakerThreshold:72,speakerProfile:null,voiceEcho:true,voiceEchoLevel:35,importedVoice:false,importedVoiceName:"",importedVoiceLocal:true,ownerAutoAnswersEnabled:true,ownerAutoAnswers:[],ownerAutoAnswerCounts:{},ownerAutoStats:{bank:0,reserve:0},clonedVoiceId:"",clonedVoiceName:"",clonedVoiceSource:"api",trainedVoiceName:"",voiceSource:"browser",favoriteBrowserVoices:[],favoriteSavedVoiceIds:[],browserVoiceRateSet:false,browserVoiceAutoMigrated:false,
       locationEnabled:false,gmailEmail:"",gmailToken:"",gmailAppEmail:""},
       conversations:[],activeId:null,mode:"chat",memories:[],files:[],events:[],scheduledEvents:[],savedLinks:[],youtubeMusics:[],whatsappContacts:[]};
   }
@@ -2873,7 +2873,7 @@
     p.settings.browserVoiceLang=String(p.settings.browserVoiceLang||"");
     // 1.0.197: fonte de voz ÚNICA — trocar de voz desliga as
     // outras rotas (importada/provedor/navegador) na hora.
-    if(["browser","imported","provider","cloned"].indexOf(p.settings.voiceSource)<0)
+    if(["browser","imported","provider","cloned","trained"].indexOf(p.settings.voiceSource)<0)
       p.settings.voiceSource=p.settings.importedVoice?"imported":
         (p.settings.activeVoiceId?"provider":"browser");
     if(p.settings.voiceSource!=="imported")p.settings.importedVoice=false;
@@ -3366,15 +3366,17 @@
     return techTvHardware()?"Modo Tecnologia na TV só na conta do dono. Entre com a conta dele para liberar painéis, lugares salvos, nome, mapa e programação.":techPhoneHardware()?TECH_OWNER_PHONE_MSG:TECH_PC_ONLY_MSG;
   }
   function techOn(){var p=profile();return !childScreen&&techAllowedHere()&&!!(p&&p.settings.techMode);}
-  // 1.0.231 (ideia do Davi): a versão exclusiva dele no Modo
-  // Tecnologia é SÓ VISUAL — painéis, animação, robô/balão, mapa e
-  // câmera continuam; a barra de escrever responde só por texto.
-  // Toda a conversa por voz saiu do site na versão dele (sem
-  // escuta, sem microfone, sem ela falar, sem painel de falas) e
-  // mora no programa separado Víck Voz PC, em segundo plano, para
-  // pesar menos no notebook de 4 GB. Público e Juliana intactos.
+  // 1.0.233 (pedido do Davi, 2026-12-26): a voz VOLTOU para o
+  // próprio site na versão exclusiva dele, sem programa separado
+  // — escuta pelo nome, botão de escuta, interrupção falando por
+  // cima, transcrição parcial, esquema do espaço, comandos e ela
+  // falando, como quando era tudo no site. A trava só-visual da
+  // 1.0.231 foi removida: ownerVisualOnly não bloqueia mais nada
+  // (fica só como ponto único, caso um dia precise voltar). A
+  // ponte Víck Voz PC continua existindo como opção, sem ser o
+  // único caminho. Público e Juliana intactos.
   function ownerVisualOnly(){
-    return typeof isDaviAccount==="function"&&isDaviAccount()&&techOn();
+    return false;
   }
   // ---------- Efeitos sonoros do Modo tecnologia (1.0.94) ----------
   // Síntese original de HUD futurístico (WebAudio, sem arquivos e sem
@@ -4807,8 +4809,9 @@
   // da fila e execução pelo MESMO caminho dos comandos de voz do
   // Modo (techAskAndSpeak), herdando música, WhatsApp, planilha,
   // código, painéis e sites. O resultado real volta para o app
-  // falar; nada é dado como feito sem o site confirmar. A fala do
-  // site continua só visual na versão dele (a voz mora no app).
+  // falar; nada é dado como feito sem o site confirmar. Desde a
+  // 1.0.233 o site tem voz completa sozinho; a ponte continua
+  // como opção para quem quiser usar o programa separado.
   var vickBridgeTimer=null,vickBridgeBusy=false,vickBridgeBtn=null;
   function vickBridgeToken(){
     try{return localStorage.getItem("korwe_vick_bridge_site_token")||"";}catch(e){return "";}
@@ -7147,14 +7150,15 @@
     document.body.style.setProperty("--evy",((ih-720*sc)/2)+"px");
     document.body.classList.toggle("ev-portrait",ih>iw);
   }
-  // 1.0.231 (complemento do Davi): na versão dele some também o
-  // painel de conversa por voz com o ativar/desativar da escuta —
-  // remoção completa do DOM, não escondido. A voz mora no programa
-  // Víck Voz PC. Público e Juliana não têm esse painel.
+  // 1.0.233: o painel de conversa por voz com o ativar/desativar
+  // da escuta VOLTOU para a versão dele (na 1.0.231 ele era
+  // removido do DOM). Botão de escuta visível e clicável no site,
+  // como antes. Janela separada continua sem o painel flutuante.
   function evRemoveVoicePanel(){
-    ["ev-voice-float","ev-talk"].forEach(function(id){
-      var el=$(id);if(el&&el.parentNode)el.parentNode.removeChild(el);
-    });
+    if(evChildKind)return;
+    var vf=$("ev-voice-float");if(vf)vf.hidden=false;
+    var talk=$("ev-talk");if(talk)talk.hidden=false;
+    if(typeof syncEvVoiceButton==="function")syncEvVoiceButton();
   }
   function applyEvVisualState(){
     if(evVisible()||evChildAuthorized)evRemoveVoicePanel();
@@ -10030,7 +10034,7 @@
       (typeof globalSpeakDepth!=="undefined"&&globalSpeakDepth>0);
   }
   function startTechBarge(){
-    if(ownerVisualOnly())return; // 1.0.231: sem microfone na versão dele
+    if(ownerVisualOnly())return; // 1.0.233: não bloqueia (voz no site)
     if(typeof speakerGuardStart==="function")speakerGuardStart();
     if(techBargeRec||techBargeInterrupted||!SR||!speechBargeSpeakingNow()||techAnyCaptureOff())return;
     if(!wakeNameNow()&&!techOn())return;
@@ -10175,7 +10179,7 @@
   // celular (tela estreita) liga só enquanto está ouvindo a pessoa,
   // para não travar nem gastar bateria.
   function techMicWanted(){
-    if(ownerVisualOnly())return true; // 1.0.231: onda visual sempre captando nível
+    if(ownerVisualOnly())return true; // 1.0.233: não bloqueia (voz no site)
     if(!techOn()||techAnyCaptureOff())return false;
     // Visual exclusivo do Davi: onda captando nível real sempre no modo,
     // inclusive enquanto ela fala; só para nos desligamentos acima.
@@ -10189,9 +10193,8 @@
   }
   window.addEventListener("resize",function(){syncTechAmbientMic();});
   function startTechAmbientMic(){
-    // 1.0.231 (correção do Davi): a barra de onda sonora CONTINUA
-    // captando o microfone só para desenhar a onda na tela. Sem
-    // reconhecimento, sem transcrição, sem entender nem responder.
+    // A barra de onda sonora capta o microfone para desenhar a
+    // onda na tela (nível real), junto com a escuta por voz.
     if(techMicStream||techMicStarting||techMicDenied)return;
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
     techMicStarting=true;var gen=++techMicGen;
@@ -10280,7 +10283,6 @@
       p.settings.lampClapsEnabled!==false&&listenSystemOn());
   }
   function clapWanted(){
-    if(typeof isDaviAccount==="function"&&isDaviAccount())return false; // 1.0.231: sem microfone/palmas na versão dele, voz é no Víck Voz PC
     var p=profile();
     if(childScreen||!techAllowedHere()||!p||p.settings.listenEnabled===false||
        techManualMicOff||techCallMicOff||
@@ -12001,7 +12003,7 @@
       !ownerVoiceTextGate.open;
   }
   function ownerVoiceTextOpen(){
-    if(ownerVisualOnly())return; // 1.0.231: sem painel de falas
+    if(ownerVisualOnly())return; // 1.0.233: não bloqueia (voz no site)
     if(typeof isDaviAccount!=="function"||!isDaviAccount())return;
     ownerVoiceTextGate.open=true;
     if(typeof techWrittenShow==="function")techWrittenShow();
@@ -12822,7 +12824,7 @@
     if(msg)toast(msg);
   }
   function startTechRecording(){
-    if(ownerVisualOnly()){toast("Na sua versão o site é só visual, chefe. A conversa por voz é no programa Víck Voz PC.");return;}
+    if(ownerVisualOnly())return;
     if(techRec.active){stopTechRecording(true);return;}
     if(!techOn())return;
     // Pedido explícito pelo botão do microfone: religa a captação e
@@ -16696,7 +16698,7 @@
   // transiente curto tipo palma/batida não acende).
   var LISTEN_PAUSE_MS=500;
   function listenSystemOn(){
-    if(ownerVisualOnly())return false; // 1.0.231: sem escuta na versão dele
+    if(ownerVisualOnly())return false; // 1.0.233: não bloqueia (voz no site)
     var p=profile();return !!(p&&p.settings.listenEnabled!==false);
   }
   var listenVoiceUntil=0,listenVoiceTimer=null,listenFeedState=null;
@@ -17800,7 +17802,9 @@
         "painéis da sua versão abertos nesta tela"):
       techOn()?"Modo Tecnologia aberto sem os painéis exclusivos nesta tela":
       "painéis não abertos nesta tela";
-    var voiceLabel=p&&p.settings.voiceSource==="imported"?
+    var voiceLabel=p&&p.settings.voiceSource==="trained"?
+      "voz treinada neste PC (época 100 de 2000)":
+      p&&p.settings.voiceSource==="imported"?
       ("voz importada"+(p.settings.importedVoiceName?
         " "+p.settings.importedVoiceName:"")):
       p&&p.settings.browserVoiceName?p.settings.browserVoiceName:
@@ -20278,10 +20282,20 @@
   }
   var clonedFallbackToastAt=0;
   function browserSpeak(text,queued,opts){
-    if(ownerVisualOnly()){
-      var cleanOnly2=String(text||"").replace(/[#*`>]/g,"").trim();
-      if(cleanOnly2){try{techWrittenAppend(cleanOnly2);}catch(e){}}
-      return Promise.resolve();
+    if(trainedVoiceOn()&&!(opts&&opts.__importedFallback)){
+      return trainedSpeak(text,queued,opts).catch(function(err){
+        if(!trainedVoiceOn())return;
+        var motivo=(err&&err.message)?String(err.message):"erro desconhecido";
+        trainedSetStatus("Voz treinada indisponível: "+motivo+
+          " Sua escolha continua salva.");
+        if(Date.now()-trainedFallbackToastAt>30000){
+          trainedFallbackToastAt=Date.now();
+          toast("Voz treinada indisponível agora: "+motivo+
+            " Usando a voz do navegador como reserva.");
+        }
+        return browserSpeakNative(text,queued,
+          Object.assign({},opts||{},{__importedFallback:true}));
+      });
     }
     if(clonedVoiceOn()&&!(opts&&opts.__importedFallback)){
       return clonedSpeak(text,queued,opts).catch(function(err){
@@ -20409,13 +20423,344 @@
       }
     }).then(function(r){globalSpeakEnd();return r;},function(e){globalSpeakEnd();throw e;});
   }
+  // ---------- ElevenLabs direto + erro exato (1.0.233) ----------
+  // A chave e o ID ficam no perfil (segredo da conta/aparelho,
+  // mesmo envelope das outras chaves) e a chamada vai DIRETO do
+  // navegador para a ElevenLabs — nunca passa pelo servidor do
+  // KorweBot e nunca é registrada em log. Se ela recusar, o erro
+  // mostrado é o EXATO: HTTP + mensagem original do corpo da
+  // resposta (detail), sem chute de "crédito/limite".
+  function providerErrorDetail(bodyText){
+    var raw=String(bodyText||"").trim();
+    if(!raw)return "";
+    try{
+      var j=JSON.parse(raw);
+      var d=j&&(j.detail!==undefined?j.detail:
+        (j.error!==undefined?j.error:j.message));
+      if(typeof d==="string")return d;
+      if(Array.isArray(d))return d.map(function(x){
+        return typeof x==="string"?x:JSON.stringify(x);}).join(" | ");
+      if(d&&typeof d==="object"){
+        if(typeof d.message==="string"&&d.message)
+          return (d.status?String(d.status)+": ":"")+d.message;
+        return JSON.stringify(d);
+      }
+      if(j&&typeof j.message==="string")return j.message;
+    }catch(e){}
+    return raw.slice(0,600);
+  }
   function voiceErrorMessage(provider,err){
     var st=err&&err.status;
-    if(st===401||st===403)return "A chave do "+provider+" foi recusada (HTTP "+st+"). Confira se a chave está certa e ativa. Usando a voz do navegador.";
-    if(st===402||st===429)return "O "+provider+" recusou por crédito/limite (HTTP "+st+"). Veja seu plano/saldo. Usando a voz do navegador.";
-    if(st===404)return "O "+provider+" não achou essa voz ou modelo (HTTP 404). Confira o ID da voz. Usando a voz do navegador.";
-    if(st)return "O "+provider+" respondeu erro HTTP "+st+". Usando a voz do navegador.";
-    return "Não deu pra falar com o "+provider+" direto do navegador (rede/CORS). Usando a voz do navegador.";
+    var detail=err&&err.detailText?String(err.detailText):"";
+    if(st&&detail)return "O "+provider+" recusou (HTTP "+st+"): "+
+      detail+" Usando a voz do navegador como reserva.";
+    if(st)return "O "+provider+" recusou (HTTP "+st+
+      ") sem detalhe no corpo da resposta. "+
+      "Usando a voz do navegador como reserva.";
+    return "Não deu pra falar com o "+provider+
+      " direto do navegador (rede/CORS: "+
+      ((err&&err.message)||"erro desconhecido")+
+      "). Usando a voz do navegador como reserva.";
+  }
+  // Velocidade única aplicada na ElevenLabs: voice_settings.speed
+  // aceita 0,7–1,2; o que passar disso completa no playbackRate
+  // do áudio (mesmo esquema do A.T.L.A.S), sem passar do teto.
+  function elevenLabsSpeedParts(){
+    var target=generatedVoiceRate(1);
+    var api=Math.max(0.7,Math.min(1.2,target));
+    return {apiSpeed:Math.round(api*100)/100,
+      playbackRate:Math.max(0.35,Math.min(2.4,target/api))};
+  }
+  function elevenLabsFetchBlob(key,voiceId,text){
+    var parts=elevenLabsSpeedParts();
+    function attempt(model){
+      return fetch("https://api.elevenlabs.io/v1/text-to-speech/"+
+        encodeURIComponent(voiceId),{
+        method:"POST",
+        headers:{"Content-Type":"application/json","xi-api-key":key},
+        body:JSON.stringify({text:text,model_id:model,
+          voice_settings:{speed:parts.apiSpeed}})
+      }).then(function(r){
+        if(r.ok)return r.blob().then(function(blob){
+          return {blob:blob,playbackRate:parts.playbackRate,model:model};});
+        return r.text().catch(function(){return "";}).then(function(body){
+          var detail=providerErrorDetail(body);
+          var e=new Error("ElevenLabs HTTP "+r.status+
+            (detail?": "+detail:""));
+          e.status=r.status;e.detailText=detail;e.model=model;throw e;
+        });
+      });
+    }
+    // Modelo principal; se o erro citar modelo, tenta o flash uma
+    // única vez. Qualquer outro erro volta exato, sem repetir.
+    return attempt("eleven_multilingual_v2").catch(function(err){
+      var msg=String((err&&err.detailText)||(err&&err.message)||"");
+      if(/model/i.test(msg))return attempt("eleven_flash_v2_5");
+      throw err;
+    });
+  }
+
+  // ---------- Voz treinada neste PC (1.0.233) ----------
+  // Fonte nova e opcional, só na conta do dono: o modelo do
+  // treinamento (amostra da época 100 de 2000 — ainda longe do
+  // fim) roda no navegador via ONNX Runtime Web (WASM, 1 thread)
+  // com fonemização pt-BR do espeak-ng (WASM), no formato Piper
+  // (.onnx + .onnx.json com phoneme_id_map). Carregamento
+  // preguiçoso de verdade: motor e modelo só carregam quando
+  // esta voz é escolhida/testada — notebook de 4 GB não paga
+  // nada sem escolha. Os arquivos do modelo ficam só neste
+  // navegador/PC (IndexedDB), nunca sobem para servidor nenhum.
+  // Padrão inalterado: sem ligar aqui, nada muda. Se falhar, o
+  // motivo exato aparece e a reserva é anunciada, sem fingir.
+  var TRAINED_ORT_URL=
+    "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js";
+  var TRAINED_ORT_WASM_PATH=
+    "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+  var TRAINED_ESPEAK_URL=
+    "https://cdn.jsdelivr.net/npm/espeak-ng@1.0.2/dist/espeak-ng.js";
+  var trainedStatusText="",trainedStatusListeners=[];
+  var trainedRuntimePromise=null,trainedSession=null,
+      trainedSessionPromise=null,trainedLastPerf="",
+      trainedFallbackToastAt=0;
+  var trainedAudioCache=new Map();
+  function trainedSetStatus(t){
+    trainedStatusText=t||"";
+    trainedStatusListeners.slice().forEach(function(fn){
+      try{fn(trainedStatusText);}catch(e){}});
+  }
+  function trainedSyncUi(){
+    trainedStatusListeners.slice().forEach(function(fn){
+      try{fn(trainedStatusText);}catch(e){}});
+  }
+  function trainedVoiceOn(){
+    var p=profile();
+    return !!(p&&p.settings.voiceSource==="trained"&&
+      typeof isDaviAccount==="function"&&isDaviAccount());
+  }
+  function trainedDb(){
+    return new Promise(function(resolve,reject){
+      if(typeof indexedDB==="undefined"){
+        reject(new Error("sem IndexedDB neste navegador"));return;}
+      var req=indexedDB.open("korwebot-trained-voice",1);
+      req.onupgradeneeded=function(){
+        if(!req.result.objectStoreNames.contains("model"))
+          req.result.createObjectStore("model",{keyPath:"id"});};
+      req.onsuccess=function(){resolve(req.result);};
+      req.onerror=function(){reject(req.error||new Error("IndexedDB"));};
+    });
+  }
+  function trainedStore(mode,fn){
+    return trainedDb().then(function(db){
+      return new Promise(function(resolve,reject){
+        var tx=db.transaction("model",mode),req=fn(tx.objectStore("model"));
+        tx.oncomplete=function(){
+          db.close();resolve(req?req.result:undefined);};
+        tx.onerror=function(){
+          db.close();reject(tx.error||new Error("IndexedDB"));};
+        tx.onabort=function(){
+          db.close();reject(tx.error||new Error("IndexedDB"));};
+      });});
+  }
+  function trainedLoadRecord(){
+    return trainedStore("readonly",function(st){return st.get("owner");})
+      .then(function(rec){return rec||null;})
+      .catch(function(){return null;});
+  }
+  function trainedResetSession(){
+    trainedSession=null;trainedSessionPromise=null;
+    trainedAudioCache.clear();
+  }
+  function trainedSaveModel(onnxFile,jsonFile){
+    if(!onnxFile||!/\.onnx$/i.test(onnxFile.name||""))
+      return Promise.reject(new Error(
+        "escolha o arquivo do modelo terminado em .onnx"));
+    if(onnxFile.size<100*1024)
+      return Promise.reject(new Error(
+        "esse .onnx é pequeno demais para ser o modelo treinado ("+
+        Math.round(onnxFile.size/1024)+" KB)"));
+    if(onnxFile.size>300*1024*1024)
+      return Promise.reject(new Error(
+        "esse .onnx passa de 300 MB; confira se é o arquivo certo"));
+    if(!jsonFile||!/\.json$/i.test(jsonFile.name||""))
+      return Promise.reject(new Error(
+        "escolha também o arquivo de configuração .onnx.json"));
+    return jsonFile.text().then(function(txt){
+      var cfg;
+      try{cfg=JSON.parse(txt);}catch(e){
+        throw new Error("o .onnx.json não é um JSON válido: "+e.message);}
+      if(!cfg||typeof cfg.phoneme_id_map!=="object"||
+         !cfg.phoneme_id_map||!cfg.audio||
+         !isFinite(Number(cfg.audio.sample_rate)))
+        throw new Error("esse .onnx.json não parece do modelo Piper "+
+          "(faltam phoneme_id_map ou audio.sample_rate)");
+      var rec={id:"owner",name:String(onnxFile.name).slice(0,120),
+        configName:String(jsonFile.name).slice(0,120),
+        onnxBlob:onnxFile,config:cfg,bytes:onnxFile.size,at:Date.now()};
+      return trainedStore("readwrite",function(st){return st.put(rec);})
+        .then(function(){trainedResetSession();return rec;});
+    });
+  }
+  function trainedDeleteModel(){
+    return trainedStore("readwrite",function(st){return st.delete("owner");})
+      .then(function(){trainedResetSession();});
+  }
+  function trainedLoadScript(url){
+    return new Promise(function(resolve,reject){
+      var s=document.createElement("script");
+      s.src=url;s.async=true;
+      s.onload=function(){resolve();};
+      s.onerror=function(){
+        reject(new Error("não baixou o motor de "+url));};
+      document.head.appendChild(s);
+    });
+  }
+  function trainedLoadRuntime(){
+    if(trainedRuntimePromise)return trainedRuntimePromise;
+    trainedRuntimePromise=Promise.all([
+      trainedLoadScript(TRAINED_ORT_URL),
+      import(TRAINED_ESPEAK_URL)
+    ]).then(function(parts){
+      var ort=window.ort,espeakMod=parts[1];
+      if(!ort||!ort.InferenceSession)
+        throw new Error("ONNX Runtime Web não carregou do CDN");
+      ort.env.wasm.wasmPaths=TRAINED_ORT_WASM_PATH;
+      ort.env.wasm.numThreads=1; // leve no notebook de 4 GB
+      var ESpeakNg=espeakMod&&(espeakMod.default||espeakMod);
+      if(typeof ESpeakNg!=="function")
+        throw new Error("fonemizador espeak-ng não carregou do CDN");
+      return {ort:ort,ESpeakNg:ESpeakNg};
+    }).catch(function(err){
+      trainedRuntimePromise=null;throw err;});
+    return trainedRuntimePromise;
+  }
+  function trainedEnsureSession(){
+    if(trainedSession)return Promise.resolve(trainedSession);
+    if(trainedSessionPromise)return trainedSessionPromise;
+    trainedSessionPromise=Promise.all([
+      trainedLoadRuntime(),trainedLoadRecord()
+    ]).then(function(parts){
+      var runtime=parts[0],rec=parts[1];
+      if(!rec||!rec.onnxBlob)
+        throw new Error("modelo treinado não importado neste PC: "+
+          "importe os arquivos .onnx e .onnx.json em Configurações "+
+          "> Voz > Voz treinada (neste PC)");
+      return rec.onnxBlob.arrayBuffer().then(function(buf){
+        return runtime.ort.InferenceSession.create(
+          new Uint8Array(buf),
+          {executionProviders:["wasm"],graphOptimizationLevel:"all"});
+      }).then(function(session){
+        trainedSession={ort:runtime.ort,ESpeakNg:runtime.ESpeakNg,
+          session:session,config:rec.config||{},name:rec.name||""};
+        return trainedSession;
+      });
+    }).catch(function(err){
+      trainedSessionPromise=null;throw err;});
+    return trainedSessionPromise;
+  }
+  function trainedPhonemize(ESpeakNg,text,voice){
+    // Uma instância por trecho (o espeak-ng WASM roda como CLI);
+    // trechos repetidos vêm do cache de áudio e não refonemizam.
+    return ESpeakNg({arguments:["--phonout","generated",'--sep=""',
+      "-q","-b=1","--ipa=3","-v",voice||"pt-br",
+      '"'+String(text||"").replace(/"/g,"")+'"']})
+      .then(function(es){
+        return es.FS.readFile("generated",{encoding:"utf8"});});
+  }
+  function trainedPhonemeIds(phonemes,config){
+    var map=(config&&config.phoneme_id_map)||{};
+    var clean=String(phonemes||"")
+      .replace(/[\u200c\u200d]/g,"").replace(/\s+/g," ").trim();
+    var chars=Array.from(clean),ids=[];
+    var bos=(map["^"]||[1])[0],eos=(map["$"]||[2])[0],
+        pad=(map["_"]||[0])[0];
+    ids.push(bos);
+    for(var i=0;i<chars.length;i++){
+      var two=i+1<chars.length?chars[i]+chars[i+1]:"",hit=null;
+      if(two&&map[two]){hit=map[two];i++;}
+      else if(map[chars[i]])hit=map[chars[i]];
+      if(!hit)continue;
+      hit.forEach(function(id){ids.push(id);ids.push(pad);});
+    }
+    ids.push(eos);
+    return ids;
+  }
+  function trainedSynthesizeChunk(chunk){
+    var key=normalizePhraseClient(chunk)+"|"+
+      speechRateSetting().toFixed(2);
+    if(trainedAudioCache.has(key))
+      return Promise.resolve(trainedAudioCache.get(key));
+    return trainedEnsureSession().then(function(env){
+      var cfg=env.config||{},inf=cfg.inference||{};
+      var voice=(cfg.espeak&&cfg.espeak.voice)||"pt-br";
+      return trainedPhonemize(env.ESpeakNg,chunk,voice)
+        .then(function(phonemes){
+          // O espeak-ng tira a pontuação final; ela volta como
+          // fonema (o modelo foi treinado com ela).
+          var punct=(String(chunk).match(/[.!?,;:]\s*$/)||[""])[0].trim();
+          var ph=String(phonemes||"").trim();
+          if(punct&&(cfg.phoneme_id_map||{})[punct])ph+=punct;
+          var ids=trainedPhonemeIds(ph,cfg);
+          if(ids.length<3)
+            throw new Error("não consegui fonemizar esse trecho em pt-BR");
+          var ort=env.ort;
+          // Velocidade no length_scale (menor = mais rápido),
+          // sem mudar o tom no playback.
+          var lengthScale=(Number(inf.length_scale)||1)/
+            Math.max(0.35,Math.min(2.4,generatedVoiceRate(1)));
+          var feeds={
+            input:new ort.Tensor("int64",
+              BigInt64Array.from(ids.map(function(x){return BigInt(x);})),
+              [1,ids.length]),
+            input_lengths:new ort.Tensor("int64",
+              BigInt64Array.from([BigInt(ids.length)]),[1]),
+            scales:new ort.Tensor("float32",Float32Array.from([
+              Number(inf.noise_scale)||0.667,lengthScale,
+              Number(inf.noise_w)||0.8]),[3])
+          };
+          if((Number(cfg.num_speakers)||1)>1)
+            feeds.sid=new ort.Tensor("int64",
+              BigInt64Array.from([BigInt(0)]),[1]);
+          return env.session.run(feeds).then(function(out){
+            var first=out[Object.keys(out)[0]];
+            var data=first&&first.data;
+            if(!data||!data.length)
+              throw new Error("o modelo treinado não gerou áudio");
+            var rate=Number(cfg.audio&&cfg.audio.sample_rate)||22050;
+            var blob=localCloneWav(data,rate);
+            if(trainedAudioCache.size>60)trainedAudioCache.clear();
+            trainedAudioCache.set(key,blob);
+            return blob;
+          });
+        });
+    });
+  }
+  function trainedSpeak(text,queued,opts){
+    var mySeq=voiceSpeakSeq;
+    var chunks=importedChunks(text);
+    if(!chunks.length)return Promise.resolve();
+    noteSpoken(String(text).replace(/[#*`>]/g,"").slice(0,1200));
+    try{techWrittenAppend(String(text).replace(/[#*`>]/g,""));}catch(e){}
+    globalSpeakBegin();ytDuck(true);
+    var started=Date.now(),first=true,chain=Promise.resolve();
+    chunks.forEach(function(chunk){
+      chain=chain.then(function(){
+        if(mySeq!==voiceSpeakSeq||!trainedVoiceOn())return;
+        return trainedSynthesizeChunk(chunk).then(function(blob){
+          if(first){
+            first=false;
+            trainedLastPerf="Primeiro áudio da voz treinada em "+
+              ((Date.now()-started)/1000).toFixed(1).replace(".",",")+
+              "s neste PC (motor e modelo carregam só quando ela "+
+              "é escolhida; trechos repetidos vêm do cache).";
+            trainedSetStatus(trainedLastPerf);
+          }
+          if(mySeq!==voiceSpeakSeq||!trainedVoiceOn())return;
+          return playVoiceBlob(blob,{forceEcho:true,playbackRate:1});
+        });
+      });
+    });
+    return chain.then(function(r){ytDuck(false);globalSpeakEnd();return r;},
+      function(err){ytDuck(false);globalSpeakEnd();throw err;});
   }
   function stripProntoFinal(text){
     return String(text||"").replace(/(^|[.!?…]\s*)pronto[.!]?\s*$/i,"$1").trim();
@@ -20425,12 +20770,6 @@
       var bridgeClean=stripProntoFinal(String(text||"")
         .replace(/\n\n— Resposta automática local[\s\S]*$/,""));
       if(bridgeClean)window.__vickBridgeCapture.push(bridgeClean);
-    }
-    if(ownerVisualOnly()){
-      // 1.0.231: na versão dele ela responde só por texto.
-      var cleanOnly=stripProntoFinal(String(text||"").replace(/\n\n— Resposta automática local[\s\S]*$/,""));
-      if(cleanOnly){try{techWrittenAppend(cleanOnly);}catch(e){}}
-      return Promise.resolve();
     }
     text=stripProntoFinal(String(text||"").replace(/\n\n— Resposta automática local[\s\S]*$/,""));if(!text)return Promise.resolve();
     // Texto longo criado para ler: fala em partes sequenciais, sem
@@ -20457,7 +20796,7 @@
     var p=profile();
     // Voz importada escolhida manda na fala (1.0.188), sem trocar
     // a voz manual salva do navegador, que fica de reserva.
-    if(clonedVoiceOn()||p.settings.voiceSource==="cloned"||importedVoiceOn()||p.settings.voiceSource==="imported")
+    if(clonedVoiceOn()||p.settings.voiceSource==="cloned"||importedVoiceOn()||p.settings.voiceSource==="imported"||trainedVoiceOn()||p.settings.voiceSource==="trained")
       return browserSpeak(String(text).replace(/[#*`>]/g,"").slice(0,1500),false,opts);
     // Modo servidor: usa só reconhecimento e voz do próprio
     // aparelho/navegador. ElevenLabs/Cartesia funcionam somente no
@@ -20479,12 +20818,10 @@
     try{techWrittenAppend(cleanRaw);}catch(e){}
     var mySeq=voiceSpeakSeq;
     function attempt(model,auth){
+      if(provider==="ElevenLabs")
+        return elevenLabsFetchBlob(key,voice.voiceId,clean);
       var url,options;
-      if(provider==="ElevenLabs"){
-        url="https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(voice.voiceId);
-        options={method:"POST",headers:{"Content-Type":"application/json","xi-api-key":key},
-          body:JSON.stringify({text:clean,model_id:"eleven_multilingual_v2"})};
-      }else{
+      {
         url="https://api.cartesia.ai/tts/bytes";
         var headers={"Content-Type":"application/json","Cartesia-Version":"2026-08-14"};
         // A doc atual mostra Authorization: Bearer; guias da Cartesia citam
@@ -20497,8 +20834,13 @@
             voice:{id:voice.voiceId},output_format:{container:"mp3",encoding:"mp3",sample_rate:44100}})};
       }
       return fetch(url,options).then(function(r){
-        if(!r.ok){var e=new Error("HTTP "+r.status);e.status=r.status;throw e;}
-        return r.blob();
+        if(r.ok)return r.blob().then(function(blob){
+          return {blob:blob,playbackRate:generatedVoiceRate(1)};});
+        return r.text().catch(function(){return "";}).then(function(body){
+          var detail=providerErrorDetail(body);
+          var e=new Error("HTTP "+r.status+(detail?": "+detail:""));
+          e.status=r.status;e.detailText=detail;throw e;
+        });
       });
     }
     // Cartesia, no máximo 3 chamadas: sonic-3.6 (X-API-Key); se 401/403,
@@ -20518,9 +20860,12 @@
     }
     var chain=(provider==="Cartesia")?cartesiaChain():attempt("","");
     ytDuck(true);globalSpeakBegin();
-    return chain.then(function(blob){
+    return chain.then(function(res){
       if(mySeq!==voiceSpeakSeq)return;
-      return playVoiceBlob(blob,Object.assign({},opts||{},{playbackRate:(opts&&opts.playbackRate)?opts.playbackRate:generatedVoiceRate(1)})).then(function(res){
+      var blob=res&&res.blob?res.blob:res;
+      var rate=(opts&&opts.playbackRate)?opts.playbackRate:
+        (res&&res.playbackRate?res.playbackRate:generatedVoiceRate(1));
+      return playVoiceBlob(blob,Object.assign({},opts||{},{playbackRate:rate})).then(function(res){
         if(res==="blocked"&&opts&&opts.detectBlocked)
           return browserSpeak(clean,false,opts);
       });
@@ -21273,7 +21618,7 @@
     ["Controle do navegador por voz (PC)","Com o Modo Tecnologia aberto numa aba e a extensão companheira autorizada, vá para outra aba (WhatsApp, Google, qualquer site) e peça por voz: “escreva [texto] na barra de texto e envie”, “pesquise [assunto] no Google”, “clique em [botão]”, “abre o WhatsApp na conversa com [nome]” e “liga para [nome] no WhatsApp”. Enviar e ligar só depois de confirmar e você dizer “autorizo”; senha, código e pagamento ela nunca digita. Na ligação de voz do WhatsApp quem conversa é você e o microfone do KorweBot desliga durante a ligação, voltando ao encerrar ou ao tocar na bola. Com a aba do KorweBot em segundo plano o navegador pode deixar a escuta mais lenta ou pausar; mantenha a aba aberta."],
     ["Memória persistente","O KorweBot lembra de fatos entre conversas. Veja, adicione e limpe memórias nas Configurações."],
     ["Nome de tratamento","Defina como o KorweBot deve te chamar; é usado no chat e na saudação de voz."],
-    ["Vozes ElevenLabs / Cartesia","Salve até 10 vozes com nome e ID, escolha a ativa e use nas respostas faladas (com a voz do navegador como reserva)."],
+    ["Vozes ElevenLabs / Cartesia","Salve até 10 vozes com nome e ID, escolha a ativa e use nas respostas faladas (com a voz do navegador como reserva). Em Configurações > Voz > ElevenLabs direto, cole chave + ID e toque em Testar voz ElevenLabs: ela fala só por ela e, se a ElevenLabs recusar, mostra o erro exato (HTTP + mensagem original) na tela."],
     ["Volume da voz","Em Configurações > Voz, ajuste o volume da voz da IA de 0% a 100% (separado dos efeitos sonoros do Modo tecnologia), com botão Ouvir teste no volume ajustado."],
     ["Vozes preferidas","Em Configurações > Voz, salve vozes do navegador e vozes ElevenLabs/Cartesia como preferidas (estrela) para escolher rápido na seção Vozes preferidas; marcar preferida não troca a voz atual."],
     ["Modo Programação / Criar","Códigos em várias linguagens, scripts, automações, planilhas e documentos — com arquivos salvos na biblioteca."],
@@ -22352,7 +22697,19 @@
         '<input type="password" id="vs-own-voice-key" autocomplete="off" placeholder="Cole sua chave do OpenRouter (opcional)"></div>'+
         '<div class="row"><button class="btn primary2" id="vs-own-voice-key-save" type="button">Salvar chave própria</button>'+
         '<button class="btn" id="vs-own-voice-key-remove" type="button">Remover chave própria</button></div>'+
-        '<p class="hint" id="vs-own-voice-key-status"></p></div>':"")+
+        '<p class="hint" id="vs-own-voice-key-status"></p></div>'+
+        '<div class="card"><h3>Voz treinada (neste PC)</h3>'+
+        '<p class="hint">A voz do treinamento (amostra da <strong>época 100 de 2000</strong> — ainda longe do fim, pode soar bem diferente da voz final) rodando <strong>só neste PC</strong>, no navegador: modelo ONNX + fonemização pt-BR (espeak-ng), carregados <strong>somente quando esta voz é escolhida</strong> (notebook de 4 GB: nada pesado carrega sem você escolher). É uma opção nova: o padrão continua a voz atual e nada muda sem você ligar aqui. Chamar pelo nome continua respondendo na hora na voz Microsoft; as respostas usam a voz treinada. Se falhar, ela mostra o motivo exato e usa a voz do navegador como reserva, sem fingir.</p>'+
+        '<p class="hint">O modelo da época 100 não vem no site: baixe do seu Drive os dois arquivos do modelo (<strong>.onnx</strong> e <strong>.onnx.json</strong>) e importe aqui. Eles ficam guardados <strong>só neste navegador/PC</strong> (IndexedDB), nunca são enviados para servidor nenhum. Na primeira fala, o navegador baixa o motor (ONNX Runtime Web + espeak-ng, cerca de 25 MB no total) e depois fica em cache.</p>'+
+        '<label class="switch-row"><span class="grow"><strong>Usar a voz treinada (neste PC)</strong></span>'+
+        '<input type="checkbox" class="switch" id="vs-trained"></label>'+
+        '<div class="field"><label for="vs-trained-onnx">Arquivo do modelo (.onnx)</label><input type="file" id="vs-trained-onnx" accept=".onnx"></div>'+
+        '<div class="field"><label for="vs-trained-json">Arquivo de configuração (.onnx.json)</label><input type="file" id="vs-trained-json" accept=".json,application/json"></div>'+
+        '<div class="row"><button class="btn primary2" id="vs-trained-import" type="button">Importar modelo e usar esta voz</button>'+
+        '<button class="btn" id="vs-trained-test" type="button">Ouvir teste da voz treinada</button></div>'+
+        '<div class="row"><button class="btn" id="vs-trained-off" type="button">Voltar para a voz do navegador</button>'+
+        '<button class="btn" id="vs-trained-delete" type="button">Apagar modelo deste PC</button></div>'+
+        '<p class="hint" id="vs-trained-status"></p></div>':"")+
         '<div class="card"><h3>Tempos da última resposta (diagnóstico)</h3>'+
         '<p class="hint" id="vs-voice-times">'+esc(voiceTimesSummary())+'</p>'+
         '<p class="hint">Se continuar lento, mande um print desta linha depois de testar: chamar pelo nome, uma pergunta simples e uma pergunta longa.</p></div>'+
@@ -22361,6 +22718,13 @@
           return '<button type="button" class="mode'+(p.settings.voiceProvider===v?" on":"")+'" data-vp="'+v+'">'+v+"</button>";
         }).join("")+"</div><div id=\"vs-key-wrap\" style=\"margin-top:12px\"></div>"+
         '<button class="btn" id="vs-key-save">Salvar chave de voz</button></div>'+
+        '<div class="card"><h3>ElevenLabs direto (chave + ID da voz)</h3>'+
+        '<p class="hint">Cole a chave e o ID da voz da ElevenLabs e toque em <strong>Testar voz ElevenLabs</strong>: ela fala só por ela. A chave fica guardada como segredo da sua conta/neste aparelho e só é enviada direto para a ElevenLabs, nunca para o servidor do KorweBot. A velocidade escolhida acima vale aqui também. Se a ElevenLabs recusar, o erro exato dela (HTTP + mensagem original) aparece aqui embaixo e ela avisa que usou a voz do navegador como reserva — nada de chute.</p>'+
+        '<div class="field"><label for="vs-eleven-key">Chave de API da ElevenLabs</label><input type="password" id="vs-eleven-key" autocomplete="off" placeholder="Cole sua chave da ElevenLabs"></div>'+
+        '<div class="field"><label for="vs-eleven-voice-id">ID da voz (ElevenLabs)</label><input type="text" id="vs-eleven-voice-id" placeholder="Cole o ID da voz da ElevenLabs"></div>'+
+        '<div class="row"><button class="btn primary2" id="vs-eleven-save" type="button">Salvar e usar voz ElevenLabs</button>'+
+        '<button class="btn" id="vs-eleven-test" type="button">Testar voz ElevenLabs</button></div>'+
+        '<p class="hint" id="vs-eleven-status"></p></div>'+
         '<div class="card"><h3 id="vs-voices-title"></h3><div id="vs-voices"></div>'+
         '<div class="field"><label for="vs-voice-name">Nome da voz</label><input type="text" id="vs-voice-name">'+fieldGuide(GUIDES.voiceName)+'</div>'+
         '<div class="field"><label for="vs-voice-id" id="vs-voice-id-label"></label><input type="text" id="vs-voice-id"><span id="vs-voice-id-guide"></span></div>'+
@@ -22380,6 +22744,7 @@
         rememberBrowserVoiceChoice(chosen||null);
         persist();drawBrowserVoices();drawVoices();drawFavorites();
         try{drawImported();}catch(e){}
+        if(typeof trainedSyncUi==="function")trainedSyncUi();
         importedSetStatus("");
         var name=chosen?chosen.name:"a voz automática";
         if(announce!==false)toast("Voz ativa agora: "+name);
@@ -22392,6 +22757,7 @@
         p.settings.activeVoiceId=v.id;p.settings.voiceProvider=v.provider;
         persist();drawKey();drawVoices();drawFavorites();drawBrowserVoices();
         try{drawImported();}catch(e){}
+        if(typeof trainedSyncUi==="function")trainedSyncUi();
         importedSetStatus("");
         toast("Voz ativa agora: "+v.name);
         speakText(voiceTestText(v.name),{allowRepeat:true});
@@ -22498,6 +22864,209 @@
         }
         body.querySelector("#vs-voice-name").value="";body.querySelector("#vs-voice-id").value="";
         persist();drawVoices();toast("Voz salva.");
+      };
+      // 1.0.233: ElevenLabs direto (chave + ID) com teste que fala
+      // só por ela e mostra o erro exato se ela recusar.
+      var elevenKeyEl=body.querySelector("#vs-eleven-key"),
+          elevenIdEl=body.querySelector("#vs-eleven-voice-id"),
+          elevenStatusEl=body.querySelector("#vs-eleven-status");
+      function elevenActiveVoice(){
+        p=profile();
+        return p.settings.voices.find(function(v){
+          return v.id===p.settings.activeVoiceId&&
+            v.provider==="ElevenLabs";})||
+          p.settings.voices.find(function(v){
+            return v.provider==="ElevenLabs";})||null;
+      }
+      function elevenPrefill(){
+        if(elevenKeyEl)
+          elevenKeyEl.value=p.settings.voiceKeys.ElevenLabs||"";
+        var av=elevenActiveVoice();
+        if(elevenIdEl&&av)elevenIdEl.value=av.voiceId||"";
+      }
+      function elevenSaveFromFields(){
+        p=profile();
+        var key=elevenKeyEl?elevenKeyEl.value.replace(/\s+/g,""):"",
+            vid=elevenIdEl?elevenIdEl.value.trim():"";
+        if(!key||!vid)return null;
+        p.settings.voiceKeys.ElevenLabs=key;
+        var v=p.settings.voices.find(function(x){
+          return x.provider==="ElevenLabs"&&x.voiceId===vid;});
+        if(!v){
+          if(p.settings.voices.length>=10){
+            toast("Limite de 10 vozes salvas. Exclua uma voz salva "+
+              "para adicionar a da ElevenLabs.");
+            return null;
+          }
+          v={id:uid(),name:"ElevenLabs",voiceId:vid,
+            provider:"ElevenLabs"};
+          p.settings.voices.push(v);
+        }
+        p.settings.importedVoice=false;
+        p.settings.voiceSource="provider";
+        p.settings.activeVoiceId=v.id;
+        p.settings.voiceProvider="ElevenLabs";
+        persist();drawKey();drawVoices();drawFavorites();
+        drawBrowserVoices();try{drawImported();}catch(e){}
+        if(typeof trainedSyncUi==="function")trainedSyncUi();
+        return {key:key,voiceId:vid,voice:v};
+      }
+      var elevenSaveBtn=body.querySelector("#vs-eleven-save");
+      if(elevenSaveBtn)elevenSaveBtn.onclick=function(){
+        var saved=elevenSaveFromFields();
+        if(!saved){
+          if(elevenStatusEl)elevenStatusEl.textContent=
+            "Preencha a chave e o ID da voz da ElevenLabs primeiro.";
+          toast("Preencha a chave e o ID da voz da ElevenLabs.");
+          return;
+        }
+        if(elevenStatusEl)elevenStatusEl.textContent=
+          "Voz ElevenLabs salva e ativa. Ouvindo o teste só por ela…";
+        toast("Voz ativa agora: ElevenLabs");
+        stopSpeaking();
+        speakText(voiceTestText("a voz da ElevenLabs"),
+          {allowRepeat:true});
+      };
+      var elevenTestBtn=body.querySelector("#vs-eleven-test");
+      if(elevenTestBtn)elevenTestBtn.onclick=function(){
+        var saved=elevenSaveFromFields();
+        if(!saved){
+          if(elevenStatusEl)elevenStatusEl.textContent=
+            "Preencha a chave e o ID da voz da ElevenLabs primeiro.";
+          toast("Preencha a chave e o ID da voz da ElevenLabs.");
+          return;
+        }
+        elevenTestBtn.disabled=true;
+        if(elevenStatusEl)elevenStatusEl.textContent=
+          "Pedindo o áudio direto à ElevenLabs…";
+        stopSpeaking();
+        var testText=voiceTestText("a voz da ElevenLabs");
+        elevenLabsFetchBlob(saved.key,saved.voiceId,
+          spokenPronunciation(testText,"",BROWSER_SPEECH_LANG))
+          .then(function(res){
+            if(elevenStatusEl)elevenStatusEl.textContent=
+              "A ElevenLabs respondeu (modelo "+res.model+
+              "). Tocando só por ela.";
+            return playVoiceBlob(res.blob,
+              {forceEcho:true,playbackRate:res.playbackRate});
+          }).then(function(){
+            elevenTestBtn.disabled=false;
+          }).catch(function(err){
+            elevenTestBtn.disabled=false;
+            var exact=voiceErrorMessage("ElevenLabs",err);
+            if(elevenStatusEl)elevenStatusEl.textContent=exact;
+            toast(exact);
+            // Reserva anunciada, nunca silenciosa.
+            browserSpeakNative("A ElevenLabs recusou. O erro exato "+
+              "está na tela, nas configurações de voz. Usando a voz "+
+              "do navegador como reserva.",false,
+              {allowRepeat:true,fast:true});
+          });
+      };
+      elevenPrefill();
+
+      // 1.0.233: voz treinada neste PC (só conta do dono; os
+      // elementos só existem para ele). Nada carrega sem escolha.
+      var trainedInput=body.querySelector("#vs-trained"),
+          trainedStatusEl=body.querySelector("#vs-trained-status");
+      function drawTrained(){
+        p=profile();
+        if(trainedInput)
+          trainedInput.checked=p.settings.voiceSource==="trained";
+        if(trainedStatusEl&&trainedStatusText)
+          trainedStatusEl.textContent=trainedStatusText;
+      }
+      function setTrained(on,announce){
+        p=profile();stopSpeaking();
+        p.settings.importedVoice=false;
+        p.settings.voiceSource=on?"trained":"browser";
+        if(on)p.settings.activeVoiceId="";
+        persist();drawVoices();drawFavorites();drawBrowserVoices();
+        try{drawImported();}catch(e){}
+        if(on){
+          trainedSetStatus("Ligada. Carregando o motor e o modelo "+
+            "neste PC agora (só porque você escolheu)…");
+          if(announce)toast("Voz treinada ligada. Ouvindo o teste…");
+          browserSpeak(voiceTestText("a voz treinada"),false,
+            {allowRepeat:true});
+        }else{
+          trainedSetStatus("Desligada: ela fala com a voz do "+
+            "navegador/escolhida nas outras seções. O modelo "+
+            "continua guardado neste PC.");
+          if(announce)toast("Voz treinada desligada. Voltou para "+
+            "a voz do navegador.");
+        }
+        drawTrained();
+      }
+      if(trainedInput||trainedStatusEl){
+        trainedStatusListeners.push(function(){drawTrained();});
+        drawTrained();
+        if(trainedStatusEl&&!trainedStatusText){
+          trainedStatusEl.textContent=
+            p.settings.voiceSource==="trained"?
+            "Ligada: as respostas usam a voz treinada neste PC.":
+            "Desligada: ela fala com a voz escolhida nas outras seções.";
+          trainedLoadRecord().then(function(rec){
+            if(!document.body.contains(trainedStatusEl))return;
+            if(rec)trainedStatusEl.textContent=
+              "Modelo neste PC: "+rec.name+" ("+
+              (rec.bytes/1024/1024).toFixed(1).replace(".",",")+
+              " MB), importado em "+
+              new Date(rec.at).toLocaleString("pt-BR")+". "+
+              (p.settings.voiceSource==="trained"?
+                "Ligada.":"Desligada; ligue para usar.");
+            else trainedStatusEl.textContent=
+              "Nenhum modelo importado neste PC ainda. Baixe do seu "+
+              "Drive os arquivos .onnx e .onnx.json da época 100, "+
+              "escolha os dois aqui e toque em Importar modelo e "+
+              "usar esta voz.";
+          });
+        }
+      }
+      if(trainedInput)trainedInput.onchange=function(){
+        setTrained(this.checked,true);};
+      var trainedImportBtn=body.querySelector("#vs-trained-import");
+      if(trainedImportBtn)trainedImportBtn.onclick=function(){
+        var onnxEl=body.querySelector("#vs-trained-onnx"),
+            jsonEl=body.querySelector("#vs-trained-json");
+        var onnxFile=onnxEl&&onnxEl.files&&onnxEl.files[0],
+            jsonFile=jsonEl&&jsonEl.files&&jsonEl.files[0];
+        trainedImportBtn.disabled=true;
+        trainedSetStatus("Guardando o modelo só neste PC…");
+        trainedSaveModel(onnxFile,jsonFile).then(function(rec){
+          p=profile();p.settings.trainedVoiceName=rec.name;persist();
+          trainedSetStatus("Modelo guardado só neste PC: "+rec.name+
+            " ("+(rec.bytes/1024/1024).toFixed(1).replace(".",",")+
+            " MB). Ligando e ouvindo o teste…");
+          toast("Modelo treinado importado neste PC.");
+          setTrained(true,false);
+        }).catch(function(err){
+          trainedSetStatus("Não importou: "+err.message);
+          toast("Não importou: "+err.message);
+        }).then(function(){trainedImportBtn.disabled=false;});
+      };
+      var trainedTestBtn=body.querySelector("#vs-trained-test");
+      if(trainedTestBtn)trainedTestBtn.onclick=function(){
+        if(p.settings.voiceSource!=="trained"){setTrained(true,false);return;}
+        stopSpeaking();
+        browserSpeak("Boa noite, chefe. Sistemas verificados e "+
+          "funcionando. No que posso ser útil hoje?",false,
+          {allowRepeat:true});
+      };
+      var trainedOffBtn=body.querySelector("#vs-trained-off");
+      if(trainedOffBtn)trainedOffBtn.onclick=function(){
+        setTrained(false,true);};
+      var trainedDeleteBtn=body.querySelector("#vs-trained-delete");
+      if(trainedDeleteBtn)trainedDeleteBtn.onclick=function(){
+        trainedDeleteBtn.disabled=true;
+        trainedDeleteModel().then(function(){
+          if(p.settings.voiceSource==="trained")setTrained(false,false);
+          trainedSetStatus("Modelo apagado deste PC. A voz treinada "+
+            "só volta importando os arquivos de novo.");
+          toast("Modelo treinado apagado deste PC.");
+        }).catch(function(err){
+          toast("Não apagou: "+err.message);})
+        .then(function(){trainedDeleteBtn.disabled=false;});
       };
       function drawBrowserVoices(){
         var sel=body.querySelector("#vs-browser-voice");if(!sel)return;
@@ -22653,6 +23222,7 @@
         p.settings.voiceSource=on?"imported":"browser";
         if(on)p.settings.activeVoiceId="";
         persist();drawVoices();drawFavorites();
+        if(typeof trainedSyncUi==="function")trainedSyncUi();
         if(!on){importedSetStatus("");}
         drawImported();
         if(announce)toast(on?
@@ -22810,7 +23380,7 @@
               b.textContent="Usar";
               b.onclick=function(){
                 p=profile();stopSpeaking();
-                p.settings.importedVoice=false;p.settings.voiceSource="cloned";
+                p.settings.importedVoice=false;p.settings.voiceSource="cloned";if(typeof trainedSyncUi==="function")trainedSyncUi();
                 p.settings.activeVoiceId="";
                 p.settings.clonedVoiceId=v.id;p.settings.clonedVoiceName=v.name;p.settings.clonedVoiceSource="api";
                 persist();clonedAudioCache.clear();
@@ -22865,7 +23435,7 @@
             b.textContent="Usar";
             b.onclick=function(){
               p=profile();stopSpeaking();
-              p.settings.importedVoice=false;p.settings.voiceSource="cloned";
+              p.settings.importedVoice=false;p.settings.voiceSource="cloned";if(typeof trainedSyncUi==="function")trainedSyncUi();
               p.settings.activeVoiceId="";
               p.settings.clonedVoiceId=v.id;p.settings.clonedVoiceName=v.name;
               p.settings.clonedVoiceSource="file";
