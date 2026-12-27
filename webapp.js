@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.282", WEB_VERSION_CODE = 283;
+  var WEB_VERSION = "1.0.283", WEB_VERSION_CODE = 284;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -343,6 +343,115 @@
       if(k&&k.length<=120&&isFinite(v)&&v>0)out[k]=Math.min(1000000,v);
     });
     return out;
+  }
+  // Memória de perguntas e respostas do dono (1.0.283, ordem
+  // dele): tudo que ele pergunta e ela responde fica salvo na
+  // conta dele (perfil, sincroniza como as outras configurações).
+  // Pergunta igualzinha -> resposta igualzinha à salva, na hora,
+  // sem processar. Mesma pergunta falada de outro jeito -> alterna:
+  // uma vez pega a resposta salva, na outra responde de um jeito
+  // diferente (e essa nova também fica salva). Resposta que muda
+  // com o tempo (horas, data, clima, notícias, preço...) e comando
+  // com efeito (abrir, tocar, mandar, criar arquivo...) nunca vem
+  // do salvo velho nem é guardada. Só na conta dele.
+  function qaMemoryKey(heard){
+    return String(heard||"").toLowerCase().normalize("NFD")
+      .replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ")
+      .replace(/\s+/g," ").trim();
+  }
+  function qaMemoryVolatile(key){
+    if(!key||key.split(" ").length<3)return true;
+    return /\b(horas|hora|data|hoje|amanha|ontem|agora|clima|previsao|tempo|noticias|noticia|preco|cotacao|dolar|euro|placar|jogo|agenda|compromissos|lembrete|alarme|timer|volume|velocidade|abra|abre|abrir|toca|toque|tocar|pausa|pausar|manda|mande|envia|envie|liga|ligar|desliga|desligar|atualiza|atualize|cria|crie|criar|gera|gere|gerar|arquivo|planilha|whatsapp|musica|link|curiosidade|repete|continua|lembra|lembre|anota|anote|guarde|salva|salve|baixa|baixe|download|agenda|bateria|internet|sinal|clima)\b/.test(key)||
+      /^(bom dia|boa tarde|boa noite|oi|ola|obrigado|obrigada|tchau|sim|nao)\b/.test(key);
+  }
+  function sanitizeOwnerQaMemory(list){
+    if(!Array.isArray(list))return [];
+    var out=[],seen={};
+    list.forEach(function(x){
+      if(!x||typeof x!=="object"||out.length>=500)return;
+      var question=String(x.question||"").replace(/\s+/g," ").trim().slice(0,300);
+      var answer=String(x.answer||"").trim().slice(0,1500);
+      var key=qaMemoryKey(x.key||question);
+      if(!question||!answer||!key||seen[key]||qaMemoryVolatile(key))return;
+      seen[key]=true;
+      out.push({key:key,question:question,answer:answer,
+        hits:Math.min(1000000,Math.max(0,Math.floor(Number(x.hits)||0))),
+        simHits:Math.min(1000000,Math.max(0,Math.floor(Number(x.simHits)||0))),
+        ts:Number(x.ts)||Date.now()});
+    });
+    return out;
+  }
+  function qaMemoryTokens(key){
+    var stop="a o e de da do das dos em no na nos nas um uma uns umas para pra com sem que como qual quais quando onde eu voce vc me te se ao aos pelo pela pelos pelas isso isto esse essa este esta meu minha seu sua e sao ser".split(" ");
+    var out={};
+    key.split(" ").forEach(function(w){if(w&&stop.indexOf(w)<0)out[w]=true;});
+    return out;
+  }
+  // Decisão pura/testável: {kind:"exact"|"similar",entry,serve}
+  // ou null. Exact sempre serve a salva; similar alterna pelo
+  // contador simHits (par = pega a salva, ímpar = responde novo).
+  function qaMemoryLookup(entries,heard){
+    var key=qaMemoryKey(heard);
+    if(!Array.isArray(entries)||qaMemoryVolatile(key))return null;
+    var i,entry=null;
+    for(i=0;i<entries.length;i++)
+      if(entries[i]&&entries[i].key===key){entry=entries[i];break;}
+    if(entry)return{kind:"exact",entry:entry,serve:true};
+    var mine=qaMemoryTokens(key),mineN=Object.keys(mine).length;
+    if(mineN<2)return null;
+    var best=null,bestScore=0;
+    entries.forEach(function(en){
+      if(!en||!en.key)return;
+      var theirs=qaMemoryTokens(en.key),theirsN=Object.keys(theirs).length;
+      if(theirsN<2)return;
+      var inter=0;
+      Object.keys(mine).forEach(function(w){if(theirs[w])inter++;});
+      // Contenção: a mesma pergunta falada com palavras a mais
+      // ("me diz qual é a capital da França") continua a mesma.
+      var score=inter/Math.min(mineN,theirsN);
+      if(inter>=2&&score>bestScore){bestScore=score;best=en;}
+    });
+    if(best&&bestScore>=0.8)
+      return{kind:"similar",entry:best,serve:((best.simHits||0)%2===0),score:bestScore};
+    return null;
+  }
+  // Puro/testável: devolve a lista nova com pergunta+resposta
+  // guardadas (mais nova primeiro, teto 500). Pergunta que já
+  // existe mantém a resposta original — igualzinha para sempre.
+  function qaMemoryRecord(entries,heard,answer){
+    var list=Array.isArray(entries)?entries.slice():[];
+    var key=qaMemoryKey(heard);
+    var clean=String(answer||"").replace(/\n\nFontes consultadas:[\s\S]*$/,"").trim();
+    if(qaMemoryVolatile(key)||!clean||clean.length>1500||
+       clean.indexOf("```")>=0||/https?:\/\//.test(clean))return list;
+    for(var i=0;i<list.length;i++)
+      if(list[i]&&list[i].key===key)return list;
+    list.unshift({key:key,
+      question:String(heard||"").replace(/\s+/g," ").trim().slice(0,300),
+      answer:clean,hits:0,simHits:0,ts:Date.now()});
+    return list.slice(0,500);
+  }
+  function ownerQaMemoryEntries(){
+    if(!isDaviAccount())return null;
+    var p=profile();if(!p)return null;
+    if(!Array.isArray(p.settings.ownerQaMemory))
+      p.settings.ownerQaMemory=sanitizeOwnerQaMemory(p.settings.ownerQaMemory);
+    return p.settings.ownerQaMemory;
+  }
+  function ownerQaLookup(heard){
+    var entries=ownerQaMemoryEntries();if(!entries)return null;
+    var hit=qaMemoryLookup(entries,heard);if(!hit)return null;
+    if(hit.kind==="exact")hit.entry.hits=(hit.entry.hits||0)+1;
+    else hit.entry.simHits=(hit.entry.simHits||0)+1;
+    persist();
+    return hit;
+  }
+  function ownerQaSave(heard,answer){
+    var entries=ownerQaMemoryEntries();if(!entries)return;
+    var next=qaMemoryRecord(entries,heard,answer);
+    if(next.length&&(!entries.length||next[0].key!==entries[0].key)){
+      profile().settings.ownerQaMemory=next;persist();
+    }
   }
   function savedLinkKey(text){return norm(text).replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();}
   function savedLinkCommand(text){
@@ -2963,7 +3072,7 @@
   function defaultProfile(){
     var keys={},models={};Object.keys(PROVIDERS).forEach(function(p){keys[p]="";models[p]=PROVIDERS[p].model;});
     return{settings:{displayName:"",displayNameExplicit:false,nameFix1075:false,usageMode:"server",serverModel:"gemini-3.5-flash-lite",deviceId:secureId(),serverRemaining:null,serverPlan:"free",serverLimit:20,provider:"claude",keys:keys,models:models,theme:"dark",techMode:false,techLite:false,clapOpenTech:true,clapMicAsked:false,techEntryMusic:null,techEntryMusicEnabled:true,techEntryMusicVolume:100,techEntryMusicVolumeExplicit:false,techEntryMusicSource:"youtube",techEntryMp3:null,techEntryMp3Volume:100,techEntryMp3StartSec:0,techEntryDelaySec:0,techEntryMusicDurationSec:0,techEntryPhrase:true,techEntryCount:0,techEntryCheck:true,autoLanguage:true,detectedSpeechLang:"",whatsappSend:false,whatsappAlertsEnabled:false,whatsappAlertsRead:false,ownerVisualMode:"panels",ownerScreenBgOnEntry:true,techSfx:true,techSfxVolume:85,techLayout:{},techLayoutLocked:true,language:"system",languageExplicit:false,
-      voiceProvider:"ElevenLabs",voiceKeys:{ElevenLabs:"",Cartesia:"",KorweVoz:"",OpenRouterClonada:""},voices:[],activeVoiceId:"",wakeName:"",wakeListenerEnabled:true,listenEnabled:true,browserVoiceURI:"",browserVoiceName:"",browserVoiceLang:"",browserVoiceManual:false,browserVoiceRate:1.3,voiceVolume:100,micSensitivity:200,speakerOnly:false,speakerThreshold:72,speakerProfile:null,voiceEcho:true,voiceEchoLevel:35,importedVoice:false,importedVoiceName:"",importedVoiceLocal:true,ownerAutoAnswersEnabled:true,ownerAutoAnswers:[],ownerAutoAnswerCounts:{},ownerAutoStats:{bank:0,reserve:0},clonedVoiceId:"",clonedVoiceName:"",clonedVoiceSource:"api",trainedVoiceName:"",voiceSource:"browser",aiPersona:"vick",quintaTrainedVoice:false,favoriteBrowserVoices:[],favoriteSavedVoiceIds:[],browserVoiceRateSet:false,browserVoiceAutoMigrated:false,
+      voiceProvider:"ElevenLabs",voiceKeys:{ElevenLabs:"",Cartesia:"",KorweVoz:"",OpenRouterClonada:""},voices:[],activeVoiceId:"",wakeName:"",wakeListenerEnabled:true,listenEnabled:true,browserVoiceURI:"",browserVoiceName:"",browserVoiceLang:"",browserVoiceManual:false,browserVoiceRate:1.3,voiceVolume:100,micSensitivity:200,speakerOnly:false,speakerThreshold:72,speakerProfile:null,voiceEcho:true,voiceEchoLevel:35,importedVoice:false,importedVoiceName:"",importedVoiceLocal:true,ownerAutoAnswersEnabled:true,ownerAutoAnswers:[],ownerAutoAnswerCounts:{},ownerAutoStats:{bank:0,reserve:0},ownerQaMemory:[],clonedVoiceId:"",clonedVoiceName:"",clonedVoiceSource:"api",trainedVoiceName:"",voiceSource:"browser",aiPersona:"vick",quintaTrainedVoice:false,favoriteBrowserVoices:[],favoriteSavedVoiceIds:[],browserVoiceRateSet:false,browserVoiceAutoMigrated:false,
       locationEnabled:false,gmailEmail:"",gmailToken:"",gmailAppEmail:""},
       conversations:[],activeId:null,mode:"chat",memories:[],files:[],events:[],scheduledEvents:[],savedLinks:[],youtubeMusics:[],whatsappContacts:[]};
   }
@@ -3050,6 +3159,7 @@
     p.settings.ownerAutoAnswers=sanitizeOwnerAutoAnswers(p.settings.ownerAutoAnswers);
     p.settings.ownerAutoStats=sanitizeOwnerAutoStats(p.settings.ownerAutoStats);
     p.settings.ownerAutoAnswerCounts=sanitizeOwnerAutoAnswerCounts(p.settings.ownerAutoAnswerCounts);
+    p.settings.ownerQaMemory=sanitizeOwnerQaMemory(p.settings.ownerQaMemory);
     // Estudo do histórico removido a pedido do Davi (1.0.221):
     // apaga o aprendido guardado, sem tocar histórico/configurações.
     delete p.settings.ownerAutoLearnEnabled;
@@ -12572,6 +12682,17 @@
       // Resposta automática local (1.0.203): fala comum responde
       // na hora, sem IA/rede/cota. Confirmações pendentes (acima
       // e WhatsApp) continuam mandando em sim/não/autorizo.
+      // Memória de perguntas e respostas (1.0.283): pergunta
+      // igualzinha responde igualzinho do salvo, sem processar;
+      // parecida alterna entre a salva e uma resposta nova.
+      var qaHit=ownerQaLookup(heard);
+      if(qaHit&&qaHit.serve){
+        if(spec)spec.cancel();
+        techNavRecord(heard,qaHit.entry.answer);
+        techWrittenSetSource("");
+        setTechState("speaking","Falando…");
+        return instantSpeak(qaHit.entry.answer);
+      }
       var autoD=autoReplyDecision(heard,autoReplyContext());
       // Sim/não com confirmação pendente (WhatsApp/navegador) não
       // é resposta automática: cai nos fluxos de confirmação.
@@ -12581,6 +12702,8 @@
       if(autoD){
         if(spec)spec.cancel();
         applyAutoReply(autoD);
+        if(!autoD.action&&!(autoD.actions&&autoD.actions.length))
+          ownerQaSave(heard,autoD.text);
         techNavRecord(heard,autoD.displayText||autoD.text);
         // 1.0.222: selo fixo no painel de resposta (o toast
         // sumia e ele não via que era do banco). Só visual.
@@ -12756,6 +12879,9 @@
         spoken=shownLinks.length===1?"Pronto, o link está na tela. Toque em Abrir ou Copiar.":"Pronto, os links estão na tela. Toque em Abrir ou Copiar.";
       else if(shownLinks.length&&wantsLink&&!/tela/i.test(spoken))
         spoken+=" O link está na tela.";
+      if(!wantsFile&&!wantsTextRead&&!wantsLink&&!shownFiles&&
+         !(shownLinks&&shownLinks.length))
+        ownerQaSave(heard,spoken||reply);
       if(speaker&&speaker.spokeAny())return speaker.finish(reply);
       return spoken?speakText(spoken):Promise.resolve();
     });
@@ -17168,8 +17294,10 @@
     var inner=$("messages-inner"),typing=document.createElement("div");
     typing.className="msg bot typing";typing.textContent="KorweBot está processando…";
     inner.appendChild(typing);$("messages").scrollTop=$("messages").scrollHeight;
+    var qaHit3=(!attachments||!attachments.length)?ownerQaLookup(text):null;
     var tool=null;
-    try{tool=localTool(text);}catch(e){tool=null;}
+    if(qaHit3&&qaHit3.serve)tool=Promise.resolve(qaHit3.entry.answer);
+    else try{tool=localTool(text);}catch(e){tool=null;}
     if(!tool)ownerAutoCount("reserve");
     var promise=tool||callLLM(conv.messages.filter(function(m){return!m.error;})
       .map(function(m){return{role:m.role,content:m.content,attachments:m.attachments};}),
@@ -17202,6 +17330,8 @@
     },105000);
     return promise.then(function(reply){
       if(settled)return;
+      if(!(attachments&&attachments.length)&&!(qaHit3&&qaHit3.serve))
+        ownerQaSave(text,reply);
       conv.messages.push({role:"assistant",content:reply,ts:Date.now()});
       saveAiFilesToLibrary(reply,text.slice(0,80));
       if(p.mode==="code"&&reply.indexOf("```file:")<0&&reply.indexOf("```zip:")<0){
@@ -23350,8 +23480,11 @@
           return instantSpeak(autoWithTreatment("Sistema de escuta ativado.",autoTreatment()))
             .then(function(r){flowReplyClear();return r;});
         }
+        var qaHit2=(!attachments||!attachments.length)?ownerQaLookup(heard):null;
         var tool=attachments&&attachments.length?null:null;
-        try{if(!attachments||!attachments.length)tool=localTool(heard);}catch(e){}
+        if(qaHit2&&qaHit2.serve){if(spec)spec.cancel();
+          tool=Promise.resolve(qaHit2.entry.answer);}
+        else try{if(!attachments||!attachments.length)tool=localTool(heard);}catch(e){}
         if(!tool)ownerAutoCount("reserve");
         var briefOk=!wantsFile&&!wantsTextRead&&!(attachments&&attachments.length)&&!webAgentWanted(heard);
         var speaker=(!tool&&briefOk)?createSentenceSpeaker(function(){setState("speaking","Falando…");}):null;
@@ -23368,6 +23501,8 @@
         }
         return llmPromise.then(function(reply){
           if(gen!==voiceGen){flowReplyClear();return;}
+          if(!wantsFile&&!wantsTextRead&&!(attachments&&attachments.length)&&
+             !(qaHit2&&qaHit2.serve))ownerQaSave(heard,reply);
           recordExchange(heard,reply,attachments);
           setState("speaking","Falando…");
           var speakPromise;
