@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#090510">
 <link rel="icon" type="image/png" href="assets/logo_mark.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=1.0.250">
+<link rel="stylesheet" href="app.css?v=1.0.251">
 <link rel="canonical" href="https://korwebot.pages.dev/app.html">
 </head>
 <body>
@@ -377,6 +377,9 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
          circular à esquerda, lista vertical à direita e anéis
          menores embaixo. Informações úteis do dia a dia dele.
          Só na versão dele; público/Juliana sem mudança. -->
+    <!-- 1.0.251: tela aprovada pelo Davi em imagem (00:10), com
+         animações em tudo e informações reais do dia a dia dele.
+         Só na versão dele; público/Juliana sem mudança. -->
     <section id="ev-foto" hidden aria-label="Tela do Modo Tecnologia">
       <svg class="ev-foto-circuit" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         <path d="M0 210 H300 L360 270 H560 M0 640 H260 L330 570 H540 M1600 210 H1300 L1240 270 H1040 M1600 640 H1340 L1270 570 H1060 M240 900 V720 L300 660 M1360 900 V720 L1300 660 M240 0 V150 L300 210 M1360 0 V150 L1300 210"/>
@@ -399,28 +402,47 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
       <div class="ev-foto-frame" aria-hidden="true"></div>
       <div class="ev-foto-particles" id="ev-foto-particles" aria-hidden="true"></div>
       <div class="ev-foto-scan" aria-hidden="true"></div>
-      <div class="ev-foto-corner tl" aria-hidden="true">KORWEBOT // MODO TECNOLOGIA</div>
-      <div class="ev-foto-corner tr" aria-hidden="true">espaço grava · Enter envia</div>
-      <div class="ev-foto-corner bl" aria-hidden="true">painéis: dados reais do seu dia</div>
-      <div class="ev-foto-corner br" aria-hidden="true">muita animação · leve</div>
-      <nav class="ev-foto-dock" aria-label="Atalhos">
-        <button type="button" data-ev-nav="library" title="Biblioteca de arquivos" aria-label="Biblioteca de arquivos"><i>▤</i><span>Arquivos</span></button>
-        <button type="button" data-ev-nav="browser" title="Agente de navegador" aria-label="Agente de navegador"><i>◎</i><span>Navegador</span></button>
-        <button type="button" data-ev-nav="capabilities" title="O que pode fazer" aria-label="O que pode fazer"><i>✦</i><span>Capacidades</span></button>
-        <button type="button" data-ev-nav="studies" title="Estudos de tecnologia" aria-label="Estudos de tecnologia"><i>◈</i><span>Estudos</span></button>
-        <button type="button" data-ev-nav="settings" title="Configurações" aria-label="Configurações"><i>⚙</i><span>Configurações</span></button>
-        <button type="button" data-ev-nav="help" title="Ajuda / feedback" aria-label="Ajuda e feedback"><i>?</i><span>Ajuda</span></button>
-        <button type="button" data-foto-action="camera" title="Câmera / webcam" aria-label="Câmera e webcam"><i>▣</i><span>Câmera</span></button>
-        <a href="downloads.html" title="Baixar o app" aria-label="Baixar o app"><i>↓</i><span>Baixar app</span></a>
-        <button type="button" data-ev-nav="logout" title="Sair da conta" aria-label="Sair da conta"><i>⎋</i><span>Sair</span></button>
-      </nav>
-      <div class="ev-foto-topstrip" id="ev-foto-topstrip" aria-hidden="true"></div>
-      <div class="ev-foto-left" id="ev-foto-left"></div>
-      <div class="ev-foto-center" id="ev-foto-center" aria-hidden="true"></div>
-      <div class="ev-foto-right" id="ev-foto-right"></div>
-      <div class="ev-foto-wave" id="ev-foto-wave" aria-hidden="true"></div>
-      <div class="ev-foto-bottom" id="ev-foto-bottom"></div>
-      <div class="ev-foto-hint">espaço grava · Enter envia</div>
+      <header class="ev-approved-topbar">
+        <div class="ev-approved-brand"><span class="ev-approved-live-dot" aria-hidden="true"></span> PAINEL PESSOAL</div>
+        <nav class="ev-approved-shortcuts" aria-label="Atalhos do Modo Tecnologia">
+          <button type="button" data-ev-nav="library" title="Biblioteca de arquivos" aria-label="Biblioteca de arquivos">▤</button>
+          <button type="button" data-ev-nav="browser" title="Agente de navegador" aria-label="Agente de navegador">◎</button>
+          <button type="button" data-ev-nav="capabilities" title="O que pode fazer" aria-label="O que pode fazer">✦</button>
+          <button type="button" data-ev-nav="studies" title="Estudos de tecnologia" aria-label="Estudos de tecnologia">◈</button>
+          <button type="button" data-ev-nav="settings" title="Configurações" aria-label="Configurações">⚙</button>
+          <button type="button" data-ev-nav="help" title="Ajuda / feedback" aria-label="Ajuda e feedback">?</button>
+          <button type="button" data-foto-action="camera" title="Câmera / webcam" aria-label="Câmera e webcam">▣</button>
+          <a href="downloads.html" title="Baixar o app" aria-label="Baixar o app">↓</a>
+          <button type="button" data-ev-nav="logout" title="Sair da conta" aria-label="Sair da conta">⎋</button>
+        </nav>
+        <div class="ev-approved-top-status"><span>ASSISTENTE PESSOAL</span><span class="ev-approved-sep" aria-hidden="true"></span><span id="ev-foto-top-state">SISTEMA ATIVO</span></div>
+        <div class="ev-approved-top-clock"><strong id="ev-foto-top-time">--:--</strong><span id="ev-foto-top-date">carregando</span></div>
+      </header>
+      <main class="ev-approved-grid">
+        <section class="ev-approved-gauges" id="ev-foto-gauges" aria-label="Hora, data, clima, rede, energia e voz"></section>
+        <section class="ev-approved-left" id="ev-foto-left"></section>
+        <section class="ev-approved-midleft" id="ev-foto-midleft"></section>
+        <section class="ev-approved-center" id="ev-foto-center"></section>
+        <section class="ev-approved-mainright" id="ev-foto-mainright"></section>
+        <aside class="ev-approved-farright" id="ev-foto-farright"></aside>
+        <section class="ev-approved-bottom" id="ev-foto-bottom"></section>
+      </main>
+      <footer class="ev-approved-footer">
+        <span class="ev-approved-footer-state"><i aria-hidden="true"></i> espaço grava · Enter envia</span>
+        <nav class="ev-approved-actions" aria-label="Ações rápidas">
+          <button type="button" data-foto-action="voxcall">Voxcall</button>
+          <button type="button" data-foto-action="update">Pedir atualização</button>
+          <button type="button" data-foto-action="bridge">Víck Voz PC</button>
+          <button type="button" data-foto-action="ideas">Ideias</button>
+          <button type="button" data-foto-action="sheet">Planilha</button>
+          <a href="video-editor.html" target="_blank" rel="noopener">Editor de vídeos</a>
+          <button type="button" data-foto-action="screen">Ver minha tela</button>
+          <button type="button" data-foto-action="screen-bg">Tela atrás</button>
+          <button type="button" data-foto-action="training">Respostas automáticas</button>
+          <button type="button" data-foto-action="exit">Sair do Modo</button>
+        </nav>
+        <span class="ev-approved-footer-version" id="ev-foto-footer-version">KorweBot</span>
+      </footer>
     </section>
 
     <!-- Visual exclusivo do dono (1.0.150): só é liberado pelo
@@ -900,10 +922,10 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
 <script src="config.js" defer></script>
 <script src="no-visit.js" defer></script>
 <script src="feedback.js" defer></script>
-<script src="cloud.js?v=1.0.250" defer></script>
-<script src="webapp.js?v=1.0.250" defer></script>
+<script src="cloud.js?v=1.0.251" defer></script>
+<script src="webapp.js?v=1.0.251" defer></script>
 <script src="app-installed.js" defer></script>
 <script src="rating.js" defer></script>
-<script src="familia-davi.js?v=1.0.250" defer></script>
+<script src="familia-davi.js?v=1.0.251" defer></script>
 </body>
 </html>
