@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.280", WEB_VERSION_CODE = 281;
+  var WEB_VERSION = "1.0.281", WEB_VERSION_CODE = 282;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -3942,7 +3942,7 @@
     // sozinho ao entrar em "falando" (setTechState).
     if(duck)techSfxProcessing(false);
   }
-  function techSfxProcessing(on){
+  function techSfxProcessing(on,force){
     if(on){
       // 1.0.280: teto de verdade — depois de 25s processando, o
       // som NÃO reinicia a cada setTechState("processing") novo;
@@ -3966,12 +3966,19 @@
         techSfxProcTimer=setTimeout(step,105+Math.random()*145);
       };
       techSfxProcTimer=setTimeout(step,25);
-    }else{techSfxProcCapped=false;if(techSfxProcTimer){clearTimeout(techSfxProcTimer);techSfxProcTimer=null;}}
+    }else{
+      // 1.0.281 (bug do Davi): desligar avulso (render/sync no meio
+      // do processamento) nao pode zerar o teto nem parar/religar o
+      // som em loop — era o barulhinho infinito. So sai do episodio
+      // quando o estado sai de "processing" (setTechState) ou force.
+      if(!force&&typeof techVoiceState!=="undefined"&&
+         techVoiceState==="processing")return;
+      if(techSfxProcTimer){clearTimeout(techSfxProcTimer);techSfxProcTimer=null;}}
   }
   function syncTechSfx(){
     // Sem ambiente: só prepara/resume o contexto e aplica o volume.
     if(techSfxContextOn()&&techSfxOn())techSfxEnsure();
-    else techSfxProcessing(false);
+    else techSfxProcessing(false,true);
     techSfxApplyVolume();
   }
   // Política do navegador: o áudio só começa após um gesto. Hover e
@@ -10935,7 +10942,30 @@
   function resetTechTypingMicOff(){
     techTypingMicOff=false;techManualMicOff=false;updateTechTypingMicUi();
   }
+  var techProcessingWatchdog=null;
   function setTechState(state,label){
+    // 1.0.281 (bug do Davi): watchdog — nenhum caminho pode ficar
+    // em "processing" sem fim (excecao, promessa presa, ramo sem
+    // teto). 60s processando: interrompe, avisa com honestidade e
+    // volta pro estado de gravar, sem barulhinho infinito.
+    if(state==="processing"){
+      if(!techProcessingWatchdog){
+        techProcessingWatchdog=setTimeout(function(){
+          techProcessingWatchdog=null;
+          if(techVoiceState!=="processing")return;
+          techVoiceGen++;techVoiceBusy=false;
+          try{stopAbort(currentVoiceAbort);}catch(e){}
+          if(typeof techRecSpecCancel==="function")
+            try{techRecSpecCancel();}catch(e){}
+          toast("A resposta travou e foi interrompida para nao ficar processando sem fim. Aperte espaco e tente de novo.");
+          setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");
+        },60000);
+      }
+    }else{
+      if(techProcessingWatchdog){clearTimeout(techProcessingWatchdog);
+        techProcessingWatchdog=null;}
+      techSfxProcCapped=false;
+    }
     var orb=$("tech-orb"),st=$("tech-status");
     if(orb)orb.className="tech-orb"+(state?" "+state:"");
     if(st&&label)st.textContent=techT(label);
@@ -12732,8 +12762,10 @@
     flowReplyBegin();
     var wgen=techWritten.gen;
     var result;
+    // 1.0.281: excecao sincrona aqui escapava do .catch de quem
+    // chamou e travava a tela em "processing" sem responder.
     try{result=techAskAndSpeakInner(heard,gen,spec);}
-    catch(err){techWrittenFinish(wgen);throw err;}
+    catch(err){techWrittenFinish(wgen);return Promise.reject(err);}
     return Promise.resolve(result).then(function(r){
       techWrittenFinish(wgen);return r;
     },function(err){
@@ -13873,7 +13905,12 @@
     if(!techRec.closing)return;
     if(techRec.closingTimer){clearTimeout(techRec.closingTimer);
       techRec.closingTimer=null;}
-    techRec.closing=false;stopTechRecording(true);
+    techRec.closing=false;
+    // 1.0.281 (causa exata do bug): sem esta marca, o envio do
+    // fechamento reentrava no fechamento para sempre (provisorio
+    // nunca limpa se a sessao nao entrega o final) — Enter nunca
+    // enviava, ela ficava "escutando"/processando sem responder.
+    techRec.closingDone=true;stopTechRecording(true);
   }
   function techRecClosingSendSoon(ms){
     if(!techRec.closing)return;
@@ -14153,7 +14190,8 @@
       if(techRec.closing){
         if(techRec.closingTimer){clearTimeout(techRec.closingTimer);
           techRec.closingTimer=null;}
-        techRec.closing=false;stopTechRecording(true);return;
+        techRec.closing=false;techRec.closingDone=true;
+        stopTechRecording(true);return;
       }
       // Reinício transparente: pausas longas não cortam a gravação.
       // 1.0.279: se o Enter já foi apertado, a sessão que acabou
@@ -14255,6 +14293,7 @@
     techRec.lastLoudAt=0;
     techRec.lastSrWords=0;
     techRec.closing=false;techRec.closingTimer=null;
+    techRec.closingDone=false;
     techRec.errors=0;techRec.startedAt=Date.now();
     var gen=++techRec.gen;
     techRecUi();techRecTime();
@@ -14277,31 +14316,38 @@
     // 1.0.279: Enter já apertado e envio em fechamento — outro
     // Enter não é necessário nem fura a espera cortando a frase;
     // o envio acontece sozinho (final, fim da sessão ou prazo).
-    if(send&&techRec.closing)return;
+    if(send&&techRec.closing){
+      if(techRec.closingSince&&Date.now()-techRec.closingSince>2500)
+        techRecFinishClosing();
+      return;
+    }
     // 1.0.258: Enter logo depois de falar cortava o fim da frase:
     // o trecho ainda provisório era enviado e o resultado final do
     // navegador, descartado. Com trecho provisório pendente, espera
     // a sessão fechar (no máximo 700ms) e envia a frase inteira.
-    if(send&&!silent&&techRecShouldWaitClose({send:send,
+    if(send&&techRec.closingDone)techRec.closingDone=false;
+    else if(send&&!silent&&techRecShouldWaitClose({send:send,
         closing:techRec.closing,hasRec:!!techRec.rec,
         interim:techRec.interim,finalText:techRec.finalText,
         peak:techRec.peak,
         lastLoudAgeMs:techRec.lastLoudAt
           ?Date.now()-techRec.lastLoudAt:99999})){
-      techRec.closing=true;
+      techRec.closing=true;techRec.closingSince=Date.now();
+      // Prazo armado ANTES de qualquer passo que possa lancar
+      // excecao: um Enter so envia, mesmo se algo falhar no meio.
+      techRecClosingSendSoon(1200);
       setTechState("processing","Enviando…");
       // Texto firme na hora: nada de última metade cinza esperando
       // um segundo Enter — o que ele falou já é o que vai enviar.
       var heardNow=techRecMergeText(
         (techRec.finalText+" "+techRec.interim).replace(/\s+/g," ").trim(),
         techRec.liveText);
-      if(heardNow)flowLiveFeed(heardNow,false,"rec",
-        flowWords(heardNow).length);
+      try{
+        if(heardNow)flowLiveFeed(heardNow,false,"rec",
+          flowWords(heardNow).length);
+      }catch(e){}
       try{techRec.rec.stop();}
       catch(e){techRecClosingSendSoon(200);return;}
-      // Prazo máximo: mesmo se o navegador nunca encerrar a
-      // sessão, um Enter só envia a frase inteira ouvida.
-      techRecClosingSendSoon(1200);
       return;
     }
     techRec.closing=false;
@@ -14386,7 +14432,9 @@
     // resposta do servidor já processada durante a fala é
     // reaproveitada se a frase final confirmar a parcial.
     var recSpec=techRec.spec;techRec.spec=null;techRec.specRestarts=0;
-    techAskAndSpeak(text,gen,recSpec).catch(function(err){
+    Promise.resolve().then(function(){
+      return techAskAndSpeak(text,gen,recSpec);
+    }).catch(function(err){
       return techVoiceFail(err,gen);
     }).then(function(){
       techVoiceBusy=false;
