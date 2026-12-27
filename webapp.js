@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.278", WEB_VERSION_CODE = 279;
+  var WEB_VERSION = "1.0.279", WEB_VERSION_CODE = 280;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -13833,6 +13833,37 @@
   // parcial (Edge entrega só o final em muita gravação): sem
   // parcial nova do navegador há >1,2s, com som captado e teto
   // de chamadas por gravação — nunca uma chamada por palavra.
+  // 1.0.279 (bug do Davi): UM Enter envia tudo. Antes o primeiro
+  // Enter só armava o fechamento e esperava o fim da sessão do
+  // navegador (até 1500ms); se o Edge demorava a encerrar — ou a
+  // sessão já tinha acabado e o reinício transparente abria outra
+  // por cima — nada enviava, a última metade ficava cinza
+  // (provisória) e ele precisava apertar Enter outra vez (o
+  // segundo Enter furava a espera e enviava). Agora: Enter marca
+  // o envio, o texto fica firme na tela na hora, o trecho final
+  // que chega dispara o envio em 200ms, sessão que já acabou
+  // envia na hora e um prazo máximo de 1200ms garante o envio da
+  // frase inteira ouvida (final + provisório + servidor juntos),
+  // sem segundo Enter e sem cortar a frase.
+  function techRecClosingAction(st){
+    if(!st||!st.closing)return "none";
+    if(st.sessionEnded)return "send-now";
+    if(st.finalArrived&&!st.interim)return "send-soon";
+    return "wait-deadline";
+  }
+  function techRecFinishClosing(){
+    if(!techRec.closing)return;
+    if(techRec.closingTimer){clearTimeout(techRec.closingTimer);
+      techRec.closingTimer=null;}
+    techRec.closing=false;stopTechRecording(true);
+  }
+  function techRecClosingSendSoon(ms){
+    if(!techRec.closing)return;
+    if(techRec.closingTimer)clearTimeout(techRec.closingTimer);
+    techRec.closingTimer=setTimeout(function(){
+      techRec.closingTimer=null;techRecFinishClosing();
+    },ms);
+  }
   function techRecLiveShouldPoll(st){
     if(!st||!st.active||st.closing||st.busy)return false;
     if(!st.owner)return false;
@@ -13873,6 +13904,7 @@
       techRec.liveText=best;techRec.lastTextAt=Date.now();
       // Palavra por palavra no painelzinho, enquanto ele fala.
       flowLiveFeed(best,false,"rec",
+        techRec.closing?flowWords(best).length:
         Math.max(0,flowWords(best).length-2));
       techRecSpecArm(gen);
     }).catch(function(){techRec.liveBusy=false;});
@@ -14034,7 +14066,7 @@
     if(bar)bar.style.setProperty("--mic-level","0");
   }
   function techRecStartSession(gen){
-    if(!techRec.active||gen!==techRec.gen)return;
+    if(!techRec.active||gen!==techRec.gen||techRec.closing)return;
     var rec;
     try{rec=new SR();}catch(e){techRecFail();return;}
     techRec.rec=rec;
@@ -14065,8 +14097,20 @@
       // servidor já mostrada.
       var shown=techRecBestPartial(techRec.liveText,srText);
       if(shown)flowLiveFeed(shown,false,"rec",
+        techRec.closing?flowWords(shown).length:
         Math.min(flowWords(techRec.finalText).length,
           flowWords(shown).length));
+      if(techRec.closing){
+        // Enter já apertado: trecho final chegou (sem provisório
+        // pendente) — envia em 200ms, sem esperar o fim da sessão
+        // nem um segundo Enter. A folga cobre um último trecho
+        // final que venha logo atrás, sem cortar a frase.
+        if(techRecClosingAction({closing:true,sessionEnded:false,
+            finalArrived:!!techRec.finalText,
+            interim:techRec.interim})==="send-soon")
+          techRecClosingSendSoon(200);
+        return;
+      }
       techRecSpecArm(gen);
     };
     rec.onerror=function(ev){
@@ -14094,7 +14138,16 @@
         techRec.closing=false;stopTechRecording(true);return;
       }
       // Reinício transparente: pausas longas não cortam a gravação.
-      setTimeout(function(){techRecStartSession(gen);},80);
+      // 1.0.279: se o Enter já foi apertado, a sessão que acabou
+      // era a última — envia na hora em vez de abrir outra sessão
+      // por cima e segurar o envio até um segundo Enter.
+      setTimeout(function(){
+        if(gen!==techRec.gen||!techRec.active)return;
+        if(techRecClosingAction({closing:techRec.closing,
+            sessionEnded:true})==="send-now"){
+          techRecFinishClosing();return;}
+        techRecStartSession(gen);
+      },80);
     };
     try{rec.start();}
     catch(e){setTimeout(function(){techRecStartSession(gen);},350);}
@@ -14203,6 +14256,10 @@
   }
   function stopTechRecording(send,silent){
     if(!techRec.active)return;
+    // 1.0.279: Enter já apertado e envio em fechamento — outro
+    // Enter não é necessário nem fura a espera cortando a frase;
+    // o envio acontece sozinho (final, fim da sessão ou prazo).
+    if(send&&techRec.closing)return;
     // 1.0.258: Enter logo depois de falar cortava o fim da frase:
     // o trecho ainda provisório era enviado e o resultado final do
     // navegador, descartado. Com trecho provisório pendente, espera
@@ -14214,12 +14271,19 @@
         lastLoudAgeMs:techRec.lastLoudAt
           ?Date.now()-techRec.lastLoudAt:99999})){
       techRec.closing=true;
-      setTechState("processing","Fechando a transcrição…");
-      try{techRec.rec.stop();}catch(e){}
-      techRec.closingTimer=setTimeout(function(){
-        techRec.closingTimer=null;
-        if(techRec.closing){techRec.closing=false;stopTechRecording(true);}
-      },1500);
+      setTechState("processing","Enviando…");
+      // Texto firme na hora: nada de última metade cinza esperando
+      // um segundo Enter — o que ele falou já é o que vai enviar.
+      var heardNow=techRecMergeText(
+        (techRec.finalText+" "+techRec.interim).replace(/\s+/g," ").trim(),
+        techRec.liveText);
+      if(heardNow)flowLiveFeed(heardNow,false,"rec",
+        flowWords(heardNow).length);
+      try{techRec.rec.stop();}
+      catch(e){techRecClosingSendSoon(200);return;}
+      // Prazo máximo: mesmo se o navegador nunca encerrar a
+      // sessão, um Enter só envia a frase inteira ouvida.
+      techRecClosingSendSoon(1200);
       return;
     }
     techRec.closing=false;
