@@ -4581,6 +4581,10 @@ body.tech-ev:not(.juliana-visual).ev-boot-full #ev-foto>section,body.tech-ev-chi
    Cores já no toque esverdeado novo da interface dele. */
 .ev-camera-stage{position:relative}
 .ev-camera-stage video,.ev-camera-stage img{width:100%;display:block}
+/* 1.0.303: uma imagem só no painel Câmera. O display:block acima
+   vencia o [hidden] do navegador e a imagem escondida (congelada)
+   continuava aparecendo empilhada sobre a atual. */
+.ev-camera-stage video[hidden],.ev-camera-stage img[hidden]{display:none!important}
 .ev-face-guide{position:absolute;inset:0;pointer-events:none;z-index:3}
 .ev-face-guide[hidden]{display:none!important}
 .ev-face-guide svg{position:absolute;inset:0;width:100%;height:100%}
