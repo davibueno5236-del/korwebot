@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.261", WEB_VERSION_CODE = 262;
+  var WEB_VERSION = "1.0.262", WEB_VERSION_CODE = 263;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -827,30 +827,82 @@
     if(typeof techSfxScreen==="function")techSfxScreen("youtube-music",true);
     return true;
   }
+  // 1.0.262: a transcrição varia a grafia do nome salvo ("laser"
+  // pelo "lazer" dele, "smile" pelo "smaile"): casamento fonético
+  // e por semelhança, com a grafia dele mandando. Ambíguo ou perto
+  // demais sem certeza: pergunta qual, nunca toca errada calada.
+  function musicPhoneticKey(text){
+    return savedLinkKey(text)
+      .replace(/ph/g,"f").replace(/ch/g,"x").replace(/lh/g,"li")
+      .replace(/nh/g,"ni").replace(/qu/g,"k").replace(/gu([ei])/g,"g$1")
+      .replace(/c([ei])/g,"s$1").replace(/z/g,"s").replace(/ss/g,"s")
+      .replace(/h/g,"").replace(/y/g,"i").replace(/w/g,"u")
+      .replace(/(.)\1+/g,"$1").replace(/\s+/g," ").trim();
+  }
+  function musicLev(a,b){
+    var m=a.length,n=b.length,i,j,prev=[],cur=[];
+    for(j=0;j<=n;j++)prev[j]=j;
+    for(i=1;i<=m;i++){cur[0]=i;
+      for(j=1;j<=n;j++)
+        cur[j]=Math.min(prev[j]+1,cur[j-1]+1,
+          prev[j-1]+(a[i-1]===b[j-1]?0:1));
+      var t=prev;prev=cur;cur=t;}
+    return prev[n];
+  }
+  function musicWordSim(a,b){
+    if(!a||!b)return 0;
+    if(a===b)return 1;
+    return 1-musicLev(a,b)/Math.max(a.length,b.length);
+  }
+  function musicMatchScore(wanted,name){
+    var w=musicPhoneticKey(wanted),k=musicPhoneticKey(name);
+    if(!w||!k)return 0;
+    if(w===k)return 1;
+    var whole=musicWordSim(w.replace(/ /g,""),k.replace(/ /g,""));
+    var wt=w.split(" "),kt=k.split(" ");
+    var token=wt.reduce(function(sum,word){
+      return sum+Math.max.apply(null,kt.map(function(x){
+        return musicWordSim(word,x);}));},0)/wt.length;
+    // Nome pedido cobre só parte do nome salvo ("amor" em
+    // "amor nao vai faltar"): vale, mas sem nota máxima, para
+    // outra música com a mesma palavra gerar pergunta.
+    var cover=wt.length/Math.max(wt.length,kt.length);
+    return Math.max(whole,token*(0.72+0.28*cover));
+  }
   function youtubeMusicCommand(text){
-    var n=savedLinkKey(text);
+    var n=savedLinkKey(text)
+      .replace(/^(vick|conselheira|atlas|luma)\s+/,"");
     if(/^(pause|pausar|pausa)( a| o)? (musica|video|youtube)?$/.test(n)||
        /^(pause|pausar|pausa) a musica$/.test(n))return{action:"pause"};
     if(/^(continue|continuar|continua|retome|retomar)( a| o)? (musica|video|youtube)?$/.test(n))
       return{action:"resume"};
     if(/^(pare|parar|para|feche|fechar|encerre|encerrar)( a| o)? (musica|video|youtube|player)$/.test(n))
       return{action:"stop"};
-    var m=n.match(/^(?:voce pode |pode |consegue )?(?:toque|toca|tocar|ponha|poe|coloque|coloca|reproduza|reproduzir|play)\s+(?:a\s+|o\s+|uma\s+)?(?:musica\s+|video\s+)?(?:do\s+youtube\s+|no\s+youtube\s+)?(.+)$/);
+    var m=n.match(/^(?:voce pode |pode |consegue |quero )?(?:toque|toca|tocar|ponha|poe|coloque|coloca|bota|bote|reproduza|reproduzir|play|ouvir|escutar|ouve|escuta)\s+(?:a\s+|o\s+|uma\s+)?(?:musica\s+|video\s+)?(?:do\s+youtube\s+|no\s+youtube\s+)?(.+)$/);
     if(!m)return null;
-    var wanted=m[1].replace(/\s+(por favor|pra mim|para mim|no youtube|do youtube)$/,"").trim();
+    var wanted=m[1]
+      .replace(/\s+(por favor|pra mim|para mim|no youtube|do youtube|pra tocar|para tocar|ai)$/,"")
+      .replace(/^(a|o|uma)\s+/,"").trim();
     if(!wanted||wanted==="musica"||wanted==="youtube")return null;
     var list=youtubeMusics();
     var exact=list.filter(function(x){return savedLinkKey(x.name)===wanted;});
     if(exact.length===1)return{action:"play",music:exact[0]};
     if(exact.length>1)return{action:"ambiguous",musics:exact};
-    var partial=list.filter(function(x){
-      var k=savedLinkKey(x.name);
-      return k.indexOf(wanted)===0||wanted.indexOf(k)===0||
-        k.split(" ").some(function(w){return w.length>2&&wanted.split(" ").indexOf(w)>=0;});
-    });
-    if(partial.length===1)return{action:"play",music:partial[0]};
-    if(partial.length>1)return{action:"ambiguous",musics:partial};
-    return{action:"missing",wanted:wanted};
+    var scored=list.map(function(x){
+      return{music:x,score:musicMatchScore(wanted,x.name)};})
+      .sort(function(a,b){return b.score-a.score;});
+    var best=scored[0],second=scored[1];
+    if(best&&best.score>=0.78&&
+       (!second||second.score<0.78||best.score-second.score>=0.12))
+      return{action:"play",music:best.music};
+    if(best&&best.score>=0.62){
+      var near=scored.filter(function(x){
+        return x.score>=0.62&&best.score-x.score<0.12;})
+        .map(function(x){return x.music;});
+      return{action:"ambiguous",musics:near,wanted:wanted};
+    }
+    return{action:"missing",wanted:wanted,
+      saved:list.map(function(x){return x.name;})};
   }
   function youtubeMusicAnswer(cmd){
     if(!musicAllowedHere())return Promise.resolve(MUSIC_PC_ONLY_MSG);
@@ -881,13 +933,20 @@
       return Promise.resolve("Música parada.");
     }
     if(cmd.action==="ambiguous"){
+      if(cmd.musics.length===1)
+        return Promise.resolve("Não entendi direito o nome. Você quis dizer “"+
+          cmd.musics[0].name+"”? Se for, peça “toque "+cmd.musics[0].name+"”.");
       return Promise.resolve("Tenho mais de uma música parecida salva: "+
         cmd.musics.map(function(x){return "“"+x.name+"”";}).join(", ")+
         ". Qual delas você quer tocar?");
     }
     if(cmd.action==="missing"){
-      return Promise.resolve("Não tenho uma música salva chamada “"+cmd.wanted+"”. "+
-        "Cole o link do vídeo do YouTube em Configurações > Músicas do YouTube, com esse nome, "+
+      var saved=(cmd.saved||[]).slice(0,8);
+      return Promise.resolve("Não tenho uma música salva chamada “"+cmd.wanted+"”."+
+        (saved.length?" Suas músicas salvas: "+
+          saved.map(function(x){return "“"+x+"”";}).join(", ")+
+          ". Peça pelo nome salvo.":"")+
+        " Cole o link do vídeo do YouTube em Configurações > Músicas do YouTube, com esse nome, "+
         "e depois peça “toque "+cmd.wanted+"”.");
     }
     return null;
@@ -13500,7 +13559,7 @@
     errors:0,gen:0,mediaRec:null,chunks:[],peak:0,
     spec:null,specTimer:null,specRestarts:0,lastPartial:"",
     liveTimer:null,liveBusy:false,liveSeq:0,liveText:"",
-    liveCalls:0,lastSrAt:0,lastSrWords:0};
+    liveCalls:0,lastSrAt:0,lastSrWords:0,lastLoudAt:0};
   // 1.0.261: melhor parcial até agora (navegador x servidor) —
   // nunca volta para uma frase mais curta que a já mostrada.
   function techRecBestPartial(current,candidate){
@@ -13508,6 +13567,45 @@
     if(!b)return a;
     if(!a)return b;
     return flowWords(b).length>=flowWords(a).length?b:a;
+  }
+  // 1.0.262: navegador ouviu uma metade e servidor, outra —
+  // junta pela sobreposição em vez de descartar uma metade.
+  function techRecMergeText(a,b){
+    var A=String(a||"").trim(),B=String(b||"").trim();
+    if(!A)return B;if(!B)return A;
+    var aw=flowWords(A),bw=flowWords(B);
+    var an=aw.map(flowNormWord),bn=bw.map(flowNormWord);
+    function contains(hay,needle){
+      for(var i=0;i+needle.length<=hay.length;i++){
+        var ok=true;
+        for(var j=0;j<needle.length;j++)
+          if(hay[i+j]!==needle[j]){ok=false;break;}
+        if(ok)return true;}
+      return false;}
+    if(contains(an,bn))return A;
+    if(contains(bn,an))return B;
+    var best=0,flip=false,k;
+    for(k=Math.min(an.length,bn.length);k>0;k--){
+      if(an.slice(-k).join(" ")===bn.slice(0,k).join(" ")){
+        if(k>best){best=k;flip=false;}break;}}
+    for(k=Math.min(an.length,bn.length);k>0;k--){
+      if(bn.slice(-k).join(" ")===an.slice(0,k).join(" ")){
+        if(k>best){best=k;flip=true;}break;}}
+    if(best>0)
+      return flip?B+" "+aw.slice(best).join(" ")
+                 :A+" "+bw.slice(best).join(" ");
+    return aw.length>=bw.length?A:B;
+  }
+  // Enter logo depois de falar: no Edge o trecho provisório vem
+  // vazio e o final ainda não chegou — enviar na hora cortava a
+  // pergunta pela metade. Espera fechar se acabou de falar, se
+  // há provisório, ou se ainda não veio final nenhum com som.
+  function techRecShouldWaitClose(st){
+    if(!st||!st.send||st.closing||!st.hasRec)return false;
+    if(st.interim)return true;
+    if(st.lastLoudAgeMs<1100)return true;
+    if(!st.finalText&&st.peak>0.01)return true;
+    return false;
   }
   // Parcial do servidor só quando o navegador está segurando a
   // parcial (Edge entrega só o final em muita gravação): sem
@@ -13684,6 +13782,7 @@
             var v=Math.abs(data[i]-128)/128;if(v>peak)peak=v;
           }
           if(peak>techRec.peak)techRec.peak=peak;
+          if(peak>0.08)techRec.lastLoudAt=Date.now();
           if(bar)bar.style.setProperty("--mic-level",
             Math.min(1,peak*2.2).toFixed(3));
           techRec.raf=requestAnimationFrame(loop);
@@ -13770,7 +13869,7 @@
         techRec.closing=false;stopTechRecording(true);return;
       }
       // Reinício transparente: pausas longas não cortam a gravação.
-      setTimeout(function(){techRecStartSession(gen);},180);
+      setTimeout(function(){techRecStartSession(gen);},80);
     };
     try{rec.start();}
     catch(e){setTimeout(function(){techRecStartSession(gen);},350);}
@@ -13837,6 +13936,7 @@
     techRecSpecCancel();
     techRec.active=true;techRec.finalText="";techRec.interim="";
     techRec.liveText="";techRec.liveCalls=0;techRec.lastSrAt=0;
+    techRec.lastLoudAt=0;
     techRec.lastSrWords=0;
     techRec.closing=false;techRec.closingTimer=null;
     techRec.errors=0;techRec.startedAt=Date.now();
@@ -13855,14 +13955,19 @@
     // o trecho ainda provisório era enviado e o resultado final do
     // navegador, descartado. Com trecho provisório pendente, espera
     // a sessão fechar (no máximo 700ms) e envia a frase inteira.
-    if(send&&!silent&&techRec.interim&&techRec.rec&&!techRec.closing){
+    if(send&&!silent&&techRecShouldWaitClose({send:send,
+        closing:techRec.closing,hasRec:!!techRec.rec,
+        interim:techRec.interim,finalText:techRec.finalText,
+        peak:techRec.peak,
+        lastLoudAgeMs:techRec.lastLoudAt
+          ?Date.now()-techRec.lastLoudAt:99999})){
       techRec.closing=true;
       setTechState("processing","Fechando a transcrição…");
       try{techRec.rec.stop();}catch(e){}
       techRec.closingTimer=setTimeout(function(){
         techRec.closingTimer=null;
         if(techRec.closing){techRec.closing=false;stopTechRecording(true);}
-      },700);
+      },1500);
       return;
     }
     techRec.closing=false;
@@ -13872,8 +13977,9 @@
     techRecLiveStop();
     if(techRec.specTimer){clearTimeout(techRec.specTimer);
       techRec.specTimer=null;}
-    var text=techRecBestPartial(techRec.liveText,
-      (techRec.finalText+" "+techRec.interim).replace(/\s+/g," ").trim());
+    var text=techRecMergeText(
+      (techRec.finalText+" "+techRec.interim).replace(/\s+/g," ").trim(),
+      techRec.liveText);
     if(techRec.rec){
       try{techRec.rec.onresult=techRec.rec.onerror=techRec.rec.onend=null;}catch(e){}
       try{techRec.rec.stop();}catch(e){try{techRec.rec.abort();}catch(e2){}}
