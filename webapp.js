@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.272", WEB_VERSION_CODE = 273;
+  var WEB_VERSION = "1.0.273", WEB_VERSION_CODE = 274;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -22743,15 +22743,21 @@
       function(err){ytDuck(false);globalSpeakEnd();throw err;});
   }
 
-  // ---------- Conselheira: voz brasileira tiny-voca (1.0.272) ----------
+  // ---------- Conselheira: voz brasileira tiny-voca (1.0.273) ----------
   // Pedido do dono (2026-12-27): a Conselheira fala com a voz
   // brasileira tiny-voca-ptbr (F_s4) no ajuste FININHO que ele
-  // aprovou pelo ouvido (amostra humana 3 / Sexta-Feira fina):
-  // pitch total 0,85 x 0,96 = 0,816, velocidade base 1,45
-  // tendo o controle dele como base (1,30x = aprovado),
-  // geração por trechos com variação leve de ritmo, pitch e
-  // entonação, pausas curtas entre trechos e acabamento
-  // humano (graves leves, presença, eco leve de sala grande).
+  // aprovou pelo ouvido (amostra humana 3 / Sexta-Feira fina).
+  // Na amostra, o modelo gerou com pitch base ~0,85 por trecho
+  // e o x0,96 final foi PÓS-PROCESSADO no áudio gerado
+  // (rubberband, duração preservada), depois do acabamento
+  // humano. Na 1.0.272 o x0,96 entrou na entrada nativa do
+  // modelo e o timbre mudou — ele ouviu e disse que não estava
+  // parecida. Na 1.0.273 o processo é o da amostra: modelo com
+  // pitch base por trecho, acabamento humano, pitch x0,96 no
+  // áudio gerado (tinyVocaPitchPost) e volume normalizado.
+  // Velocidade base 1,45 tendo o controle dele como base
+  // (1,30x = aprovado), geração por trechos com variação leve
+  // de ritmo, pitch e entonação, pausas curtas entre trechos.
   // Modelo ONNX de 21,4 MB + fonemizador dizione-ptbr, baixados
   // SÓ quando a Conselheira é escolhida/fala, e guardados no
   // cache deste navegador (download uma vez). Crédito
@@ -22763,7 +22769,8 @@
   var TINYVOCA_BASE=
     "https://semfence-tiny-voca-ptbr-demo.static.hf.space/assets/";
   var TINYVOCA_CACHE="korwebot-conselheira-tinyvoca-v1";
-  var TINYVOCA_PITCH=0.85*0.96,TINYVOCA_SPEED=1.45;
+  var TINYVOCA_PITCH=0.85,TINYVOCA_PITCH_POST=0.96,
+    TINYVOCA_SPEED=1.45;
   var tinyVocaPromise=null,tinyVocaEnv=null;
   var tinyVocaAudioCache=new Map();
   function tinyVocaSpeedValue(rate){
@@ -22777,7 +22784,60 @@
     var speeds=[1.40,1.47,1.42],pitches=[0.855,0.845,0.86],
         ranges=[1.12,1.06,1.15],i=((index||0)%3+3)%3;
     return {speed:tinyVocaSpeedValue(rate)*speeds[i]/TINYVOCA_SPEED,
-      pitch:pitches[i]*0.96,pitchRange:ranges[i],pauseMs:120};
+      pitch:pitches[i],pitchRange:ranges[i],pauseMs:120};
+  }
+  // Pitch final x0,96 PÓS-PROCESSADO no áudio gerado, igual
+  // à amostra aprovada (rubberband): baixa o tom preservando
+  // a duração. Reamostra cúbica (tom cai, áudio alonga) e
+  // comprime de volta ao tamanho original com WSOLA
+  // (janelas Hann sobrepostas casadas por correlação).
+  function tinyVocaPitchPost(samples,rate,factor){
+    var n=samples.length;
+    if(!n||!(factor>0)||Math.abs(factor-1)<0.001)
+      return Float32Array.from(samples);
+    var rn=Math.max(1,Math.floor(n/factor));
+    var r=new Float32Array(rn);
+    function at(idx){
+      return samples[Math.max(0,Math.min(idx,n-1))]||0;
+    }
+    for(var i=0;i<rn;i++){
+      var pos=i*factor,i0=Math.floor(pos),f=pos-i0;
+      var p0=at(i0-1),p1=at(i0),p2=at(i0+1),p3=at(i0+2);
+      r[i]=0.5*((2*p1)+(-p0+p2)*f+(2*p0-5*p1+4*p2-p3)*f*f+
+        (-p0+3*p1-3*p2+p3)*f*f*f);
+    }
+    var win=1024,hop=256,overlap=win-hop;
+    if(n<=win*2)return r.slice(0,n);
+    var hann=new Float32Array(win);
+    for(var h=0;h<win;h++)
+      hann[h]=0.5-0.5*Math.cos(2*Math.PI*h/(win-1));
+    var out=new Float32Array(n+win),wsum=new Float32Array(n+win);
+    function addFrame(inPos,outPos){
+      for(var j=0;j<win;j++){
+        var v=(inPos+j>=0&&inPos+j<rn)?r[inPos+j]:0;
+        out[outPos+j]+=v*hann[j];
+        wsum[outPos+j]+=hann[j];
+      }
+    }
+    addFrame(0,0);
+    var corrLen=256,tol=192;
+    for(var outPos=hop;outPos<n;outPos+=hop){
+      var expect=Math.round(outPos/factor);
+      var best=expect,bestScore=-Infinity;
+      for(var d=-tol;d<=tol;d+=2){
+        var cand=expect+d;
+        if(cand<0||cand+corrLen>rn)continue;
+        var score=0;
+        for(var k=0;k<corrLen;k++)
+          score+=out[outPos+k]*r[cand+k];
+        if(score>bestScore){bestScore=score;best=cand;}
+      }
+      addFrame(best,outPos);
+    }
+    var y=new Float32Array(n);
+    for(var m=0;m<n;m++)
+      y[m]=wsum[m]>0.001?out[m]/wsum[m]:out[m];
+    return y;
   }
   // Acabamento humano aprovado: graves leves (120 Hz +3 dB,
   // 300 Hz +2 dB), presença em 3 kHz (+2 dB), corte suave
@@ -22827,6 +22887,9 @@
       y[j+d1]+=x[j]*0.8*0.06;
       y[j+d2]+=x[j]*0.8*0.03;
     }
+    // x0,96 no áudio gerado, como na amostra (depois do
+    // acabamento e do eco, antes de normalizar o volume).
+    y=tinyVocaPitchPost(y,rate,TINYVOCA_PITCH_POST);
     var sum=0,peak=0;
     for(var k=0;k<y.length;k++){
       sum+=y[k]*y[k];
@@ -22966,7 +23029,7 @@
   }
   function tinyVocaSynthesizeChunk(chunk,index){
     var prm=tinyVocaChunkParams(index,speechRateSetting());
-    var key=normalizePhraseClient(chunk)+"|fininha|"+
+    var key=normalizePhraseClient(chunk)+"|fininha-pos096|"+
       prm.speed.toFixed(3)+"|"+prm.pitch.toFixed(3)+"|"+
       prm.pitchRange.toFixed(2);
     if(tinyVocaAudioCache.has(key))
