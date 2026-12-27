@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.241", WEB_VERSION_CODE = 242;
+  var WEB_VERSION = "1.0.242", WEB_VERSION_CODE = 243;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -5580,19 +5580,87 @@
       ext:($("tech-agent-ext")||{}).textContent||"extensão: estado ainda não verificado"};
   }
   function evHudRows(rows){
-    return '<div class="ev-hud-rows">'+rows.map(function(r){
-      return '<div class="ev-hud-row"><span>'+esc(r[0])+'</span><b>'+esc(String(r[1]))+'</b></div>';
+    return '<div class="ev-hud-rows">'+rows.map(function(r,i){
+      return '<div class="ev-hud-row"><i>'+String(i+1).padStart(2,"0")+'</i><span>'+esc(r[0])+
+        '</span><em aria-hidden="true"></em><b>'+esc(String(r[1]))+'</b></div>';
     }).join("")+'</div>';
+  }
+  // 1.0.242: refinamento profissional pedido pelo Davi: nada de
+  // "bola azul" simples em tudo. Painel A = instrumento de anéis
+  // segmentados com mira, varredura e medidores laterais; painel B =
+  // console retangular com relógio, arco de segundos e barras reais.
+  // Linhas que se mexem (traços correndo, régua, varredura) só com
+  // transform/opacidade/background-position: leve p/ notebook 4 GB.
+  function evHudTicks(){
+    var out="";
+    for(var i=0;i<36;i++){
+      var a=i*10*Math.PI/180,big=i%9===0,r1=big?78:83;
+      out+='<line class="r-tick'+(big?" big":"")+'" x1="'+(100+r1*Math.cos(a)).toFixed(1)+
+        '" y1="'+(100+r1*Math.sin(a)).toFixed(1)+'" x2="'+(100+90*Math.cos(a)).toFixed(1)+
+        '" y2="'+(100+90*Math.sin(a)).toFixed(1)+'"/>';
+    }
+    return out;
   }
   function evHudRing(cls,center,sub){
     return '<div class="ev-hud-ring '+cls+'" aria-hidden="true">'+
       '<svg viewBox="0 0 200 200" focusable="false">'+
-      '<circle class="r-track" cx="100" cy="100" r="88"/>'+
-      '<g class="r-spin"><circle class="r-seg" cx="100" cy="100" r="88"/></g>'+
-      '<g class="r-spin-rev"><circle class="r-ticks" cx="100" cy="100" r="72"/></g>'+
-      '<circle class="r-inner" cx="100" cy="100" r="56"/>'+
-      '<g class="r-spin-slow"><circle class="r-dots" cx="100" cy="100" r="63"/></g>'+
+      '<circle class="r-track" cx="100" cy="100" r="95"/>'+
+      '<g class="r-spin"><circle class="r-seg" cx="100" cy="100" r="95"/></g>'+
+      '<g class="r-spin-rev"><circle class="r-seg2" cx="100" cy="100" r="88"/></g>'+
+      evHudTicks()+
+      '<line class="r-cross" x1="100" y1="2" x2="100" y2="30"/>'+
+      '<line class="r-cross" x1="100" y1="170" x2="100" y2="198"/>'+
+      '<line class="r-cross" x1="2" y1="100" x2="30" y2="100"/>'+
+      '<line class="r-cross" x1="170" y1="100" x2="198" y2="100"/>'+
+      '<g class="r-sweep"><path class="r-sweep-wedge" d="M100 100 L100 14 A86 86 0 0 1 143 25 Z"/>'+
+      '<line class="r-sweep-line" x1="100" y1="100" x2="100" y2="12"/></g>'+
+      '<circle class="r-inner" cx="100" cy="100" r="58"/>'+
+      '<g class="r-spin-slow"><circle class="r-dots" cx="100" cy="100" r="66"/></g>'+
+      '<text class="r-deg" x="100" y="11">000</text>'+
+      '<text class="r-deg" x="186" y="103">090</text>'+
+      '<text class="r-deg" x="100" y="197">180</text>'+
+      '<text class="r-deg" x="14" y="103">270</text>'+
       '</svg><div class="ev-hud-core"><strong>'+esc(center)+'</strong><span>'+esc(sub)+'</span></div></div>';
+  }
+  function evHudGauge(label,value,frac){
+    frac=Math.max(0,Math.min(1,frac));
+    var segs="";
+    for(var i=0;i<12;i++)segs+='<i class="'+(i<Math.round(frac*12)?"on":"")+'"></i>';
+    return '<div class="ev-hud-gauge"><div class="ev-hud-gauge-head"><span>'+esc(label)+
+      '</span><b>'+esc(value)+'</b></div><div class="ev-hud-segs">'+segs+'</div></div>';
+  }
+  function evHudSideGauges(d){
+    return '<div class="ev-hud-side">'+
+      evHudGauge("escuta do nome",d.s.wakeListenerEnabled?"ligada":"desligada",d.s.wakeListenerEnabled?1:0)+
+      evHudGauge("voz",d.speaking?"falando":(d.listening?"ouvindo":"pronta"),d.speaking?1:(d.listening?.66:.33))+
+      evHudGauge("rede",navigator.onLine?"online":"offline",navigator.onLine?1:0)+
+      evHudGauge("sensibilidade mic",d.s.micSensitivity+"%",(d.s.micSensitivity||0)/400)+
+      '<div class="ev-hud-wire" aria-hidden="true"></div></div>';
+  }
+  function evHudConsoleB(d,time,dateLabel,sec){
+    var frac=sec/60,arc=(frac*251.3).toFixed(1);
+    var vol=Math.max(0,Math.min(200,Number(d.s.voiceVolume)||0));
+    var rate=Math.max(.5,Math.min(3,Number(d.s.browserVoiceRate)||1.3));
+    return '<div class="ev-hud-console '+(d.speaking?"speaking":(d.listening?"listening":"idle"))+'">'+
+      '<div class="ev-hud-clock"><span class="ev-hud-clock-tag">hora local · '+esc(dateLabel)+'</span>'+
+      '<strong>'+esc(time)+'<small>:'+String(Math.floor(sec)).padStart(2,"0")+'</small></strong>'+
+      '<span class="ev-hud-clock-state">'+esc(d.speaking?"FALANDO":(d.listening?"OUVINDO":"PRONTA"))+
+      ' · '+esc(d.s.wakeName||"KorweBot")+'</span></div>'+
+      '<svg class="ev-hud-arc" viewBox="0 0 200 112" aria-hidden="true" focusable="false">'+
+      '<path class="a-track" d="M20 100 A80 80 0 0 1 180 100"/>'+
+      '<path class="a-val" d="M20 100 A80 80 0 0 1 180 100" style="stroke-dasharray:'+arc+' 251.3"/>'+
+      '<path class="a-ticks" d="M20 100 A80 80 0 0 1 180 100"/>'+
+      '<line class="a-needle" x1="100" y1="100" x2="'+(100+66*Math.cos(Math.PI*(1-frac))).toFixed(1)+
+      '" y2="'+(100-66*Math.sin(Math.PI*(1-frac))).toFixed(1)+'"/>'+
+      '<circle class="a-hub" cx="100" cy="100" r="4"/>'+
+      '<text class="r-deg" x="20" y="111">00</text><text class="r-deg" x="100" y="14">30</text>'+
+      '<text class="r-deg" x="180" y="111">60</text></svg>'+
+      '<div class="ev-hud-bars">'+
+      evHudGauge("segundos",Math.floor(sec)+"s",frac)+
+      evHudGauge("volume da voz",vol+"%",vol/200)+
+      evHudGauge("velocidade",rate+"×",(rate-.5)/2.5)+
+      '</div><div class="ev-hud-ruler" aria-hidden="true"></div>'+
+      '<div class="ev-hud-scan" aria-hidden="true"></div></div>';
   }
   // 1.0.241: poucos painéis pequenos de código se alternando entre
   // os HUD (pedido do Davi), discretos e só com registro real.
@@ -5638,8 +5706,10 @@
       ["nome de chamada",d.s.wakeName||"não definido"],
       ["escuta do nome",d.s.wakeListenerEnabled?"ligada":"desligada"]
     ];
-    return evHudRing(d.speaking?"speaking":(d.listening?"listening":"idle"),
-      state,(d.s.wakeName||"KorweBot"))+evHudRows(rows)+evHudCodeStrip(d,0);
+    return '<div class="ev-hud-instrument">'+
+      evHudRing(d.speaking?"speaking":(d.listening?"listening":"idle"),
+      state,(d.s.wakeName||"KorweBot"))+evHudSideGauges(d)+'</div>'+
+      evHudRows(rows)+evHudCodeStrip(d,0);
   }
   function evHudHtmlB(d,tab){
     var now=d.now;
@@ -5658,13 +5728,9 @@
       ["música de entrada",d.s.techEntryMusicEnabled!==false?"ligada":"desligada"],
       ["efeitos sonoros",d.s.techSfx!==false?"ligados":"desligados"]
     ];
-    var html=evHudRing(d.speaking?"speaking":(d.listening?"listening":"idle"),
-      time,now.toLocaleDateString(langTag(),{weekday:"short",day:"2-digit",month:"short"}));
-    // anel dos segundos reais do relógio
-    var frac=(sec/60).toFixed(3);
-    html=html.replace('class="r-seg"','class="r-seg r-clock" style="stroke-dasharray:'+
-      (frac*553).toFixed(1)+' 553"');
-    return html+evHudRows(rows)+evHudCodeStrip(d,6);
+    return evHudConsoleB(d,time,
+      now.toLocaleDateString(langTag(),{weekday:"short",day:"2-digit",month:"short"}),sec)+
+      evHudRows(rows)+evHudCodeStrip(d,6);
   }
   function renderEvVisual(appendEvent){
     if(!evRenderable()&&!(typeof evPending==="function"&&evPending()))return;

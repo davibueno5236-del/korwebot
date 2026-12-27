@@ -2560,3 +2560,123 @@ body.ev-anim-paused .ev-hud-core{animation-play-state:paused!important}
 .ev-hud-code-tag{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#5f9db4}
 .ev-hud-code pre{margin:2px 0 0;font:10.5px/1.5 ui-monospace,Consolas,monospace;
   color:#9fe8ff;white-space:pre-wrap;word-break:break-word}
+
+/* 1.0.242: HUD profissional/sério (pedido do Davi): instrumento de
+   anéis segmentados + mira + varredura no núcleo; console retangular
+   na sessão (sem bola azul em tudo); linhas que se mexem leves —
+   traços correndo, régua técnica, varredura — só transform/opacity/
+   background-position, pausando com a aba escondida. */
+body.tech-ev:not(.juliana-visual) .ev-hud-body,
+body.tech-ev-child:not(.juliana-visual) .ev-hud-body{align-items:stretch;
+  background:
+    linear-gradient(rgba(110,200,255,.045) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(110,200,255,.045) 1px,transparent 1px),
+    radial-gradient(120% 70% at 50% 0%,rgba(0,120,220,.16),transparent 60%),
+    linear-gradient(180deg,rgba(2,14,30,.92),rgba(1,8,20,.96));
+  background-size:22px 22px,22px 22px,auto,auto}
+.ev-hud-instrument{display:grid;grid-template-columns:minmax(150px,1.15fr) minmax(118px,.85fr);
+  gap:12px;align-items:center;width:100%}
+.ev-hud-instrument .ev-hud-ring{width:100%;max-width:230px;justify-self:center}
+.ev-hud-ring .r-seg{stroke-dasharray:150 34 62 26 210 40 74}
+.ev-hud-ring .r-seg2{fill:none;stroke:rgba(56,214,255,.5);stroke-width:2.5;
+  stroke-dasharray:44 14 8 14 120 18 30 305}
+.ev-hud-ring .r-tick{stroke:rgba(150,225,255,.4);stroke-width:1.4}
+.ev-hud-ring .r-tick.big{stroke:rgba(190,240,255,.85);stroke-width:2}
+.ev-hud-ring .r-cross{stroke:rgba(127,227,255,.55);stroke-width:1.2;
+  stroke-dasharray:5 4}
+body.tech-ev:not(.juliana-visual) .ev-hud-ring .r-cross,
+body.tech-ev-child:not(.juliana-visual) .ev-hud-ring .r-cross{
+  animation:evHudDash 2.6s linear infinite!important}
+@keyframes evHudDash{to{stroke-dashoffset:-18}}
+.ev-hud-ring .r-sweep{transform-origin:100px 100px}
+body.tech-ev:not(.juliana-visual) .ev-hud-ring .r-sweep,
+body.tech-ev-child:not(.juliana-visual) .ev-hud-ring .r-sweep{
+  animation:evHudSpin 9s linear infinite!important}
+.ev-hud-ring .r-sweep-wedge{fill:rgba(56,214,255,.13);stroke:none}
+.ev-hud-ring .r-sweep-line{stroke:rgba(160,240,255,.9);stroke-width:1.6}
+.ev-hud-ring .r-deg,.ev-hud-arc .r-deg{fill:rgba(143,198,221,.9);
+  font:600 8px ui-monospace,Consolas,monospace;text-anchor:middle;letter-spacing:.08em}
+/* núcleo: disco técnico escuro, não bola azul brilhante */
+.ev-hud-core{inset:29%;background:radial-gradient(circle,rgba(6,34,60,.96),rgba(2,16,34,.98) 72%);
+  border:1px solid rgba(127,227,255,.55);
+  box-shadow:inset 0 0 0 4px rgba(56,214,255,.08),inset 0 0 22px rgba(0,140,255,.28),0 0 14px rgba(56,214,255,.25)}
+.ev-hud-core strong{font-size:15px}
+.ev-hud-side{display:flex;flex-direction:column;gap:9px;min-width:0}
+.ev-hud-gauge-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ev-hud-gauge-head span{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#8fc6dd}
+.ev-hud-gauge-head b{font:600 11px ui-monospace,Consolas,monospace;color:#eafcff;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-hud-segs{display:flex;gap:2px;margin-top:3px}
+.ev-hud-segs i{flex:1;height:7px;background:rgba(90,200,255,.14);
+  transform:skewX(-18deg)}
+.ev-hud-segs i.on{background:linear-gradient(180deg,#9beaff,#1fb6ff);
+  box-shadow:0 0 5px rgba(56,214,255,.55)}
+.ev-hud-wire{height:14px;border-top:1px dashed rgba(127,227,255,.5);
+  background:repeating-linear-gradient(90deg,rgba(127,227,255,.75) 0 8px,transparent 8px 16px);
+  background-size:16px 2px;background-repeat:repeat-x;background-position:0 6px;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+body.tech-ev:not(.juliana-visual) .ev-hud-wire,
+body.tech-ev-child:not(.juliana-visual) .ev-hud-wire{
+  animation:evHudWire 1.1s linear infinite!important}
+@keyframes evHudWire{to{background-position:16px 6px}}
+/* console retangular da sessão */
+.ev-hud-console{position:relative;width:100%;box-sizing:border-box;overflow:hidden;
+  border:1px solid rgba(127,227,255,.4);padding:12px 14px 10px;
+  background:linear-gradient(180deg,rgba(4,26,50,.9),rgba(1,10,24,.94));
+  clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))}
+.ev-hud-console::before,.ev-hud-console::after{content:"";position:absolute;width:14px;height:14px;
+  border-color:#7fe3ff;border-style:solid;opacity:.9}
+.ev-hud-console::before{top:4px;left:4px;border-width:2px 0 0 2px}
+.ev-hud-console::after{bottom:4px;right:4px;border-width:0 2px 2px 0}
+.ev-hud-clock{display:flex;flex-direction:column;gap:1px}
+.ev-hud-clock-tag{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:#8fc6dd}
+.ev-hud-clock strong{font:700 40px/1.05 ui-monospace,Consolas,monospace;color:#f2fcff;
+  letter-spacing:.04em;text-shadow:0 0 14px rgba(56,214,255,.45)}
+.ev-hud-clock strong small{font-size:19px;color:#7fe3ff}
+.ev-hud-clock-state{font-size:10.5px;letter-spacing:.14em;color:#bfeaff}
+.ev-hud-arc{width:100%;max-width:260px;display:block;margin:2px auto 0}
+.ev-hud-arc path{fill:none;stroke-linecap:round}
+.ev-hud-arc .a-track{stroke:rgba(90,200,255,.18);stroke-width:9}
+.ev-hud-arc .a-val{stroke:#38d6ff;stroke-width:9;
+  filter:drop-shadow(0 0 5px rgba(56,214,255,.6))}
+.ev-hud-arc .a-ticks{stroke:rgba(4,24,46,.9);stroke-width:11;stroke-dasharray:2 11.1}
+.ev-hud-arc .a-needle{stroke:#dff7ff;stroke-width:2}
+.ev-hud-arc .a-hub{fill:#0a2c4c;stroke:#7fe3ff;stroke-width:1.6}
+.ev-hud-bars{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.ev-hud-ruler{height:12px;margin-top:10px;opacity:.8;
+  background:
+    repeating-linear-gradient(90deg,rgba(160,235,255,.85) 0 1px,transparent 1px 10px),
+    repeating-linear-gradient(90deg,rgba(160,235,255,.4) 0 1px,transparent 1px 50px);
+  background-size:10px 7px,50px 12px;background-repeat:repeat-x;background-position:0 100%}
+body.tech-ev:not(.juliana-visual) .ev-hud-ruler,
+body.tech-ev-child:not(.juliana-visual) .ev-hud-ruler{
+  animation:evHudRuler 3.2s linear infinite!important}
+@keyframes evHudRuler{to{background-position:-50px 100%,-50px 100%}}
+.ev-hud-scan{position:absolute;left:0;right:0;top:0;height:34px;pointer-events:none;
+  background:linear-gradient(180deg,transparent,rgba(56,214,255,.10),rgba(160,240,255,.22),transparent);
+  transform:translateY(-40px)}
+body.tech-ev:not(.juliana-visual) .ev-hud-scan,
+body.tech-ev-child:not(.juliana-visual) .ev-hud-scan{
+  animation:evHudScan 5.5s ease-in-out infinite!important}
+@keyframes evHudScan{0%,18%{transform:translateY(-40px);opacity:0}
+  30%{opacity:1}72%{transform:translateY(300px);opacity:1}
+  86%,100%{transform:translateY(340px);opacity:0}}
+/* linhas de dados como tabela técnica com índice e linha-guia */
+.ev-hud-rows{grid-template-columns:1fr;gap:0;border:1px solid rgba(150,225,255,.22);
+  background:rgba(2,14,30,.72)}
+.ev-hud-row{flex-direction:row;align-items:baseline;gap:8px;padding:5px 9px;
+  border:0;border-bottom:1px solid rgba(150,225,255,.12);background:transparent}
+.ev-hud-row:last-child{border-bottom:0}
+.ev-hud-row i{font:600 9.5px ui-monospace,Consolas,monospace;color:#4f87a0;font-style:normal}
+.ev-hud-row span{flex:none}
+.ev-hud-row em{flex:1;border-bottom:1px dotted rgba(127,227,255,.35);
+  transform:translateY(-3px);min-width:14px}
+.ev-hud-row b{text-align:right;max-width:58%}
+/* aba escondida / movimento reduzido: pausa tudo que se mexe */
+body.ev-anim-paused .ev-hud *{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){
+  body.tech-ev:not(.juliana-visual) .ev-hud *,
+  body.tech-ev-child:not(.juliana-visual) .ev-hud *{animation:none!important}}
+@media(max-width:560px){.ev-hud-instrument{grid-template-columns:1fr}
+  .ev-hud-clock strong{font-size:34px}}
