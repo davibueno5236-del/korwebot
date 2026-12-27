@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.283", WEB_VERSION_CODE = 284;
+  var WEB_VERSION = "1.0.284", WEB_VERSION_CODE = 285;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -26202,7 +26202,16 @@
         '<div id="mem-list"></div>'+
         '<div class="field"><label for="mem-new">Adicionar memória manualmente</label><input type="text" id="mem-new">'+fieldGuide(GUIDES.memory)+'</div>'+
         '<div class="row"><button class="btn primary2" id="mem-add">Adicionar</button>'+
-        '<button class="btn danger" id="mem-clear">Limpar todas as memórias</button></div>';
+        '<button class="btn danger" id="mem-clear">Limpar todas as memórias</button></div>'+
+        // Painel visível do histórico salvo (1.0.284, ordem do
+        // dono): só na conta dele, pergunta e resposta salvas
+        // com contagem, data e vezes reutilizada.
+        (isDaviAccount()?
+        '<div class="card" id="qa-history-card"><h3>Histórico de perguntas e respostas salvas</h3>'+
+        '<p class="hint" id="qa-history-count"></p>'+
+        '<p class="hint">Pergunta igualzinha à de antes responde igualzinho do salvo, na hora. Aqui você vê tudo que está salvo na sua conta; apagar um item faz ela responder de novo da próxima vez.</p>'+
+        '<div id="qa-history-list"></div>'+
+        '<div class="row"><button class="btn danger" id="qa-history-clear">Apagar todo o histórico salvo</button></div></div>':"");
       function draw(){
         var box=body.querySelector("#mem-list");box.innerHTML="";
         if(!p.memories.length){box.innerHTML='<p class="hint">Nenhuma memória salva ainda.</p>';return;}
@@ -26221,7 +26230,40 @@
         body.querySelector("#mem-new").value="";persist();draw();
       };
       body.querySelector("#mem-clear").onclick=function(){p.memories=[];persist();draw();};
-      draw();
+      function drawQaHistory(){
+        var listEl=body.querySelector("#qa-history-list");
+        if(!listEl)return;
+        var entries=ownerQaMemoryEntries()||[];
+        var countEl=body.querySelector("#qa-history-count");
+        if(countEl)countEl.textContent=entries.length+
+          " pergunta(s) e resposta(s) salva(s) na sua conta.";
+        listEl.innerHTML="";
+        if(!entries.length){
+          listEl.innerHTML='<p class="hint">Nenhuma pergunta e resposta salva ainda. Pergunte algo fora do banco e ela guarda aqui.</p>';
+          return;
+        }
+        entries.forEach(function(en){
+          var row=document.createElement("div");row.className="list-item";
+          var when=en.ts?new Date(en.ts).toLocaleString("pt-BR",
+            {day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+          row.innerHTML='<span class="grow"><strong>Pergunta:</strong> '+esc(en.question)+
+            '<br><strong>Resposta:</strong> '+esc(en.answer)+
+            '<br><span class="hint">Salva em '+esc(when)+
+            " · reutilizada "+(en.hits||0)+" vez(es) igualzinha</span></span>";
+          var b=document.createElement("button");b.type="button";
+          b.className="icon-btn";b.textContent="×";
+          b.title="Apagar esta pergunta e resposta salva";
+          b.onclick=function(){
+            profile().settings.ownerQaMemory=
+              (ownerQaMemoryEntries()||[]).filter(function(x){return x.key!==en.key;});
+            persist();drawQaHistory();};
+          row.appendChild(b);listEl.appendChild(row);
+        });
+      }
+      var qaClear=body.querySelector("#qa-history-clear");
+      if(qaClear)qaClear.onclick=function(){
+        profile().settings.ownerQaMemory=[];persist();drawQaHistory();};
+      draw();drawQaHistory();
     });
   }
   function openPermissionsSettings(){
