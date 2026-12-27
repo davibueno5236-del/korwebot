@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.258", WEB_VERSION_CODE = 259;
+  var WEB_VERSION = "1.0.259", WEB_VERSION_CODE = 260;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -13390,7 +13390,67 @@
   // FALADO: a resposta é SÓ por voz, sem texto na tela.
   var techRec={active:false,rec:null,finalText:"",interim:"",startedAt:0,
     timer:null,stream:null,audioCtx:null,raf:0,musicWasPlaying:false,
-    errors:0,gen:0,mediaRec:null,chunks:[],peak:0};
+    errors:0,gen:0,mediaRec:null,chunks:[],peak:0,
+    spec:null,specTimer:null,specRestarts:0,lastPartial:""};
+  // 1.0.259 (pedido do Davi): na gravação espaço/Enter, pergunta
+  // fora do banco também processa ENQUANTO ele fala. Com a
+  // transcrição parcial estável (pausa de 500ms), a requisição ao
+  // servidor dispara em segundo plano; no Enter, banco que casa a
+  // frase inteira responde local na hora, senão reaproveita a
+  // resposta já processada se a frase final for a mesma/equivalente
+  // (spec.matches), ou completa a requisição. Nada é falado nem
+  // enviado antes do Enter. Decisão pura, testável:
+  function techRecSpecDecision(specText,partial,restarts){
+    var words=flowWords(partial).length;
+    if(words<3)return "wait";
+    if(!specText)return "start";
+    if(flowSpecMatches(specText,partial))return "keep";
+    if(restarts>=4)return "keep";
+    var grew=words-flowWords(specText).length;
+    // Cresceu de verdade ou mudou o começo: substitui a tentativa.
+    if(grew>=3)return "restart";
+    var a=flowWords(specText).map(flowNormWord),
+        b=flowWords(partial).map(flowNormWord),same=0;
+    while(same<a.length&&same<b.length&&a[same]===b[same])same++;
+    if(same<Math.min(a.length,b.length)-1)return "restart";
+    return "keep";
+  }
+  function techRecSpecCancel(){
+    if(techRec.specTimer){clearTimeout(techRec.specTimer);
+      techRec.specTimer=null;}
+    if(techRec.spec){try{techRec.spec.cancel();}catch(e){}
+      techRec.spec=null;}
+    techRec.specRestarts=0;techRec.lastPartial="";
+  }
+  function techRecSpecArm(gen){
+    // Só na conta dele (esquema espaço/Enter); público/Juliana
+    // seguem como estavam, sem gastar chamada especulativa.
+    if(typeof ownerRecOnly!=="function"||!ownerRecOnly())return;
+    var partial=(techRec.finalText+" "+techRec.interim)
+      .replace(/\s+/g," ").trim();
+    techRec.lastPartial=partial;
+    if(techRec.specTimer)clearTimeout(techRec.specTimer);
+    techRec.specTimer=setTimeout(function(){
+      techRec.specTimer=null;
+      if(!techRec.active||gen!==techRec.gen||techRec.closing)return;
+      if(techRec.lastPartial!==partial)return;
+      var decision=techRecSpecDecision(
+        techRec.spec?techRec.spec.text:"",partial,techRec.specRestarts);
+      if(decision==="wait"||decision==="keep")return;
+      var conv=activeConv();if(!conv)conv=newConversation();
+      var base=conv.messages.filter(function(m){return!m.error;}).slice(-12)
+        .map(function(m){return{role:m.role,content:m.content,
+          attachments:m.attachments};});
+      // startVoiceSpeculation recusa banco/comando/ferramenta local:
+      // frase do banco não gasta servidor; no Enter ela responde
+      // local na hora e qualquer especulação velha é cancelada lá.
+      var next=startVoiceSpeculation(partial,base);
+      if(next){
+        if(techRec.spec){techRec.spec.cancel();techRec.specRestarts++;}
+        techRec.spec=next;
+      }
+    },500);
+  }
   function techRecUi(){
     var bar=$("tech-textbar"),mic=$("tech-mic-btn"),
       ind=$("tech-rec-indicator"),cancel=$("tech-rec-cancel"),l=techTextLabels();
@@ -13501,6 +13561,7 @@
       // enquanto fala, firmes as já confirmadas.
       flowLiveFeed((techRec.finalText+" "+techRec.interim).trim(),false,"rec",
         flowWords(techRec.finalText).length);
+      techRecSpecArm(gen);
     };
     rec.onerror=function(ev){
       if(gen!==techRec.gen||!techRec.active)return;
@@ -13533,6 +13594,7 @@
     catch(e){setTimeout(function(){techRecStartSession(gen);},350);}
   }
   function techRecFail(msg){
+    techRecSpecCancel();
     var wasActive=techRec.active;
     techRec.closing=false;
     if(techRec.closingTimer){clearTimeout(techRec.closingTimer);
@@ -13576,6 +13638,7 @@
       (entryMp3Player&&entryMp3Player.playing));
     if(techRec.musicWasPlaying){try{ytCommand("pauseVideo");}catch(e){}
       if(entryMp3Player)entryMp3Player.audio.pause();}
+    techRecSpecCancel();
     techRec.active=true;techRec.finalText="";techRec.interim="";
     techRec.closing=false;techRec.closingTimer=null;
     techRec.errors=0;techRec.startedAt=Date.now();
@@ -13607,6 +13670,8 @@
     if(techRec.closingTimer){clearTimeout(techRec.closingTimer);
       techRec.closingTimer=null;}
     techRec.active=false;techRec.gen++;
+    if(techRec.specTimer){clearTimeout(techRec.specTimer);
+      techRec.specTimer=null;}
     var text=(techRec.finalText+" "+techRec.interim).replace(/\s+/g," ").trim();
     if(techRec.rec){
       try{techRec.rec.onresult=techRec.rec.onerror=techRec.rec.onend=null;}catch(e){}
@@ -13623,8 +13688,9 @@
         if(entryMp3Player)entryMp3Player.audio.play().catch(function(){});
       }
     }
-    if(silent)return;
+    if(silent){techRecSpecCancel();return;}
     if(send&&!text&&techRec.mediaRec&&techRec.peak>0.01){
+      techRecSpecCancel();
       // Som captado mas o navegador não transcreveu: servidor.
       var mr=techRec.mediaRec;techRec.mediaRec=null;
       setTechState("processing","Transcrevendo a gravação no servidor…");
@@ -13660,6 +13726,7 @@
       techRec.mediaRec=null;
     }
     if(!send||!text){
+      techRecSpecCancel();
       // 1.0.119: cancelar/parar a escuta também para a fala.
       if(!send){stopSpeaking();flowLiveReset();techWrittenHide();}
       techVoiceBusy=false;resumeWakeListener();
@@ -13672,7 +13739,12 @@
     var gen=++techVoiceGen;
     techVoiceBusy=true;pauseWakeListener();
     setTechState("processing","Processando…");
-    techAskAndSpeak(text,gen).catch(function(err){
+    // Enter: banco que casa a frase inteira responde local na hora
+    // (techAskAndSpeak cancela a especulação); fora do banco, a
+    // resposta do servidor já processada durante a fala é
+    // reaproveitada se a frase final confirmar a parcial.
+    var recSpec=techRec.spec;techRec.spec=null;techRec.specRestarts=0;
+    techAskAndSpeak(text,gen,recSpec).catch(function(err){
       return techVoiceFail(err,gen);
     }).then(function(){
       techVoiceBusy=false;
