@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.240", WEB_VERSION_CODE = 241;
+  var WEB_VERSION = "1.0.241", WEB_VERSION_CODE = 242;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -5594,6 +5594,30 @@
       '<g class="r-spin-slow"><circle class="r-dots" cx="100" cy="100" r="63"/></g>'+
       '</svg><div class="ev-hud-core"><strong>'+esc(center)+'</strong><span>'+esc(sub)+'</span></div></div>';
   }
+  // 1.0.241: poucos painéis pequenos de código se alternando entre
+  // os HUD (pedido do Davi), discretos e só com registro real.
+  function evHudCodeStrip(d,offset){
+    var lines=[
+      'korwebot.versao = "'+WEB_VERSION+'"',
+      'modelo.ativo = "'+d.model+'"',
+      'rede.estado = "'+d.signal.label+'"',
+      'assistente.nome = "'+(d.s.wakeName||"não definido")+'"',
+      'escuta.nome = '+(d.s.wakeListenerEnabled?"true":"false"),
+      'voz.estado = "'+(d.speaking?"falando":(d.listening?"ouvindo":"pronta"))+'"',
+      'voz.escolhida = "'+d.voice+'"',
+      'sessao.hora = "'+d.now.toLocaleTimeString(langTag())+'"',
+      'conversas.total = '+d.p.conversations.length,
+      'memoria.itens = '+d.p.memories.length,
+      'arquivos.total = '+d.p.files.length,
+      'nuvem.estado = "'+d.cloudStatus+'"'
+    ];
+    var start=(Math.floor(d.now.getTime()/5000)+offset)%lines.length;
+    var show=[];
+    for(var i=0;i<4;i++)show.push(lines[(start+i)%lines.length]);
+    return '<div class="ev-hud-code" aria-label="Registro real do sistema">'+
+      '<span class="ev-hud-code-tag">registro real</span><pre>'+
+      show.map(function(l){return esc(l);}).join("\n")+'</pre></div>';
+  }
   function evHudHtmlA(d,tab){
     var state=d.speaking?"FALANDO":(d.listening?"OUVINDO":"PRONTA");
     var rows=tab==="1"?[
@@ -5615,7 +5639,7 @@
       ["escuta do nome",d.s.wakeListenerEnabled?"ligada":"desligada"]
     ];
     return evHudRing(d.speaking?"speaking":(d.listening?"listening":"idle"),
-      state,(d.s.wakeName||"KorweBot"))+evHudRows(rows);
+      state,(d.s.wakeName||"KorweBot"))+evHudRows(rows)+evHudCodeStrip(d,0);
   }
   function evHudHtmlB(d,tab){
     var now=d.now;
@@ -5640,7 +5664,7 @@
     var frac=(sec/60).toFixed(3);
     html=html.replace('class="r-seg"','class="r-seg r-clock" style="stroke-dasharray:'+
       (frac*553).toFixed(1)+' 553"');
-    return html+evHudRows(rows);
+    return html+evHudRows(rows)+evHudCodeStrip(d,6);
   }
   function renderEvVisual(appendEvent){
     if(!evRenderable()&&!(typeof evPending==="function"&&evPending()))return;

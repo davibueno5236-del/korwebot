@@ -2553,3 +2553,10 @@ body.ev-anim-paused .ev-hud-core{animation-play-state:paused!important}
   body.tech-ev-child:not(.juliana-visual) .ev-hud-ring .r-spin-rev,
   body.tech-ev-child:not(.juliana-visual) .ev-hud-ring .r-spin-slow,
   body.tech-ev-child:not(.juliana-visual) .ev-hud-core{animation:none!important}}
+
+/* 1.0.241: faixinha pequena de código real alternando nos HUD */
+.ev-hud-code{width:100%;border:1px solid rgba(150,225,255,.22);
+  background:rgba(1,10,22,.78);padding:5px 8px 6px;box-sizing:border-box}
+.ev-hud-code-tag{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#5f9db4}
+.ev-hud-code pre{margin:2px 0 0;font:10.5px/1.5 ui-monospace,Consolas,monospace;
+  color:#9fe8ff;white-space:pre-wrap;word-break:break-word}
