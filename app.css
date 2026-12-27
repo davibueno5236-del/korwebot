@@ -2680,3 +2680,224 @@ body.ev-anim-paused .ev-hud *{animation-play-state:paused!important}
   body.tech-ev-child:not(.juliana-visual) .ev-hud *{animation:none!important}}
 @media(max-width:560px){.ev-hud-instrument{grid-template-columns:1fr}
   .ev-hud-clock strong{font-size:34px}}
+
+/* 1.0.244: interface tela inteira extremamente parecida com a foto
+   de referência do Davi (2026-12-26): fundo escuro técnico, fileira
+   de ícones circulares no topo, grande anel central com linhas de
+   circuito, painéis laterais e anéis menores embaixo. Estilo próprio
+   azul/ciano, sem marca/logo/personagem de terceiros. Painéis só com
+   sentido real do dia a dia dele (hora/data, clima, música,
+   conversas, agendamentos, arquivos, links, voz/gravação, rede,
+   conta/plano): nenhum número inventado. Animações mais ricas a
+   pedido dele (PC bom), pausando com a aba escondida para não travar
+   a escuta/gravação. Só versão dele: escopo sem .juliana-visual e
+   fora das janelas separadas. Público/Juliana sem mudança. */
+.ev-photo-dock{display:none}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-topbar{
+  height:68px;padding:0 18px;gap:14px;
+  background:linear-gradient(180deg,rgba(1,10,24,.92),rgba(1,10,24,.55) 78%,transparent);
+  border-bottom:1px solid rgba(90,220,255,.28)}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-brand{
+  font-size:15px;white-space:nowrap}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-top-status{
+  position:absolute;left:18px;top:44px;max-width:34vw;font-size:11px}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-top-btn{
+  border-radius:999px;padding:8px 14px;margin-left:auto;
+  background:rgba(3,26,50,.78);box-shadow:0 0 14px rgba(0,190,255,.22)}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-top-btn+.ev-top-btn{margin-left:0}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock{
+  display:flex;position:fixed;left:50%;top:7px;transform:translateX(-50%);
+  z-index:9;gap:12px;pointer-events:auto}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock button,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock a{
+  position:relative;width:54px;height:54px;border-radius:50%;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+  color:#c9f3ff;text-decoration:none;font:inherit;
+  background:radial-gradient(circle at 50% 38%,rgba(20,90,140,.85),rgba(2,18,38,.94) 72%);
+  border:1px solid rgba(120,230,255,.75);
+  box-shadow:0 0 0 3px rgba(0,150,255,.10),0 0 18px rgba(0,190,255,.35),
+    inset 0 0 16px rgba(0,170,255,.35);
+  transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock button::before,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock a::before{
+  content:"";position:absolute;inset:-5px;border-radius:50%;pointer-events:none;
+  border:1px dashed rgba(120,230,255,.55);
+  animation:evPhotoSpin 14s linear infinite}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock button:hover,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock a:hover,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock button:focus-visible,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock a:focus-visible{
+  transform:translateY(-2px) scale(1.07);color:#fff;outline:none;
+  box-shadow:0 0 0 4px rgba(0,190,255,.18),0 0 30px rgba(0,210,255,.65),
+    inset 0 0 22px rgba(0,200,255,.55)}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock i{
+  font-style:normal;font-size:19px;line-height:1;text-shadow:0 0 10px rgba(80,220,255,.9)}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock span{
+  font-size:7.5px;letter-spacing:.04em;line-height:1.15;margin-top:2px;
+  max-width:50px;text-align:center;color:#9fdcf2}
+@keyframes evPhotoSpin{to{transform:rotate(360deg)}}
+@keyframes evPhotoSpinRev{to{transform:rotate(-360deg)}}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-shell,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-photo-mounted .ev-shell{
+  padding:146px 18px 92px;gap:14px;
+  grid-template-columns:minmax(250px,.82fr) minmax(330px,1.18fr) minmax(330px,1.18fr) minmax(250px,.82fr);
+  grid-template-rows:54px minmax(300px,1.3fr) minmax(180px,.85fr);
+  background:
+    radial-gradient(circle at 50% 46%,rgba(0,190,255,.20),transparent 34%),
+    radial-gradient(circle at 50% 46%,transparent 21%,rgba(70,210,255,.10) 21.4%,transparent 22%),
+    radial-gradient(circle at 50% 46%,transparent 30%,rgba(70,210,255,.07) 30.4%,transparent 31%),
+    linear-gradient(rgba(110,200,255,.05) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(110,200,255,.05) 1px,transparent 1px),
+    linear-gradient(165deg,#020c1c,#01050e 58%,#02101f);
+  background-size:auto,auto,auto,26px 26px,26px 26px,auto;
+  animation:evPhotoGridDrift 26s linear infinite}
+@keyframes evPhotoGridDrift{
+  from{background-position:0 0,0 0,0 0,0 0,0 0,0 0}
+  to{background-position:0 0,0 0,0 0,26px 26px,26px 26px,0 0}}
+/* linhas de circuito saindo do anel central para os lados */
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-shell::before{
+  content:"";position:fixed;left:0;right:0;top:46%;height:120px;z-index:0;
+  pointer-events:none;opacity:.75;
+  background:
+    repeating-linear-gradient(90deg,rgba(90,225,255,.85) 0 16px,transparent 16px 30px),
+    repeating-linear-gradient(90deg,rgba(90,225,255,.45) 0 10px,transparent 10px 24px),
+    repeating-linear-gradient(90deg,rgba(90,225,255,.30) 0 7px,transparent 7px 20px);
+  background-size:30px 2px,24px 2px,20px 2px;background-repeat:repeat-x;
+  background-position:0 18px,0 58px,0 98px;
+  -webkit-mask-image:linear-gradient(90deg,#000 0 30%,transparent 42% 58%,#000 70% 100%);
+  mask-image:linear-gradient(90deg,#000 0 30%,transparent 42% 58%,#000 70% 100%);
+  animation:evPhotoCircuit 1.6s linear infinite}
+@keyframes evPhotoCircuit{
+  to{background-position:30px 18px,-24px 58px,20px 98px}}
+/* varredura de luz atravessando a tela inteira, devagar */
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-shell::after{
+  content:"";position:fixed;top:68px;bottom:86px;left:0;width:180px;z-index:1;
+  pointer-events:none;opacity:0;
+  background:linear-gradient(90deg,transparent,rgba(80,220,255,.07),rgba(160,240,255,.14),transparent);
+  transform:translateX(-220px);
+  animation:evPhotoSweep 11s ease-in-out infinite}
+@keyframes evPhotoSweep{
+  0%,55%{transform:translateX(-220px);opacity:0}
+  65%{opacity:1}92%{transform:translateX(110vw);opacity:1}
+  100%{transform:translateX(110vw);opacity:0}}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-screen-bg-on .ev-shell{
+  background:rgba(1,7,19,.20);animation:none}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-wave{grid-column:1/-1;grid-row:1}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-code-a,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-photo-mounted .ev-code-a{grid-column:1;grid-row:2}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-map,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-photo-mounted .ev-map{grid-column:2/span 2;grid-row:2}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-code-b,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-photo-mounted .ev-code-b{grid-column:4;grid-row:2}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-functions,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-photo-mounted .ev-functions{grid-column:1;grid-row:3}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-system,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-photo-mounted .ev-system{grid-column:2;grid-row:3}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-robot3d,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-photo-mounted .ev-robot3d{grid-column:3;grid-row:3}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-info,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-photo-mounted .ev-info{grid-column:4;grid-row:3;display:flex}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-panel{
+  background:linear-gradient(180deg,rgba(4,24,48,.78),rgba(1,10,24,.86));
+  border:1px solid rgba(110,225,255,.55);border-radius:6px;
+  backdrop-filter:blur(4px) saturate(1.25);
+  box-shadow:0 10px 30px rgba(0,0,0,.55),0 0 22px rgba(0,170,255,.16),
+    inset 0 0 34px rgba(0,110,200,.10);
+  animation:evPhotoPanelGlow 5.5s ease-in-out infinite alternate}
+@keyframes evPhotoPanelGlow{
+  from{box-shadow:0 10px 30px rgba(0,0,0,.55),0 0 14px rgba(0,170,255,.12),inset 0 0 26px rgba(0,110,200,.08)}
+  to{box-shadow:0 10px 30px rgba(0,0,0,.55),0 0 30px rgba(0,200,255,.28),inset 0 0 42px rgba(0,140,255,.16)}}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-wave{
+  background:rgba(1,14,30,.55)}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-wave canvas{
+  filter:drop-shadow(0 0 7px rgba(60,215,255,.75))}
+/* grande anel/reator central sobre o mapa, como na foto */
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-map::before{
+  content:"";position:absolute;left:50%;top:54%;z-index:3;pointer-events:none;
+  width:min(58vh,540px);aspect-ratio:1;border-radius:50%;
+  border:2px dashed rgba(110,230,255,.75);
+  background:
+    radial-gradient(circle,transparent 56%,rgba(0,190,255,.10) 57%,transparent 66%),
+    conic-gradient(from 0deg,transparent 0 12%,rgba(90,225,255,.28) 16%,transparent 22% 48%,rgba(90,225,255,.20) 54%,transparent 60% 100%);
+  box-shadow:0 0 0 14px rgba(0,160,255,.05),0 0 0 30px rgba(0,160,255,.035),
+    0 0 54px rgba(0,200,255,.35),inset 0 0 64px rgba(0,170,255,.22);
+  transform:translate(-50%,-50%);
+  animation:evPhotoCenterRing 26s linear infinite}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-map::after{
+  content:"";position:absolute;left:50%;top:54%;z-index:3;pointer-events:none;
+  width:min(40vh,372px);aspect-ratio:1;border-radius:50%;
+  border:1px solid rgba(160,240,255,.55);
+  background:conic-gradient(from 180deg,transparent 0 20%,rgba(120,235,255,.22) 26%,transparent 34% 70%,rgba(120,235,255,.16) 76%,transparent 84%);
+  box-shadow:inset 0 0 44px rgba(0,190,255,.20);
+  transform:translate(-50%,-50%);
+  animation:evPhotoCenterRingRev 18s linear infinite}
+@keyframes evPhotoCenterRing{
+  from{transform:translate(-50%,-50%) rotate(0deg)}
+  to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes evPhotoCenterRingRev{
+  from{transform:translate(-50%,-50%) rotate(360deg)}
+  to{transform:translate(-50%,-50%) rotate(0deg)}}
+/* lateral esquerda: medidor circular grande (agora/voz/gravação) */
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-hud-a .ev-hud-instrument{
+  grid-template-columns:1fr}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-hud-a .ev-hud-ring{
+  max-width:284px;width:min(284px,88%)}
+/* lateral direita: lista vertical do dia a dia com marcadores */
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-hud-b .ev-hud-row{
+  position:relative;padding-left:22px}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-hud-b .ev-hud-row::before{
+  content:"";position:absolute;left:8px;top:50%;width:7px;height:7px;
+  transform:translateY(-50%) rotate(45deg);
+  background:rgba(90,225,255,.9);box-shadow:0 0 8px rgba(90,225,255,.8)}
+/* anéis menores embaixo, nos painéis da fileira inferior */
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-functions .ev-panel-head::after,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-system .ev-panel-head::after,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-robot3d .ev-panel-head::after,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-info .ev-panel-head::after{
+  content:"";flex:none;width:30px;height:30px;margin:0 8px 0 auto;border-radius:50%;
+  border:2px dashed rgba(110,230,255,.7);
+  background:radial-gradient(circle,rgba(120,235,255,.85) 0 3px,transparent 4px),
+    conic-gradient(from 0deg,transparent 0 18%,rgba(90,225,255,.35) 24%,transparent 32% 100%);
+  box-shadow:0 0 14px rgba(0,200,255,.35);
+  animation:evPhotoSpin 12s linear infinite}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-system .ev-panel-head::after,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-info .ev-panel-head::after{
+  animation-name:evPhotoSpinRev}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-function-grid button,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-function-grid a{
+  border-radius:999px;padding-left:14px}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-panel.expanded{
+  inset:76px 18px 92px!important}
+/* aba escondida: pausa tudo que se mexe, escuta/gravação livres */
+body.ev-anim-paused .ev-shell *,
+body.ev-anim-paused .ev-shell::before,
+body.ev-anim-paused .ev-shell::after,
+body.ev-anim-paused .ev-photo-dock *,
+body.ev-anim-paused .ev-topbar *{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-shell,
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-shell::before,
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-shell::after,
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock *,
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-panel,
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-map::before,
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-map::after,
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-panel-head::after{
+    animation:none!important}}
+@media(max-width:1100px){
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock{gap:7px}
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock button,
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock a{
+    width:42px;height:42px}
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock span{display:none}
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-shell,
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-photo-mounted .ev-shell{
+    grid-template-columns:1fr 1fr;grid-template-rows:54px 320px 320px 280px 280px;
+    overflow:auto;padding-top:132px}
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-code-a{grid-column:1;grid-row:2}
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-map{grid-column:2;grid-row:2}
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-code-b{grid-column:1;grid-row:3}
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-functions{grid-column:2;grid-row:3}
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-system{grid-column:1;grid-row:4}
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-robot3d{grid-column:2;grid-row:4}
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-info{grid-column:1/-1;grid-row:5}}

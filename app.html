@@ -383,6 +383,18 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
         <button class="ev-top-btn" id="ev-screen-bg-btn" type="button" aria-pressed="false" title="Mostra sua área de trabalho atrás dos painéis. No seletor do navegador, escolha Tela inteira e o monitor inicial, não uma aba nem janela. O navegador exige autorizar toda vez. Nada é gravado, enviado ou salvo.">Tela atrás dos painéis</button>
         <button class="ev-top-btn" id="ev-talk" type="button">● Falar / parar</button>
       </header>
+      <!-- 1.0.244: fileira de ícones circulares no topo, como a
+           referência do Davi; cada ícone é função real do dia a dia. -->
+      <nav class="ev-photo-dock" aria-label="Atalhos do Modo Tecnologia">
+        <button type="button" data-ev-nav="library" title="Biblioteca de arquivos" aria-label="Biblioteca de arquivos"><i>▤</i><span>Arquivos</span></button>
+        <button type="button" data-ev-nav="browser" title="Agente de navegador" aria-label="Agente de navegador"><i>◎</i><span>Navegador</span></button>
+        <button type="button" data-ev-nav="capabilities" title="O que pode fazer" aria-label="O que pode fazer"><i>✦</i><span>Capacidades</span></button>
+        <button type="button" data-ev-nav="studies" title="Estudos de tecnologia" aria-label="Estudos de tecnologia"><i>◈</i><span>Estudos</span></button>
+        <button type="button" data-ev-nav="settings" title="Configurações" aria-label="Configurações"><i>⚙</i><span>Configurações</span></button>
+        <button type="button" data-ev-nav="help" title="Ajuda / feedback" aria-label="Ajuda e feedback"><i>?</i><span>Ajuda</span></button>
+        <a href="downloads.html" title="Baixar o app" aria-label="Baixar o app"><i>↓</i><span>Baixar app</span></a>
+        <button type="button" data-ev-nav="logout" title="Sair da conta" aria-label="Sair da conta"><i>⎋</i><span>Sair</span></button>
+      </nav>
       <div class="ev-voice-float" id="ev-voice-float" aria-label="Conversa por voz e ouvir o nome">
         <div class="ev-voice-drag" id="ev-voice-drag" title="Arraste para colocar onde quiser">⠿ arraste</div>
         <button type="button" id="ev-voice-main"><span class="ev-voice-dot"></span><span id="ev-voice-main-text">Conversa por voz</span></button>
@@ -398,7 +410,7 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
         <canvas id="ev-wave-canvas" aria-label="Onda de áudio do microfone"></canvas><div class="ev-wave-level" id="ev-wave-level" hidden>nível do microfone: aguardando</div>
       </section>
       <section class="ev-panel ev-hud ev-hud-a minimized" id="ev-code-a" aria-label="Núcleo e estado real do sistema">
-        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">núcleo</button><button type="button" class="ev-tab" aria-pressed="false">sistema</button></span>
+        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">agora</button><button type="button" class="ev-tab" aria-pressed="false">sistema</button></span>
           <button class="ev-mini" type="button" data-ev-window="ev-servidor" aria-label="Abrir núcleo em janela separada">⧉</button><button class="ev-mini" type="button" data-ev-mini="ev-code-a" aria-label="Expandir ou minimizar painel do núcleo">▢</button></div>
         <div class="ev-hud-body" id="ev-hud-a-body"></div>
       </section>
@@ -426,7 +438,7 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
         </div>
       </section>
       <section class="ev-panel ev-hud ev-hud-b minimized" id="ev-code-b" aria-label="Sessão, hora e estado real">
-        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">sessão</button><button type="button" class="ev-tab" aria-pressed="false">ambiente</button></span>
+        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">meu dia</button><button type="button" class="ev-tab" aria-pressed="false">ambiente</button></span>
           <button class="ev-mini" type="button" data-ev-window="ev-sessao" aria-label="Abrir sessão em janela separada">⧉</button><button class="ev-mini" type="button" data-ev-mini="ev-code-b" aria-label="Expandir ou minimizar painel da sessão">▢</button></div>
         <div class="ev-hud-body" id="ev-hud-b-body"></div>
       </section>
@@ -829,7 +841,7 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
 <script src="no-visit.js" defer></script>
 <script src="feedback.js" defer></script>
 <script src="cloud.js" defer></script>
-<script src="webapp.js?v=1.0.242" defer></script>
+<script src="webapp.js?v=1.0.244" defer></script>
 <script src="app-installed.js" defer></script>
 <script src="rating.js" defer></script>
 <script src="familia-davi.js?v=20261223e" defer></script>

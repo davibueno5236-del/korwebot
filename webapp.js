@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.242", WEB_VERSION_CODE = 243;
+  var WEB_VERSION = "1.0.244", WEB_VERSION_CODE = 245;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -1255,7 +1255,7 @@
       .then(function(){
         if(gen!==waAlertSpeakGen)return;
         waAlertSpeaking=false;
-        if(techOn())setTechState("","Toque na bola para falar");
+        if(techOn())setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");
         waAlertPump();
       });
   }
@@ -1300,7 +1300,7 @@
     if(techOn())setTechState("speaking","Falando…");
     Promise.resolve(speakText(text,{fast:true})).catch(function(){}).then(function(){
       dlAlertSpeaking=false;
-      if(techOn())setTechState("","Toque na bola para falar");
+      if(techOn())setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");
       dlAlertPump();});
   }
   function dlEventText(d){
@@ -1934,7 +1934,7 @@
     try{syncClapListener();}catch(e){}
     if(techOn()&&!techManualMicOff&&!techCallMicOff&&!techTypingMicOff){
       resumeWakeListener();syncTechAmbientMic();
-      setTechState("","Toque na bola para falar");
+      setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");
     }
     if(ended)toast("Ligação encerrada. Voltei a escutar o nome de chamada.");
   }
@@ -4731,6 +4731,7 @@
       cloud&&cloud.uid||"",cloud&&cloud.email||""].join("|");
   }
   function clearEvVisual(){
+    if(typeof ownerRestoreVoiceUi==="function")ownerRestoreVoiceUi();
     if(typeof evRemoveOwnerSiteLayer==="function")evRemoveOwnerSiteLayer();
     evPhoneBootDone=false;
     stopEvScreenBg("",false);
@@ -4778,7 +4779,11 @@
     }
     identityKey=evCurrentIdentityKey();evAuthState="authorized";evHintSave();
     evChildAuthState="authorized";evChildAuthAttempts=0;
-    evVisualAuthorized=true;julianaVisual=j.julianaVisual===true;try{window.__familiaDavi=!julianaVisual&&!childScreen;}catch(e){}/* família só na janela principal, nunca nas separadas */document.body.classList.toggle("juliana-visual",julianaVisual);evChildAuthorized=!!evChildKind;evIdentityKey=identityKey;
+    evVisualAuthorized=true;julianaVisual=j.julianaVisual===true;
+    // 1.0.243: dono reconhecido = painelzinho fora e escuta
+    // automática pelo nome desligada na hora; Juliana restaura.
+    if(!julianaVisual&&typeof ownerRemoveVoiceUi==="function")ownerRemoveVoiceUi();
+    if(julianaVisual&&typeof ownerRestoreVoiceUi==="function")ownerRestoreVoiceUi();try{window.__familiaDavi=!julianaVisual&&!childScreen;}catch(e){}/* família só na janela principal, nunca nas separadas */document.body.classList.toggle("juliana-visual",julianaVisual);evChildAuthorized=!!evChildKind;evIdentityKey=identityKey;
     evMapDataUrl=typeof j.ownerMapDataUrl==="string"?j.ownerMapDataUrl:"";
     evMapRef=typeof j.ownerMapRef==="string"?j.ownerMapRef:"";evMapPlace=evMapRef;evMapZoom=16;
     applyOwnerWakeName(j);syncEvStaticClass();
@@ -5631,7 +5636,7 @@
   }
   function evHudSideGauges(d){
     return '<div class="ev-hud-side">'+
-      evHudGauge("escuta do nome",d.s.wakeListenerEnabled?"ligada":"desligada",d.s.wakeListenerEnabled?1:0)+
+      evHudGauge("escuta do nome",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"desligada — só gravação":(d.s.wakeListenerEnabled?"ligada":"desligada"),(typeof ownerRecOnly==="function"&&ownerRecOnly())?0:(d.s.wakeListenerEnabled?1:0))+
       evHudGauge("voz",d.speaking?"falando":(d.listening?"ouvindo":"pronta"),d.speaking?1:(d.listening?.66:.33))+
       evHudGauge("rede",navigator.onLine?"online":"offline",navigator.onLine?1:0)+
       evHudGauge("sensibilidade mic",d.s.micSensitivity+"%",(d.s.micSensitivity||0)/400)+
@@ -5670,7 +5675,7 @@
       'modelo.ativo = "'+d.model+'"',
       'rede.estado = "'+d.signal.label+'"',
       'assistente.nome = "'+(d.s.wakeName||"não definido")+'"',
-      'escuta.nome = '+(d.s.wakeListenerEnabled?"true":"false"),
+      'escuta.nome = '+((typeof ownerRecOnly==="function"&&ownerRecOnly())?"false":(d.s.wakeListenerEnabled?"true":"false")),
       'voz.estado = "'+(d.speaking?"falando":(d.listening?"ouvindo":"pronta"))+'"',
       'voz.escolhida = "'+d.voice+'"',
       'sessao.hora = "'+d.now.toLocaleTimeString(langTag())+'"',
@@ -5704,7 +5709,7 @@
       ["nuvem",d.cloudStatus],["rede",d.signal.label+" — "+d.signal.detail],
       ["extensão",d.ext],["voz",d.voice],
       ["nome de chamada",d.s.wakeName||"não definido"],
-      ["escuta do nome",d.s.wakeListenerEnabled?"ligada":"desligada"]
+      ["escuta do nome",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"desligada — espaço grava, Enter envia":(d.s.wakeListenerEnabled?"ligada":"desligada")]
     ];
     return '<div class="ev-hud-instrument">'+
       evHudRing(d.speaking?"speaking":(d.listening?"listening":"idle"),
@@ -7496,11 +7501,48 @@
     document.body.style.setProperty("--evy",((ih-720*sc)/2)+"px");
     document.body.classList.toggle("ev-portrait",ih>iw);
   }
-  // 1.0.233: o painel de conversa por voz com o ativar/desativar
-  // da escuta VOLTOU para a versão dele (na 1.0.231 ele era
-  // removido do DOM). Botão de escuta visível e clicável no site,
-  // como antes. Janela separada continua sem o painel flutuante.
+  // 1.0.243 (pedido do Davi): o painelzinho de conversa por voz
+  // saiu de vez da versão dele — removido do DOM, nada escondido,
+  // junto com os botões de conversa/escuta automática. Fica só a
+  // gravação ao lado da barra de texto: ESPAÇO grava, ENTER envia
+  // (botão do microfone continua). Juliana e público mantêm o
+  // painel e a escuta pelo nome como estavam. Os nós removidos
+  // ficam guardados só para restaurar se outra conta entrar na
+  // mesma aba sem recarregar.
+  var ownerRemovedVoiceUi=[];
+  function ownerRemoveVoiceUi(){
+    if(typeof isDaviAccount!=="function"||!isDaviAccount())return;
+    var els=[];
+    ["ev-voice-float","ev-talk","wake-listener-btn"].forEach(function(id){
+      var el=$(id);if(el)els.push(el);});
+    document.querySelectorAll('.tn-voice,.tn-wake,[data-nav="voice"]')
+      .forEach(function(el){els.push(el);});
+    els.forEach(function(el){
+      if(!el.parentNode)return;
+      if(ownerRemovedVoiceUi.some(function(x){return x.el===el;}))return;
+      ownerRemovedVoiceUi.push({el:el,parent:el.parentNode,next:el.nextSibling});
+      el.remove();
+    });
+    var mic=$("tech-mic-btn");
+    if(mic)mic.title="Gravar áudio: aperte espaço para gravar e Enter para enviar (ou toque aqui e toque de novo)";
+    var rec=$("record-audio");
+    if(rec)rec.title="Gravar áudio: espaço grava, Enter envia";
+    if(typeof stopWakeListener==="function")stopWakeListener();
+  }
+  function ownerRestoreVoiceUi(){
+    for(var i=ownerRemovedVoiceUi.length-1;i>=0;i--){
+      var x=ownerRemovedVoiceUi[i];
+      if(x.parent&&!x.el.parentNode){
+        if(x.next&&x.next.parentNode===x.parent)x.parent.insertBefore(x.el,x.next);
+        else x.parent.appendChild(x.el);
+      }
+    }
+    ownerRemovedVoiceUi=[];
+  }
   function evRemoveVoicePanel(){
+    if(typeof isDaviAccount==="function"&&isDaviAccount()){
+      ownerRemoveVoiceUi();return;
+    }
     if(evChildKind)return;
     var vf=$("ev-voice-float");if(vf)vf.hidden=false;
     var talk=$("ev-talk");if(talk)talk.hidden=false;
@@ -10050,7 +10092,7 @@
     if(techOn()&&!techManualMicOff){
       resumeWakeListener();syncTechAmbientMic();
       if(!techVoiceBusy&&techVoiceState!=="speaking"&&techVoiceState!=="processing")
-        setTechState("","Toque na bola para falar");
+        setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");
     }else if(techOn()){
       setTechState("","Microfone desligado — toque na bola para falar");
     }
@@ -10387,6 +10429,7 @@
       (typeof globalSpeakDepth!=="undefined"&&globalSpeakDepth>0);
   }
   function startTechBarge(){
+    if(typeof ownerRecOnly==="function"&&ownerRecOnly())return; // 1.0.243: sem escuta automática na conta dele
     if(ownerVisualOnly())return; // 1.0.233: não bloqueia (voz no site)
     if(typeof speakerGuardStart==="function")speakerGuardStart();
     if(techBargeRec||techBargeInterrupted||!SR||!speechBargeSpeakingNow()||techAnyCaptureOff())return;
@@ -11500,7 +11543,7 @@
       techIdeasExecuting=false;techVoiceBusy=false;
       if(row){row.classList.remove("executing");row.classList.add("done");}
       if(btn){btn.disabled=false;btn.textContent="✓ Executada";}
-      if(gen===techVoiceGen&&techOn())setTechState("","Toque na bola para falar");
+      if(gen===techVoiceGen&&techOn())setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");
       resumeWakeListener();
     });
   }
@@ -12012,6 +12055,18 @@
   // sistema de escuta; religar é pelo botão do sistema de
   // escuta. Eco nunca arma o gatilho: só fala dele pendente.
   var spaceReleaseFn=null,spaceReleaseHintEl=null;
+  // 1.0.243: esquema simples do Davi — ESPAÇO grava o áudio,
+  // ENTER envia. Só na conta dele; digitando texto de verdade,
+  // espaço continua sendo espaço (campo vazio grava). Janela/
+  // painel aberto por cima não grava atrás.
+  function ownerRecKeyDecision(ctx){
+    if(!ctx||!ctx.owner||ctx.repeat||ctx.overlay)return "ignore";
+    if(ctx.key==="Enter")return ctx.recording?"send":"ignore";
+    if(ctx.key!==" ")return "ignore";
+    if(ctx.recording)return "ignore";
+    if(ctx.typing&&!ctx.typingEmpty)return "type";
+    return "record";
+  }
   function spaceKeyDecision(ctx){
     if(!ctx||ctx.key!==" ")return "ignore";
     if(ctx.repeat)return "ignore";
@@ -12067,6 +12122,28 @@
         /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName||"")));
       var interactive=!!(t&&(/^(BUTTON|A)$/.test(t.tagName||"")||
         (t.getAttribute&&t.getAttribute("role")==="button")));
+      var ownerRec=(typeof ownerRecOnly==="function"&&ownerRecOnly()&&!childScreen);
+      var recordingNow=!!((typeof techRec!=="undefined"&&techRec.active)||
+        (typeof mediaRecorder!=="undefined"&&mediaRecorder&&mediaRecorder.state==="recording"));
+      var overlayOpen=!!(($("panel-overlay")&&!$("panel-overlay").hidden)||
+        ($("auth-overlay")&&!$("auth-overlay").hidden));
+      var recDecision=ownerRecKeyDecision({key:ev.key,repeat:!!ev.repeat,
+        typing:typing,typingEmpty:typing&&t&&!String(t.value||"").trim(),
+        owner:ownerRec,recording:recordingNow,overlay:overlayOpen});
+      if(recDecision==="record"){
+        ev.preventDefault();ev.stopPropagation();
+        if(typeof techOn==="function"&&techOn()&&typeof startTechRecording==="function")
+          startTechRecording();
+        else{var rb=$("record-audio");if(rb)rb.click();}
+        return;
+      }
+      if(recDecision==="send"){
+        ev.preventDefault();ev.stopPropagation();
+        if(typeof techRec!=="undefined"&&techRec.active&&typeof stopTechRecording==="function")
+          stopTechRecording(true);
+        else{var rb2=$("record-audio");if(rb2)rb2.click();}
+        return;
+      }
       var decision=spaceKeyDecision({key:ev.key,repeat:!!ev.repeat,
         typing:typing,hasPending:!!spaceReleaseFn,
         spaceOnly:spaceOnlyMode(),
@@ -12143,7 +12220,8 @@
   // (falou por cima), "typed" (barra de texto).
   function flowLiveFeed(text,isFinal,context,stableOverride){
     if(!techOn())return;
-    if(typeof listenSystemOn==="function"&&!listenSystemOn()&&context!=="typed")
+    if(typeof listenSystemOn==="function"&&!listenSystemOn()&&
+       context!=="typed"&&context!=="rec")
       return;
     var words=flowWords(text);
     if(!words.length)return;
@@ -12915,7 +12993,7 @@
       if(entryMp3Player)entryMp3Player.audio.play().catch(function(){});}
     if(wasActive){
       techVoiceBusy=false;resumeWakeListener();
-      setTechState("","Toque na bola para falar");
+      setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");
     }
     if(msg)toast(msg);
   }
@@ -12951,7 +13029,7 @@
     var gen=++techRec.gen;
     techRecUi();techRecTime();
     techRec.timer=setInterval(techRecTime,250);
-    setTechState("listening","Gravando… toque no microfone para enviar");
+    setTechState("listening",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Gravando… Enter envia":"Gravando… toque no microfone para enviar");
     try{techSfxHover("mic-record");}catch(e){}
     techRecLevelStart();
     techRecStartSession(gen);
@@ -12996,7 +13074,7 @@
               ?"servidor não reconheceu fala clara"
               :("transcrição falhou — "+(r.diag||r.error))));
             techVoiceBusy=false;resumeWakeListener();
-            setTechState("","Toque na bola para falar");
+            setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");
             toast(r.silence
               ?"Captei som na gravação, mas não reconheci fala clara. Grave de novo falando mais perto do microfone."
               :"Captei som na gravação, mas a transcrição falhou agora ("+(r.diag||"servidor não respondeu")+"). Toque no microfone para tentar de novo.");
@@ -13015,7 +13093,7 @@
       // 1.0.119: cancelar/parar a escuta também para a fala.
       if(!send){stopSpeaking();flowLiveReset();techWrittenHide();}
       techVoiceBusy=false;resumeWakeListener();
-      setTechState("","Toque na bola para falar");
+      setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");
       if(send&&!text)toast("Não captei som nessa gravação (o nível do microfone ficou zerado). Confira o microfone escolhido no Windows e grave de novo.");
       return;
     }
@@ -13057,6 +13135,11 @@
   }
   function techTalk(){
     if(!techOn())return;
+    if(typeof ownerRecOnly==="function"&&ownerRecOnly()){
+      if(!techVoiceBusy)
+        setTechState("","Aperte espaço para gravar · Enter envia");
+      return;
+    }
     if(typeof listenSystemOn==="function"&&!listenSystemOn()){
       engageTechManualMicOff();
       setTechState("","Escuta desativada — toque em ativar para ela escutar");
@@ -13113,7 +13196,7 @@
         // A escuta 24h continua; só o painel some até chamarem o nome.
         ownerVoiceTextClose();
         techVoiceBusy=false;techActiveRec=null;
-        setTechState("","Toque na bola para falar");resumeWakeListener();
+        setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");resumeWakeListener();
       }
     },function(partial){
       voiceTimeMark("partial");
@@ -13150,7 +13233,7 @@
         if(next){if(spec){spec.cancel();specRestarts++;}spec=next;}
       },90);
     });
-    if(!techActiveRec){techVoiceBusy=false;setTechState("","Toque na bola para falar");resumeWakeListener();}
+    if(!techActiveRec){techVoiceBusy=false;setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");resumeWakeListener();}
   }
   function techGreetThenTalk(){
     if(!techOn())return;
@@ -16188,7 +16271,7 @@
     }).then(function(){
       if(gen!==techVoiceGen)return;
       techVoiceBusy=false;
-      if(techOn())setTechState("","Toque na bola para falar");
+      if(techOn())setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");
       resumeWakeListener();
     });
   }
@@ -16218,7 +16301,7 @@
         speakText(text).then(function(){
           if(gen!==techVoiceGen)return;
           techVoiceBusy=false;
-          if(techOn())setTechState("","Toque na bola para falar");
+          if(techOn())setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");
           resumeWakeListener();
         });
       }else toast(text);
@@ -16759,7 +16842,7 @@
     if(ownerVisualOnly()){if(onState)onState("idle");return;}
     speakerGuardStart();
     var rawOnText=onText;
-    var holdSpace=(typeof spaceOnlyMode==="function"&&spaceOnlyMode());
+    var holdSpace=(typeof spaceOnlyMode==="function"&&spaceOnlyMode()&&!(opts&&opts.noHoldSpace));
     var idleMs=(opts&&opts.idleMs)?opts.idleMs:0;
     onText=function(t){
       if(speakerGateOn()&&Date.now()-lastSpeakerScoreAt>2500){
@@ -17008,6 +17091,7 @@
   // transiente curto tipo palma/batida não acende).
   var LISTEN_PAUSE_MS=500;
   function listenSystemOn(){
+    if(typeof ownerRecOnly==="function"&&ownerRecOnly())return false; // 1.0.243: sem escuta automática pelo nome na conta dele
     if(ownerVisualOnly())return false; // 1.0.233: não bloqueia (voz no site)
     var p=profile();return !!(p&&p.settings.listenEnabled!==false);
   }
@@ -17052,6 +17136,10 @@
   }
   function setListenSystem(on){
     var p=profile();if(!p)return;
+    if(on&&typeof ownerRecOnly==="function"&&ownerRecOnly()){
+      toast("Na sua versão não há escuta automática pelo nome: aperte espaço para gravar e Enter para enviar.");
+      updateWakeUI();return;
+    }
     p.settings.listenEnabled=!!on;
     p.settings.wakeListenerEnabled=!!on;
     persist();
@@ -17101,6 +17189,9 @@
     return typeof evVisualAuthorized!=="undefined"&&evVisualAuthorized&&
       !(typeof julianaVisual!=="undefined"&&julianaVisual);
   }
+  // 1.0.243: na conta do Davi, voz só por gravação manual
+  // (espaço grava, Enter envia, ou o microfone da barra).
+  function ownerRecOnly(){return isDaviAccount();}
   function autoTreatment(){
     if(isDaviAccount())return "chefe";
     var p=profile();
@@ -18392,8 +18483,12 @@
     if(b){b.textContent=on?("● Sistema de escuta ativado"+(name?" · "+name:"")+" — desativar"):"○ Sistema de escuta desativado — ativar";b.setAttribute("aria-pressed",on?"true":"false");}
     [["voice-wake-toggle","voice-wake-status"],["vs-wake-toggle","vs-wake-status"]].forEach(function(ids){
       var btn=document.getElementById(ids[0]),st=document.getElementById(ids[1]);
-      if(btn)btn.textContent=on?"Sistema de escuta ativado — desativar":"Ativar sistema de escuta (24h)";
-      if(st)st.textContent=aiNameSigla()+(!wakeNameNow()
+      var recOnly=(typeof ownerRecOnly==="function"&&ownerRecOnly());
+      if(btn){btn.disabled=recOnly;
+        btn.textContent=recOnly?"Escuta automática desligada na sua versão":
+          (on?"Sistema de escuta ativado — desativar":"Ativar sistema de escuta (24h)");}
+      if(st)st.textContent=recOnly?"Na sua versão não há escuta automática pelo nome nem painelzinho de conversa por voz: aperte ESPAÇO para gravar o áudio e ENTER para enviar, ou toque no microfone ao lado da barra de texto.":
+        aiNameSigla()+(!wakeNameNow()
         ?"Sem nome de chamada escolhido: ela não acorda por nome nenhum. Escreva o nome (ex.: Víck) no campo Nome de chamada, salve, e ela passa a ouvir esse nome."
         :(on?("Escuta ativada 24h com o site aberto: ela transcreve e entende enquanto você fala e responde após meio segundo de pausa. Ouvindo o nome “"+name+"”: diga só o nome para ela responder e abrir a escuta, ou fale o nome antes ou depois da frase. Desativar para de escutar e de falar na hora. Mantenha esta aba aberta e permita o microfone."):"Sistema de escuta desativado: ela não escuta nada. Ative para escutar 24h com a aba aberta."));
     });
@@ -19043,6 +19138,10 @@
   }
   function toggleWakeListener(){
     var p=profile();if(!p)return;
+    if(typeof ownerRecOnly==="function"&&ownerRecOnly()){
+      toast("Na sua versão não há escuta automática pelo nome: aperte espaço para gravar e Enter para enviar.");
+      updateWakeUI();return;
+    }
     if(listenSystemOn()){setListenSystem(false);return;}
     if(!wakeNameNow()){
       toast("Escolha primeiro o nome de chamada em Configurações > Voz.");
@@ -19098,7 +19197,7 @@
             for(var i=0;i<buf.length;i++){var x=Math.abs(buf[i]);if(x>peakLevel)peakLevel=x;}
           },100);}
       }catch(e){}
-      var rec=SR?listenOnce(function(t){transcript=t;}):null;
+      var rec=SR?listenOnce(function(t){transcript=t;},null,null,{noHoldSpace:true}):null;
       mediaRecorder.ondataavailable=function(e){if(e.data&&e.data.size)recordChunks.push(e.data);};
       mediaRecorder.onstop=function(){
         stream.getTracks().forEach(function(t){t.stop();});
@@ -21387,6 +21486,14 @@
   }
   function openVoice(){
     prewarmVoice();
+    if(typeof ownerRecOnly==="function"&&ownerRecOnly()){
+      if(techOn()){closeAllScreens();startTechRecording();}
+      else{
+        toast("Aperte espaço para gravar o áudio e Enter para enviar.");
+        var ci=$("composer-input");if(ci)ci.focus();
+      }
+      return;
+    }
     if(techOn()){closeAllScreens();techTalk();return;}
     pushScreen("voice","Conversa por voz",function(body){
       var p=profile();
