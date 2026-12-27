@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.237", WEB_VERSION_CODE = 238;
+  var WEB_VERSION = "1.0.239", WEB_VERSION_CODE = 240;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -5122,6 +5122,46 @@
   // veem botão, comando nem aviso.
   var siteUpdateBtn=null,siteUpdatePanel=null,siteUpdateTimer=null,
       siteUpdateAnnouncedVersion=0,siteUpdateSeenDone={},siteUpdateFirstPoll=true;
+  // 1.0.239: aviso de atualização UMA vez por versão, guardado no
+  // navegador. Antes a versão interna ficou atrás do version.json
+  // e o aviso falava de novo a cada F5. Já carregou a versão nova
+  // = nenhum aviso; já avisou = faixa silenciosa, nunca voz de novo.
+  function siteUpdateAnnouncedStored(){
+    try{return Math.max(siteUpdateAnnouncedVersion,
+      parseInt(localStorage.getItem("korwe-site-update-announced")||"0",10)||0);}
+    catch(e){return siteUpdateAnnouncedVersion;}
+  }
+  function siteUpdateMarkAnnounced(code){
+    code=Number(code)||0;
+    if(code>siteUpdateAnnouncedVersion)siteUpdateAnnouncedVersion=code;
+    try{
+      var cur=parseInt(localStorage.getItem("korwe-site-update-announced")||"0",10)||0;
+      if(code>cur)localStorage.setItem("korwe-site-update-announced",String(code));
+    }catch(e){}
+  }
+  function siteUpdateVersionCodeOf(version){
+    var m=String(version||"").match(/^(\d+)\.(\d+)\.(\d+)$/);
+    if(!m)return 0;
+    // Linha 1.0.x: 1.0.238 = código 239, 1.0.239 = 240.
+    if(m[1]==="1"&&m[2]==="0")return Number(m[3])+1;
+    return 100000+Number(m[1])*10000+Number(m[2])*100+Number(m[3]);
+  }
+  function siteUpdateSeenStored(){
+    try{return JSON.parse(localStorage.getItem("korwe-site-update-seen")||"{}")||{};}
+    catch(e){return {};}
+  }
+  function siteUpdateMarkSeen(id){
+    siteUpdateSeenDone[id]=1;
+    try{
+      var seen=siteUpdateSeenStored();seen[id]=1;
+      var keys=Object.keys(seen);
+      if(keys.length>60)keys.slice(0,keys.length-60).forEach(function(k){delete seen[k];});
+      localStorage.setItem("korwe-site-update-seen",JSON.stringify(seen));
+    }catch(e){}
+  }
+  // Já está rodando esta versão (ou mais nova): marca como avisada
+  // para nunca anunciar o que já carregou.
+  siteUpdateMarkAnnounced(WEB_VERSION_CODE);
   function siteUpdateApi(action,extra){
     var p=profile();
     return cloudIdToken().then(function(idToken){
@@ -5258,6 +5298,18 @@
       "background:rgba(10,90,50,.95);color:#fff;cursor:pointer";
     btn.onclick=function(){location.reload();};
     bar.appendChild(btn);
+    var close=document.createElement("button");
+    close.type="button";
+    close.textContent="Fechar aviso";
+    close.style.cssText="display:block;margin:8px auto 0;font-size:14px;font-weight:700;"+
+      "padding:8px 14px;border-radius:10px;border:1px solid rgba(90,255,170,.5);"+
+      "background:transparent;color:#e2fff0;cursor:pointer";
+    close.onclick=function(){
+      siteUpdateMarkAnnounced(siteUpdateVersionCodeOf(version)||
+        siteUpdateAnnouncedStored());
+      bar.remove();
+    };
+    bar.appendChild(close);
     document.body.appendChild(bar);
   }
   function siteUpdatePoll(){
@@ -5268,31 +5320,48 @@
     }).then(function(j){
       if(!j)return;
       var code=Number(j.latestVersionCode)||0;
-      if(code>WEB_VERSION_CODE&&code!==siteUpdateAnnouncedVersion){
-        siteUpdateAnnouncedVersion=code;
-        siteUpdateShowReady(j.latestVersion,"");
+      if(code<=WEB_VERSION_CODE){
+        // Já carregou a versão nova: nenhum aviso, e limpa faixa
+        // antiga que tenha ficado na tela.
+        siteUpdateMarkAnnounced(code);
+        var oldBar=document.getElementById("site-update-ready");
+        if(oldBar)oldBar.remove();
+        return;
+      }
+      var jaAvisou=code<=siteUpdateAnnouncedStored();
+      siteUpdateShowReady(j.latestVersion,"");
+      if(!jaAvisou){
+        siteUpdateMarkAnnounced(code);
         try{instantSpeak("Atualização pronta, chefe. Aperte F5 para carregar.");}catch(e){}
       }
     }).catch(function(){});
     // Pedido concluído/falho: avisa uma vez por pedido.
     siteUpdateApi("status").then(function(j){
       if(!j||!j.success||!Array.isArray(j.requests))return;
+      var seenStored=siteUpdateSeenStored();
       j.requests.forEach(function(r){
         // Primeira conferência só marca o que já estava pronto,
-        // para não anunciar pedido antigo ao abrir a página.
+        // para não anunciar pedido antigo ao abrir a página. O
+        // "já vi" fica guardado: F5 nunca repete voz nem aviso.
         if(siteUpdateFirstPoll&&(r.status==="done"||r.status==="failed"))
-          siteUpdateSeenDone[r.id]=1;
-        if((r.status==="done"||r.status==="failed")&&!siteUpdateSeenDone[r.id]){
-          siteUpdateSeenDone[r.id]=1;
+          siteUpdateMarkSeen(r.id);
+        if((r.status==="done"||r.status==="failed")&&
+           !siteUpdateSeenDone[r.id]&&!seenStored[r.id]){
+          siteUpdateMarkSeen(r.id);
           if(r.status==="done"){
+            var doneCode=siteUpdateVersionCodeOf(r.version);
+            // Pedido pronto numa versão que já carregou: silêncio.
+            if(doneCode&&doneCode<=WEB_VERSION_CODE)return;
             siteUpdateShowReady(r.version,r.note||"");
-            try{instantSpeak("Atualização pronta, chefe. Aperte F5 para carregar.");}catch(e){}
+            if(!doneCode||doneCode>siteUpdateAnnouncedStored()){
+              if(doneCode)siteUpdateMarkAnnounced(doneCode);
+              try{instantSpeak("Atualização pronta, chefe. Aperte F5 para carregar.");}catch(e){}
+            }
           }else{
             toast("O pedido de atualização não deu, chefe: "+(r.note||"sem detalhe")+
               " Peça de novo ou me chama na conversa.");
           }
         }
-        if(r.status==="pending")siteUpdateSeenDone[r.id]=0;
       });
       siteUpdateFirstPoll=false;
       siteUpdateRefreshPanel();
@@ -5926,7 +5995,9 @@
       if(p&&p.settings.listenEnabled===false){
         toast("Sistema de escuta desativado. Toque em ativar para ela voltar a escutar.");return;}
       if(p&&!p.settings.wakeListenerEnabled){p.settings.wakeListenerEnabled=true;persist();}
+      if(typeof wakeClaimLeaderForce==="function")wakeClaimLeaderForce();
       if(typeof resumeWakeListener==="function")resumeWakeListener();
+      if(typeof wakeDiagRender==="function")wakeDiagRender();
       var orb=$("tech-orb");if(orb)orb.click();setTimeout(syncEvVoiceButton,80);
     });
     var wake=$("ev-wake-btn");
@@ -16190,6 +16261,69 @@
   // ou o erro exato em português.
   function voiceDiag(msg){
     var st=$("ev-voice-state");if(st)st.textContent=msg;
+    // 1.0.239: o diagnóstico também vai para a linha própria do
+    // painel, que nenhum sincronizador de estado sobrescreve —
+    // antes a causa sumia da tela e o print não mostrava nada.
+    wakeDiagState.detail=String(msg||"");
+    wakeDiagRender();
+  }
+  // Diagnóstico da escuta do nome, sempre visível no painel de
+  // conversa por voz: nome esperado, estado real da escuta e a
+  // última transcrição ouvida em tempo real. Print disso mostra
+  // a causa (nome salvo diferente, escuta desligada, microfone
+  // sem permissão, outra aba ouvindo, reconhecimento parado...).
+  var wakeDiagState={heard:"",heardAt:0,detail:"",error:""};
+  function wakeDiagHeard(text){
+    var t=String(text||"").trim();if(!t)return;
+    wakeDiagState.heard=t.slice(0,90);wakeDiagState.heardAt=Date.now();
+    wakeDiagRender();
+  }
+  function wakeBlockReason(){
+    try{
+      if(childScreen)return "janela separada (quem ouve é a janela principal)";
+      if(!wakeNameNow())return "sem nome de chamada salvo nas Configurações";
+      if(!listenSystemOn())return "sistema de escuta DESLIGADO (toque em ativar)";
+      if(typeof techManualCaptureOff==="function"&&techManualCaptureOff())
+        return "microfone desligado manualmente (toque na bola para religar)";
+      if(typeof techTypingCaptureOff==="function"&&techTypingCaptureOff())
+        return "pausado enquanto escreve na barra de texto";
+      if(typeof techCallCaptureOff==="function"&&techCallCaptureOff())
+        return "pausado durante ligação do WhatsApp";
+      if(Date.now()<wakeBlockedUntil)
+        return "microfone SEM PERMISSÃO neste site (cadeado da barra de endereço)";
+      if(!SR&&!wakeFb)return "reconhecimento de voz indisponível neste navegador";
+      if(wakeFb)return "ouvindo pela reserva do servidor (serviço do navegador falhou)";
+      if(wakeRec)return "reconhecimento RODANDO, ouvindo agora";
+      if(wakePaused)return "pausado (falando/processando ou bloqueado acima)";
+      if(!wakeLeader(false))return "outra aba/janela do KorweBot está ouvindo o nome";
+      if(wakeRestartTimer)return "reiniciando a escuta…";
+      return "aguardando ligar a escuta…";
+    }catch(e){return "estado desconhecido";}
+  }
+  function wakeDiagText(){
+    var name="";
+    try{name=wakeNameNow();}catch(e){}
+    var heard=wakeDiagState.heard
+      ?"ouvi: \u201c"+wakeDiagState.heard+"\u201d"
+      :"ouvi: (nada ainda — fale e veja se aparece aqui)";
+    var lines=["nome esperado: "+(name||"(nenhum salvo)"),
+      "escuta: "+wakeBlockReason(),heard];
+    if(wakeDiagState.error)lines.push("último erro: "+wakeDiagState.error);
+    else if(wakeDiagState.detail)lines.push(wakeDiagState.detail);
+    return lines.join(" · ");
+  }
+  function wakeDiagRender(){
+    var text=wakeDiagText();
+    ["ev-voice-diag","voice-wake-diag"].forEach(function(id){
+      var el=document.getElementById(id);
+      if(el&&el.textContent!==text)el.textContent=text;
+    });
+  }
+  function wakeClaimLeaderForce(){
+    // Interagiu nesta aba/painel: é aqui que ela deve ouvir o
+    // nome, mesmo se outra aba antiga segurava a escuta.
+    try{localStorage.setItem("korwe-wake-leader",
+      JSON.stringify({id:wakeTabId,ts:Date.now()}));}catch(e){}
   }
   function srNetworkRecent(){
     try{return Date.now()-(parseInt(localStorage.getItem("korwe-sr-network-at")||"0",10)||0)<1800000;}
@@ -16544,8 +16678,15 @@
     if(holdSpace){
       // Reserva do servidor: transcrição pronta fica aguardando
       // o espaço (ou toque no aviso), sem responder sozinha.
+      // 1.0.239: EXCEÇÃO nome sozinho — pela reserva não há
+      // parcial, então a saudação ficava presa esperando espaço
+      // e ela "não escutava" o nome. Só o nome entrega na hora.
       var heldOnText=onText,held=false;
       onText=function(t){
+        if(typeof wakeDiagHeard==="function")wakeDiagHeard(t);
+        if(typeof wakeIsGreetOnly==="function"&&wakeIsGreetOnly(t)){
+          heldOnText(t);return;
+        }
         if(spaceReleased){heldOnText(t);return;}
         if(held)return;held=true;
         if(typeof spaceReleaseArm==="function")
@@ -16652,7 +16793,7 @@
       // Edge: interimResults=false pode nunca entregar final nem
       // onend. Contínuo + parciais: quem encerra é a pausa/espaço.
       r.lang=langTag();r.continuous=true;r.interimResults=true;
-      r.maxAlternatives=1;
+      r.maxAlternatives=3;
       r.onresult=function(ev){
         if(my!==session||done)return;
         failures=0;
@@ -16660,9 +16801,19 @@
         var finalText="",interimText="";
         for(var i=ev.resultIndex||0;i<ev.results.length;i++){
           var res=ev.results[i];if(!res||!res[0])continue;
-          if(res.isFinal)finalText+=res[0].transcript;
-          else interimText+=res[0].transcript;
+          var alts=[];
+          for(var aj=0;aj<res.length;aj++)
+            alts.push(String(res[aj].transcript||"").trim());
+          // 1.0.239: alternativa só-nome vence principal deformada.
+          var pickedAlt=(typeof pickWakeTranscript==="function"&&
+            typeof wakeTargetNow==="function")
+            ?pickWakeTranscript(alts,wakeTargetNow()):alts[0];
+          if(res.isFinal)finalText+=pickedAlt;
+          else interimText+=pickedAlt;
         }
+        if((interimText.trim()||finalText.trim())&&
+           typeof wakeDiagHeard==="function")
+          wakeDiagHeard((interimText||finalText).trim());
         if(holdSpace){
           if(finalText.trim())finalParts.push(finalText.trim());
           heard=combine(finalParts.join(" "),interimText);
@@ -17458,7 +17609,7 @@
   ["ingles_ajuda", "Ajuda em inglês", "como fala em inglês|traduz para inglês|inglês básico|não sei inglês", ["Me diz a frase que eu traduzo na reserva, {chefe}, com pronúncia simples.", "Inglês se aprende em frase útil por dia, {chefe}.", "Começa pelo que você usa de verdade, {chefe}."]],
   ["matematica_ajuda", "Ajuda em matemática", "sou ruim em matemática|conta difícil|como calculo isso|matemática básica", ["Conta se quebra em pedaços, {chefe}. Me passa os números que eu calculo.", "Matemática é treino curto e repetido, {chefe}, não dom.", "Escreve o passo a passo, {chefe}. Cabeça sozinha embaralha."]],
   ["historia_contar", "Contar história", "conta uma história|história curta|me conta algo|história para relaxar", ["Era uma vez um inventor de notebook fraco e ideias grandes, {chefe}. Ele construiu uma assistente e chamou de parceira. O resto você está vivendo.", "História boa pede reserva para caprichar, {chefe}. Quer de aventura ou de invenção?", "Posso contar curta agora ou montar uma maior na reserva, {chefe}."]],
-  ["curiosidade", "Curiosidade", "me conta uma curiosidade|curiosidade do dia|fato interessante|algo que eu não sei", ["Curiosidade segura eu confirmo antes de afirmar, {chefe}, para não te passar boato.", "Quer curiosidade de tecnologia, espaço ou história, {chefe}? Eu busco com fonte.", "Fato interessante sem fonte vira lenda, {chefe}. Prefiro conferir."]],
+  ["curiosidade", "Curiosidade", "curiosidade|me conta uma curiosidade|conta uma curiosidade|me fala uma curiosidade|quero uma curiosidade|outra curiosidade|mais uma curiosidade|curiosidade do dia|fato interessante|algo que eu não sei", ["Curiosidade, {chefe}: o polvo tem três corações. Dois bombeiam sangue para as guelras e o terceiro para o resto do corpo.", "Curiosidade, {chefe}: mel praticamente não estraga. Potes de mel de milhares de anos achados em tumbas do Egito antigo ainda estavam preservados.", "Curiosidade, {chefe}: um dia em Vênus dura mais que um ano em Vênus. Ele gira tão devagar que o dia é mais longo que a volta ao redor do Sol.", "Curiosidade, {chefe}: a Torre Eiffel cresce cerca de quinze centímetros no verão, porque o ferro dilata com o calor.", "Curiosidade, {chefe}: a banana é levemente radioativa por causa do potássio natural dela, mas a dose é tão pequena que é totalmente inofensiva."]],
   ["opiniao_ia", "Opinião dela", "qual sua opinião|o que você acha|você concorda|na sua opinião", ["Minha opinião é sugestão, {chefe}; a decisão é sua. Me conta o assunto.", "Acho que vale olhar custo, tempo e risco, {chefe}.", "Concordo com o que tem prova, {chefe}. O resto a gente testa."]],
   ["verdade_mentira", "Verdade ou mentira", "isso é verdade|é verdade mesmo|você tem certeza|pode confirmar isso", ["Só afirmo com certeza quando tenho dado, {chefe}. Sem dado, eu digo que preciso conferir.", "Certeza sem fonte é chute, {chefe}. Não faço isso com você.", "Me mostra a afirmação, {chefe}, que eu verifico na reserva."]],
   ["quem_manda", "Quem manda", "quem manda aqui|você obedece quem|quem é seu chefe|você trabalha para quem", ["Você manda, {chefe}. Eu executo dentro das regras que você definiu.", "Meu chefe é você, {chefe}.", "Trabalho para você neste projeto, {chefe}."]],
@@ -17588,7 +17739,7 @@
     ownerTrainedCategoriesCache=OWNER_TRAINED_INITIAL.map(function(row){
       return{id:row[0],label:row[1],
         triggers:String(row[2]||"").split("|").filter(Boolean),
-        answers:(row[3]||[]).slice(0,3),action:row[4]||"",opts:row[5]||{}};
+        answers:(row[3]||[]).slice(0,row[0]==="curiosidade"?5:3),action:row[4]||"",opts:row[5]||{}};
     });
     return ownerTrainedCategoriesCache;
   }
@@ -17602,7 +17753,7 @@
     return ownerTrainedStatsCache;
   }
   function ownerTrainedRotate(answers,key,ctx){
-    var list=(answers||[]).filter(Boolean).slice(0,3);
+    var list=(answers||[]).filter(Boolean).slice(0,5);
     if(!list.length)list=["Entendido, chefe."];
     var counts=(ctx&&ctx.ownerTrainedCounts)||{};
     var count=Math.max(0,Math.floor(Number(counts[key])||0));
@@ -17683,7 +17834,7 @@
     return ownerTrainedInitialCategories().map(function(cat){
       return[cat.label,cat.triggers.slice(0,4).join(" · ")+
         (cat.triggers.length>4?" · +"+(cat.triggers.length-4)+" variações":"")+
-        " — 3 respostas em rodízio"];
+        " — "+cat.answers.length+" respostas em rodízio"];
     });
   }
   // Decisão pura (testável): ctx = {treat,aiName,now,lastSpoken,
@@ -17844,6 +17995,18 @@
         "ajudo com textos, códigos e lembretes, e respondo perguntas.");
     // Sim/não sozinhos: sem confirmação pendente (os fluxos de
     // confirmação rodam antes), só reconhece — nunca inventa ação.
+    if(/^(curiosidade|me conta uma curiosidade|conta uma curiosidade|me fala uma curiosidade|quero uma curiosidade|outra curiosidade|mais uma curiosidade|curiosidade do dia|fato interessante|algo que eu nao sei)$/.test(t)){
+      var curiosidades=[
+        "o polvo tem três corações. Dois bombeiam sangue para as guelras e o terceiro para o resto do corpo.",
+        "mel praticamente não estraga. Potes de mel de milhares de anos achados em tumbas do Egito antigo ainda estavam preservados.",
+        "um dia em Vênus dura mais que um ano em Vênus. Ele gira tão devagar que o dia é mais longo que a volta ao redor do Sol.",
+        "a Torre Eiffel cresce cerca de quinze centímetros no verão, porque o ferro dilata com o calor.",
+        "a banana é levemente radioativa por causa do potássio natural dela, mas a dose é tão pequena que é totalmente inofensiva."];
+      var cIdx=0;
+      try{cIdx=Math.abs(parseInt(localStorage.getItem("korwe-curiosidade-idx")||"0",10)||0)%curiosidades.length;
+        localStorage.setItem("korwe-curiosidade-idx",String((cIdx+1)%curiosidades.length));}catch(e){}
+      return say("Curiosidade"+(treat?", "+treat:"")+": "+curiosidades[cIdx]);
+    }
     if(/^(sim|aham|uhum)$/.test(t))return say(withT("Certo."));
     if(/^(nao)$/.test(t))return say(withT("Entendido."));
     return null;
@@ -18143,6 +18306,7 @@
     });
     if(typeof syncEvVoiceButton==="function")syncEvVoiceButton();
     syncListenIndicator();
+    wakeDiagRender();
   }
   function stopWakeRecOnly(){
     if(wakeRec){var r=wakeRec;wakeRec=null;wakeActiveTarget="";r.onresult=r.onerror=r.onend=null;try{r.abort();}catch(e){try{r.stop();}catch(e2){}}}
@@ -18600,7 +18764,20 @@
   // acordava falando do nome sem o Davi dizer nada.
   function pickWakeTranscript(alts,target){
     var list=(alts||[]).filter(Boolean);
-    return list.length?list[0]:"";
+    if(!list.length)return "";
+    // 1.0.239: principal manda, mas alternativa que é SÓ o nome
+    // (chamada limpa) também vale — a principal às vezes vem
+    // deformada ("fique") e a alternativa traz "Viqui". Frase
+    // longa de alternativa continua ignorada (ruído de TV).
+    try{
+      var main=wakeExtract(list[0],target);
+      if(main)return list[0];
+      for(var i=1;i<list.length;i++){
+        var ex=wakeExtract(list[i],target);
+        if(ex&&ex.greet)return list[i];
+      }
+    }catch(e){}
+    return list[0];
   }
   // Eco da própria fala nunca acorda (1.0.207): texto ouvido que é
   // subconjunto/majoritariamente igual ao que ela acabou de falar
@@ -18675,7 +18852,8 @@
         for(var j=0;j<lastRes.length;j++)
           alts.push(String(lastRes[j].transcript||"").trim());
         var picked=pickWakeTranscript(alts,target);
-        if(picked)wakeUtteranceFeed(picked,target,!!lastRes.isFinal);
+        if(picked){wakeDiagHeard(picked);
+          wakeUtteranceFeed(picked,target,!!lastRes.isFinal);}
       }
     };
     rec.onerror=function(ev){
@@ -18683,6 +18861,7 @@
       wakeRec=null;wakeActiveTarget="";
       if(!wakeListenerOn()||wakePaused)return;
       if(ev.error==="not-allowed"||ev.error==="service-not-allowed"){
+        wakeDiagState.error="microfone sem permissão ("+ev.error+")";wakeDiagRender();
         wakeBlockedUntil=Date.now()+60000;
         if(Date.now()-wakeLastToast>300000){wakeLastToast=Date.now();toast("Microfone sem permissão neste site. Clique no cadeado da barra de endereço, permita o microfone e recarregue; continuo tentando ouvir o nome.");}
         scheduleWakeRestart(60250);updateWakeUI();return;
@@ -18690,6 +18869,7 @@
       if(ev.error==="aborted"){scheduleWakeRestart(300);return;}
       if(ev.error==="no-speech"){scheduleWakeRestart(500);return;}
       wakeFailures++;
+      wakeDiagState.error=String(ev.error||"erro do reconhecimento");wakeDiagRender();
       var delay=Math.min(30000,500*Math.pow(2,Math.min(wakeFailures,6)));
       var st=$("ev-voice-state");
       if(ev.error==="network"){
@@ -18729,6 +18909,7 @@
     updateWakeUI();
   }
   function wakeWatchdogTick(){
+    wakeDiagRender();
     // 1.0.162: no Modo Tecnologia com nome escolhido, o captador
     // liga sozinho (ouvindo_nome=false no print do dono era o
     // captador desligado no perfil). Respeita mic manual/typing.
@@ -21133,7 +21314,8 @@
         '<div class="field"><label for="voice-wake">Nome de chamada</label>'+
         '<input type="text" id="voice-wake" placeholder="Ex.: Luna, Jarvis, Assistente" value="'+esc(p.settings.wakeName||"")+'">'+fieldGuide(GUIDES.wakeName)+'</div>'+
         '<button class="btn" id="voice-wake-save">Salvar nome</button>'+
-        '<p class="hint">O nome fica salvo no perfil. No Android, dizer esse nome abre a conversa em segundo plano; na web PC, ligue o captador abaixo.</p><div class="row"><button class="btn" id="voice-wake-toggle" type="button">Ligar captador do nome</button></div><p class="hint" id="voice-wake-status"></p></div>';
+        '<p class="hint">O nome fica salvo no perfil. No Android, dizer esse nome abre a conversa em segundo plano; na web PC, ligue o captador abaixo.</p><div class="row"><button class="btn" id="voice-wake-toggle" type="button">Ligar captador do nome</button></div><p class="hint" id="voice-wake-status"></p>'+
+        '<p class="hint" id="voice-wake-diag" style="border:1px solid rgba(120,215,255,.45);border-radius:10px;padding:8px 10px"></p></div>';
       var status=body.querySelector("#voice-status"),ball=body.querySelector("#voice-ball"),last=body.querySelector("#voice-last");
       var wave=body.querySelector("#voice-wave"),bars=wave.querySelectorAll("span");
       var waveState="",micStream=null,analyser=null,audioCtx=null,waveRaf=null;
@@ -21437,8 +21619,11 @@
       updateWakeUI();
       // 1.0.238: painel aberto e parado = captador do nome de
       // guarda, para dizer o nome responder sem tocar na bola.
+      // 1.0.239: abrir o painel traz a escuta para ESTA aba.
+      if(typeof wakeClaimLeaderForce==="function")wakeClaimLeaderForce();
       if(pendingWakeQuestion===null&&typeof resumeWakeListener==="function")
         resumeWakeListener();
+      wakeDiagRender();
       if(pendingWakeQuestion!==null){
         var wakeQ=pendingWakeQuestion;pendingWakeQuestion=null;
         setTimeout(function(){

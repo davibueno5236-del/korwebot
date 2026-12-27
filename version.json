@@ -1,9 +1,9 @@
 {
   "downloadUrl": "downloads/KorweBot1232.apk",
-  "latestVersion": "1.0.238",
-  "latestVersionCode": "239",
-  "notes": "KorweBot 1.0.238: ela volta a ouvir o nome de chamada — o reconhecimento transcrevia \"Víck\" como \"Viqui\" e ela não reconhecia o próprio nome; agora as variações reais (Víck, Vick, Vic, Viqui, Vique) acordam, nome sozinho responde \"Disponha, chefe.\" e abre a escuta mesmo com um parcial só e dentro do painel de conversa por voz, sem esperar espaço. O painel mostra qual nome está ouvindo.",
-  "updatedAt": "2026-12-26T23:10:00-03:00",
+  "latestVersion": "1.0.239",
+  "latestVersionCode": "240",
+  "notes": "KorweBot 1.0.239: o aviso de atualização não repete mais — avisa uma vez por versão e, depois do F5 já na versão nova, nenhum aviso nem voz repetida. Painel de conversa por voz com diagnóstico visível (nome esperado, estado real da escuta e última transcrição ouvida em tempo real) e correções para ela ouvir o nome: nome sozinho pela reserva do servidor saúda sem esperar espaço, alternativa de transcrição só com o nome também acorda e abrir o painel traz a escuta para esta aba. Banco de respostas automáticas ganhou 5 curiosidades diferentes em rodízio, sem repetir seguida: peça \"me conta uma curiosidade\".",
+  "updatedAt": "2026-12-26T23:15:00-03:00",
   "webUrl": "app.html",
-  "versionCode": 239
+  "versionCode": 240
 }
