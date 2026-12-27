@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.266", WEB_VERSION_CODE = 267;
+  var WEB_VERSION = "1.0.267", WEB_VERSION_CODE = 268;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -3530,7 +3530,7 @@
     return Math.max(0,Math.min(100,Math.round(v)));
   }
   function techSfxContextOn(){return techOn()||!!childScreen;}
-  var techSfxCtx=null,techSfxMaster=null,techSfxBus=null,techSfxVerb=null;
+  var techSfxCtx=null,techSfxMaster=null,techSfxBus=null,techSfxVerb=null,techSfxBootPendingUntil=0;
   var techSfxNoiseBuf=null,techSfxProcTimer=null,techSfxLast={};
   var techSfxHoverEl=null,techSfxHoverAt=0,techSfxTypingAt=0,techSfxSuppressUntil=0;
   function techSfxApplyVolume(){
@@ -3962,6 +3962,18 @@
       try{if(window.speechSynthesis)speechSynthesis.getVoices();}catch(e){}
       if(techSfxCtx&&techSfxCtx.state==="suspended")techSfxCtx.resume().catch(function(){});
       syncTechSfx();
+      // 1.0.267: se o navegador bloqueou o som da entrada (autoplay
+      // sem gesto), a primeira interação toca a sequência de
+      // inicialização uma vez, ainda perto da entrada.
+      if(techSfxBootPendingUntil&&Date.now()<techSfxBootPendingUntil&&techOn()){
+        techSfxBootPendingUntil=0;
+        if(techSfxEnsure()&&techSfxCtx){
+          if(techSfxCtx.state==="running")techSfxBootSeq();
+          else techSfxCtx.resume().then(function(){
+            if(techOn()&&techSfxCtx.state==="running")techSfxBootSeq();
+          }).catch(function(){});
+        }
+      }
     },{passive:true});
   });
 
@@ -3996,14 +4008,17 @@
     if(!techSfxOn()||!techOn())return;
     if(!techSfxEnsure())return;
     if(techSfxCtx&&techSfxCtx.state!=="running"){
-      // Entrada direta sem interação: tenta desbloquear já; só toca
-      // se liberar rápido, para não sair som atrasado fora da animação.
-      var t0=Date.now();
+      // Entrada direta sem interação: tenta desbloquear já; se o
+      // navegador segurar o autoplay, fica pendente e a primeira
+      // interação (clique/tecla/toque) toca a sequência uma vez.
+      var t0=Date.now();techSfxBootPendingUntil=t0+8000;
       techSfxCtx.resume().then(function(){
-        if(techOn()&&techSfxCtx.state==="running"&&Date.now()-t0<900)techSfxBootSeq();
+        if(techOn()&&techSfxCtx.state==="running"&&Date.now()-t0<2500){
+          techSfxBootPendingUntil=0;techSfxBootSeq();}
       }).catch(function(){});
       return;
     }
+    techSfxBootPendingUntil=0;
     techSfxBootSeq();
   }
   // Frase personalizada de entrada (1.0.111): logo depois da
@@ -4230,6 +4245,7 @@
   function cancelTechEntrySequence(opts){
     if(!techEntrySeq.active)return false;
     techEntrySeq.cancelled=true;techEntrySeq.active=false;techEntrySeq.gen++;techEntrySeq.langLock="";techEntrySeq.phase="";
+    techSfxBootPendingUntil=0;
     if(!(opts&&opts.keepMusic)){cancelTechEntryDelay();stopTechEntryMusic();}
     techSfxProcessing(false);
     techSfxSuppressUntil=Date.now()+1500;
@@ -4460,9 +4476,10 @@
     setTimeout(techWelcomeThenTalk,delayMs);
   }
 
-  var techBootTimer=null,techBootRaf=null;
+  var techBootTimer=null,techBootRaf=null,techBootEntryDone=false;
   function playTechBoot(){
     if(!techOn())return;
+    techBootEntryDone=true;
     try{if(window.speechSynthesis)speechSynthesis.getVoices();}catch(e){}
     // Contador de entradas (1.0.111): faz a frase personalizada
     // alternar a cada vez que o Modo Tecnologia é iniciado.
@@ -4484,7 +4501,10 @@
     scheduleTechEntryMusic(); // atraso escolhido para a música
     // Escuta de interrupção já durante a animação: dizer "parar" para tudo.
     setTechState("speaking","Falando…");
-    if(typeof evVisible==="function"&&evVisible()){
+    var evOwnerBoot=(typeof evVisible==="function"&&evVisible()&&
+        !(typeof julianaVisual!=="undefined"&&julianaVisual))||
+      (typeof evPending==="function"&&evPending());
+    if(evOwnerBoot||(typeof evVisible==="function"&&evVisible())){
       // 1.0.266 (pedido do Davi): animação de entrada de antes,
       // completa, SOBRE a tela atual aprovada (1.0.251) — sem
       // voltar ao Modo antigo nem trocar o visual: anéis, núcleo,
@@ -4500,7 +4520,11 @@
       if(techBootTimer){clearTimeout(techBootTimer);techBootTimer=null;}
       if(techBootRaf){cancelAnimationFrame(techBootRaf);techBootRaf=null;}
       document.body.classList.remove("ev-entering","ev-boot-full");
-      if(!evBoot||evReduce){
+      // 1.0.267: na conta do dono a animação de entrada toca
+      // sempre que ele entra (pedido explícito dele), mesmo se o
+      // sistema estiver com animações reduzidas; fora dela, o
+      // respeito ao reduced-motion continua como antes.
+      if(!evBoot||(evReduce&&!evOwnerBoot)){
         if(evBoot){evBoot.hidden=true;
           evBoot.classList.remove("on","ev-lite-boot","ev-full-boot");}
         scheduleTechWelcome(350);
@@ -4522,7 +4546,7 @@
       var evT0=performance.now();
       var evDone=false;
       function evFinish(){
-        if(evDone)return;evDone=true;
+        if(evDone)return;evDone=true;techSfxBootPendingUntil=0;
         document.body.classList.remove("ev-entering","ev-boot-full");
         evBoot.hidden=true;
         evBoot.classList.remove("on","ev-full-boot");
@@ -4594,7 +4618,7 @@
     techBootTimer=setTimeout(finish,dur);
   }
 
-  function setTechMode(on){var p=profile();if(!p)return;if(on&&!techAllowedHere()){toast(techBlockedMessage());return;}if(!on&&techOn()){techSfxScreen("exit-tech",false);techSfxSuppressUntil=Date.now()+700;}p.settings.techMode=!!on;if(typeof ownerVoiceTextClose==="function")ownerVoiceTextClose();if(!on){closeTechSplit([]);cancelTechEntrySequence();cancelTechEntryDelay();stopTechEntryMusic();stopTechVoice();stopScreenView(false);if(typeof camStop==="function")camStop(false);closeTechFilePanel();closeTechLinkPanel();closeTechIdeasPanel();closeTechStudiesPanel();closeTechSheetPanel();closeTechCapabilities();closeTechAgentPanel();techWrittenStop();techWrittenHide();if(typeof stopTechRecording==="function")stopTechRecording(false);if(typeof resetTechTypingMicOff==="function")resetTechTypingMicOff();}persist();applyTheme();if(on&&techOn()){applyTechLayout();applyTechI18n();updateTechHud();syncTechSfx();playTechBoot();setTimeout(checkScheduledEvents,1200);}if(navStack.length)drawPanel();}
+  function setTechMode(on){var p=profile();if(!p)return;if(on&&!techAllowedHere()){toast(techBlockedMessage());return;}if(!on&&techOn()){techSfxScreen("exit-tech",false);techSfxSuppressUntil=Date.now()+700;}p.settings.techMode=!!on;if(!on)techBootEntryDone=false;if(typeof ownerVoiceTextClose==="function")ownerVoiceTextClose();if(!on){closeTechSplit([]);cancelTechEntrySequence();cancelTechEntryDelay();stopTechEntryMusic();stopTechVoice();stopScreenView(false);if(typeof camStop==="function")camStop(false);closeTechFilePanel();closeTechLinkPanel();closeTechIdeasPanel();closeTechStudiesPanel();closeTechSheetPanel();closeTechCapabilities();closeTechAgentPanel();techWrittenStop();techWrittenHide();if(typeof stopTechRecording==="function")stopTechRecording(false);if(typeof resetTechTypingMicOff==="function")resetTechTypingMicOff();}persist();applyTheme();if(on&&techOn()){applyTechLayout();applyTechI18n();updateTechHud();syncTechSfx();playTechBoot();setTimeout(checkScheduledEvents,1200);}if(navStack.length)drawPanel();}
   // ---------- Teste grátis de 48 horas do Modo Tecnologia (1.0.119) ----------
   // A contagem começa quando a pessoa confirma/ativa pela primeira
   // vez (depois do aviso) e corre no relógio: sair do modo, fechar a
@@ -4916,6 +4940,12 @@
       // inicia o HUD/boot agora (no PC isso já ocorreu na abertura).
       if(techPhoneHardware()&&techOn()&&!evPhoneBootDone){
         evPhoneBootDone=true;applyTechLayout();playTechBoot();techTrialGateOnLoad();
+      }else if(techOn()&&evVisible()&&!techBootEntryDone){
+        // 1.0.267: entrou no Modo antes de a autorização chegar e
+        // a animação de entrada ainda não tocou nesta entrada:
+        // toca agora, sobre a tela dele.
+        applyTechLayout();playTechBoot();
+        if(typeof evApplyOwnerSiteLayer==="function")evApplyOwnerSiteLayer();
       }else if(techOn()&&evVisible()){
         document.body.classList.remove("ev-entering");
         maybeAskEvScreenBgOnEntry();
@@ -14872,8 +14902,12 @@
     else openSettings();
   }
   function enterApp(){authPrevSession=null;try{syncClapListener();}catch(e){}try{profile();persist();}catch(e){}try{techTrialFetchState();}catch(e){}$("auth-overlay").hidden=true;$("app").hidden=false;applyTheme();renderAll();if(openTechDirect&&!childScreen){openTechDirect=false;try{history.replaceState(null,"","app.html");}catch(e){}requestTechMode(true);}else if(techOn()){applyTechLayout();
-      if(!(typeof evVisible==="function"&&(evVisible()||evPending())))playTechBoot();
-      else if(typeof maybeAskEvScreenBgOnEntry==="function")maybeAskEvScreenBgOnEntry();
+      // 1.0.267: abrir o site já no Modo (F5/entrada direta)
+      // também é entrar no Modo: a animação de entrada toca
+      // sempre, inclusive na tela exclusiva do dono (antes este
+      // caminho pulava a animação justamente na conta dele).
+      // Janela separada (filha) não anima ao abrir.
+      if(!childScreen)playTechBoot();
       techTrialGateOnLoad();}
     if(childScreen){
       // Janela filha: abre direto na tela pedida, sem captador de

@@ -3991,3 +3991,33 @@ body.ev-boot-full #ev-foto>section:nth-of-type(6){animation-delay:.9s}
 @media(prefers-reduced-motion:reduce){
   body.ev-boot-full #ev-foto>section,body.ev-boot-full #ev-foto>header,
   body.ev-boot-full #ev-foto>footer{animation:none}}
+
+/* 1.0.267 (correção): a animação de entrada da conta do dono
+   aparecia nunca — a regra estática da versão exclusiva
+   (animation:none!important fora da tela aprovada) e a regra de
+   reduced-motion (.tech-boot{display:none}) venciam as animações
+   da entrada. Durante a entrada (ev-boot-full) elas voltam com
+   !important, por cima da tela aprovada, sem mudar o visual final. */
+body.tech-ev .tech-boot.ev-full-boot{position:fixed;inset:0;z-index:99965}
+body.ev-boot-full .tech-boot.ev-full-boot{display:block!important}
+body.ev-boot-full .tech-boot.on .tech-boot-flash{animation:techBootFlash 1.1s ease-out both!important}
+body.ev-boot-full .tech-boot.on .tech-boot-core{animation:techBootCore 2.8s cubic-bezier(.16,.84,.3,1) both!important}
+body.ev-boot-full .tech-boot.on .tech-boot-ring{animation:techBootRing 2.8s cubic-bezier(.16,.84,.3,1) both!important}
+body.ev-boot-full .tech-boot.on .tech-boot-ring.r2{animation-delay:.32s!important}
+body.ev-boot-full .tech-boot.on .tech-boot-ring.r3{animation-delay:.64s!important}
+body.ev-boot-full .tech-boot.on .tech-boot-ring.r4{animation-delay:.96s!important}
+body.ev-boot-full .tech-boot.on .tech-boot-corner{animation:techBootCorner 2.8s cubic-bezier(.16,.84,.3,1) both!important}
+body.ev-boot-full .tech-boot.on .tech-boot-label{animation:techBootLabel 2.8s ease both!important}
+body.ev-boot-full .tech-boot.on .tech-boot-scan{animation:techBootScan 2.1s ease-in-out .3s both!important}
+body.ev-boot-full #ev-foto>section,body.ev-boot-full #ev-foto>header,
+body.ev-boot-full #ev-foto>footer{animation:techBootIn 1.05s cubic-bezier(.16,.84,.3,1) both!important}
+body.ev-boot-full #ev-foto>section:nth-of-type(2){animation-delay:.18s!important}
+body.ev-boot-full #ev-foto>section:nth-of-type(3){animation-delay:.36s!important}
+body.ev-boot-full #ev-foto>section:nth-of-type(4){animation-delay:.54s!important}
+body.ev-boot-full #ev-foto>section:nth-of-type(5){animation-delay:.72s!important}
+body.ev-boot-full #ev-foto>section:nth-of-type(6){animation-delay:.9s!important}
+@media(max-width:760px){
+  body.ev-boot-full .tech-boot.on .tech-boot-ring,
+  body.ev-boot-full .tech-boot.on .tech-boot-core,
+  body.ev-boot-full .tech-boot.on .tech-boot-corner,
+  body.ev-boot-full .tech-boot.on .tech-boot-label{animation-duration:1.9s!important}}
