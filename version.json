@@ -1,9 +1,9 @@
 {
   "downloadUrl": "downloads/KorweBot1232.apk",
-  "latestVersion": "1.0.236",
-  "latestVersionCode": "237",
-  "notes": "KorweBot 1.0.236: escuta por voz não desliga mais sozinha — ativar o microfone mantém ouvindo contínuo até desligar; silêncio/encerramento do navegador só reinicia a escuta preservando o já transcrito (conversa, modo espaço, gravação longa e reserva do servidor). Silêncio continua sem responder; espaço libera a resposta.",
-  "updatedAt": "2026-12-26T22:52:00-03:00",
+  "latestVersion": "1.0.237",
+  "latestVersionCode": "238",
+  "notes": "KorweBot 1.0.237: a Thalita não soa mais igual à Francisca — a Microsoft retirou a Thalita do serviço de vozes do Edge e ela caía calada na Francisca; agora, ao escolher a Thalita, o site fala com o timbre substituto Ava, audivelmente diferente, e avisa na tela. A Francisca continua sendo a Francisca, nenhuma voz foi removida da lista e voz que falhar avisa qual falhou.",
+  "updatedAt": "2026-12-26T22:56:00-03:00",
   "webUrl": "app.html",
-  "versionCode": 237
+  "versionCode": 238
 }

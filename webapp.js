@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.236", WEB_VERSION_CODE = 237;
+  var WEB_VERSION = "1.0.237", WEB_VERSION_CODE = 238;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -19089,6 +19089,63 @@
     return best||voices[0];
   }
 
+  // 1.0.237: Thalita NÃO é a Francisca. A Microsoft retirou a
+  // pt-BR-ThalitaMultilingualNeural do serviço de vozes do Edge
+  // (dez/2026): o navegador ainda lista "Microsoft Thalita Online
+  // (Natural)", mas o serviço sintetiza calado com a Francisca —
+  // medido: mesma duração/amostras da Francisca. Por isso, quando
+  // a Thalita é a voz escolhida, o site fala com o timbre
+  // substituto AvaMultilingual do próprio navegador (mesmo
+  // mapeamento da Víck Voz PC), audivelmente diferente da
+  // Francisca, e avisa na tela. A opção Thalita continua na
+  // lista; nenhuma voz é removida e nenhum fallback é silencioso.
+  // THALITA-INICIO
+  function isThalitaBrowserVoice(v){
+    return !!v&&/thalita/i.test(String(v.name||""));
+  }
+  function thalitaSubstituteVoice(voices){
+    var list=voices||[];
+    function find(re){
+      return list.find(function(v){return re.test(String(v.name||""));});
+    }
+    return find(/ava\s*multilingual/i)||
+      find(/\bava\b[^]*online|online[^]*\bava\b/i)||
+      find(/emma\s*multilingual/i)||null;
+  }
+  function resolveVoiceForSpeech(voice,voices){
+    if(!isThalitaBrowserVoice(voice))
+      return{voice:voice,substituted:false,unavailable:false};
+    var sub=thalitaSubstituteVoice(voices);
+    if(sub&&sub!==voice)
+      return{voice:sub,substituted:true,unavailable:false};
+    return{voice:voice,substituted:false,unavailable:true};
+  }
+  // Valor único por voz no seletor: voiceURI sozinho pode vir
+  // vazio ou repetido em alguns navegadores e a escolha caía na
+  // primeira voz da lista (a Francisca). URI+nome+idioma resolve
+  // exatamente a voz tocada.
+  function browserVoiceOptionValue(v){
+    return [String(v.voiceURI||""),String(v.name||""),
+      String(v.lang||"")].join("\u0001");
+  }
+  function findBrowserVoiceByOptionValue(voices,val){
+    var list=voices||[],parts=String(val||"").split("\u0001");
+    if(parts.length===3){
+      var exact=list.find(function(v){
+        return String(v.voiceURI||"")===parts[0]&&
+          String(v.name||"")===parts[1]&&
+          String(v.lang||"")===parts[2];});
+      if(exact)return exact;
+      var byName=list.find(function(v){
+        return String(v.name||"")===parts[1]&&
+          String(v.lang||"")===parts[2];});
+      if(byName)return byName;
+    }
+    return list.find(function(v){return v.voiceURI===val;})||null;
+  }
+  // THALITA-FIM
+  var thalitaSubToastAt=0,browserVoiceErrorToastAt=0;
+
   // ---------- Latência de voz (1.0.87) ----------
   // Fala frase a frase conforme o modelo gera (streaming), em vez de
   // esperar a resposta inteira. Fila sequencial; stopSpeaking cancela.
@@ -20473,9 +20530,29 @@
       var voice=(opts&&opts.__importedFallback)?
         pickImportedFallbackVoice():
         (opts&&(opts.forceVoiceURI||opts.forceVoiceName))?
-          (browserVoices().find(function(v){return v.voiceURI===opts.forceVoiceURI;})||
+          (browserVoices().find(function(v){return v.voiceURI===opts.forceVoiceURI&&
+              (!opts.forceVoiceName||v.name===opts.forceVoiceName);})||
            browserVoices().find(function(v){return v.name===opts.forceVoiceName;})||
            pickBrowserVoice()):pickBrowserVoice();
+      // 1.0.237: Thalita escolhida fala com o timbre substituto
+      // Ava (diferente da Francisca), com aviso na tela; sem
+      // substituta neste navegador, avisa que a Microsoft retirou
+      // a Thalita e ela soaria como a Francisca — nunca calado.
+      var voiceResolved=resolveVoiceForSpeech(voice,browserVoices());
+      if(voiceResolved.substituted){
+        if(Date.now()-thalitaSubToastAt>600000){
+          thalitaSubToastAt=Date.now();
+          toast("A Microsoft retirou a Thalita do serviço e ela soava igual à Francisca. "+
+            "Usando o timbre substituto Ava para a Thalita, diferente da Francisca.");
+        }
+      }else if(voiceResolved.unavailable){
+        if(Date.now()-thalitaSubToastAt>600000){
+          thalitaSubToastAt=Date.now();
+          toast("A Microsoft retirou a Thalita do serviço e neste navegador não há a voz substituta Ava; "+
+            "a Thalita pode soar como a Francisca. Escolha outra voz em Configurações > Voz se quiser um timbre diferente.");
+        }
+      }
+      voice=voiceResolved.voice;
       // 1.0.114: texto português normal (a grafia fonética da
       // 1.0.113 foi revertida — piorava o sotaque na voz inglesa);
       // só números por extenso e a correção cirúrgica da lista
@@ -20511,7 +20588,17 @@
           try{techWrittenBoundary(ev.charIndex);}catch(e){}
       };
       u.onend=function(){doneSpeak();};
-      u.onerror=function(){doneSpeak(started?undefined:"blocked");};
+      u.onerror=function(ev){
+        // 1.0.237: voz que falha avisa na tela qual falhou —
+        // interrupção/cancelamento normal não é falha.
+        var err=ev&&ev.error?String(ev.error):"";
+        if(err&&err!=="interrupted"&&err!=="canceled"&&
+           Date.now()-browserVoiceErrorToastAt>30000){
+          browserVoiceErrorToastAt=Date.now();
+          toast("A voz "+(voice?voice.name:"do navegador")+
+            " falhou neste navegador ("+err+"). Se continuar, escolha outra voz em Configurações > Voz.");
+        }
+        doneSpeak(started?undefined:"blocked");};
       speechSynthesis.speak(u);
       if(opts&&opts.detectBlocked){
         // Se a fala não começar logo, o navegador bloqueou o
@@ -22851,7 +22938,13 @@
         if(typeof trainedSyncUi==="function")trainedSyncUi();
         importedSetStatus("");
         var name=chosen?chosen.name:"a voz automática";
-        if(announce!==false)toast("Voz ativa agora: "+name);
+        // 1.0.237: Thalita com timbre substituto Ava — o teste
+        // nomeia a substituição em vez de fingir a voz retirada.
+        if(isThalitaBrowserVoice(chosen))
+          name="a Thalita, com o timbre substituto Ava, diferente da Francisca";
+        if(announce!==false)toast(isThalitaBrowserVoice(chosen)?
+          "Voz ativa agora: Thalita (timbre substituto Ava, porque a Microsoft retirou a Thalita e ela soava igual à Francisca)":
+          "Voz ativa agora: "+name);
         browserSpeak(voiceTestText(name),false,{allowRepeat:true,fast:true,
           forceVoiceURI:chosen?chosen.voiceURI:"",forceVoiceName:chosen?chosen.name:""});
       }
@@ -23183,13 +23276,18 @@
             (savedChoice.lang?" ("+esc(savedChoice.lang)+")":"")+" — não encontrada neste navegador agora</option>";
         }
         sel.innerHTML='<option value="">Automática (melhor voz em português brasileiro; Francisca Natural no Edge)</option>'+extra+
-          voices.map(function(v){return '<option value="'+esc(v.voiceURI)+'">'+esc(v.name)+
-            " ("+esc(v.lang)+") · fala em português brasileiro</option>";}).join("");
-        sel.value=matched?matched.voiceURI:((savedChoice&&extra)?"__saved__":"");
+          voices.map(function(v){return '<option value="'+esc(browserVoiceOptionValue(v))+'">'+esc(v.name)+
+            " ("+esc(v.lang)+") · fala em português brasileiro"+
+            (isThalitaBrowserVoice(v)?
+              " · a Microsoft retirou esta voz do serviço (soava igual à Francisca); o site usa o timbre substituto Ava, diferente da Francisca":"")+
+            "</option>";}).join("");
+        sel.value=matched?browserVoiceOptionValue(matched):((savedChoice&&extra)?"__saved__":"");
         var note=body.querySelector("#vs-browser-voice-note");
         if(note){
           note.textContent=savedChoice?(matched?
-            "Voz escolhida e fixa: "+matched.name+". Ela fala em português brasileiro (sotaque estrangeiro pode permanecer em voz de outro idioma) e continua ao sair e voltar ao site.":
+            "Voz escolhida e fixa: "+matched.name+". Ela fala em português brasileiro (sotaque estrangeiro pode permanecer em voz de outro idioma) e continua ao sair e voltar ao site."+
+            (isThalitaBrowserVoice(matched)?
+              " A Microsoft retirou a Thalita do serviço de vozes do Edge e ela passou a soar igual à Francisca; por isso o site fala a Thalita com o timbre substituto Ava, audivelmente diferente da Francisca. A Francisca continua sendo a Francisca.":""):
             "Sua voz escolhida ("+(savedChoice.name||savedChoice.uri)+") não foi encontrada neste navegador agora; a escolha continua salva e volta a valer onde ela existir. Enquanto isso, usa a melhor voz em português brasileiro."):
             "Automática: usa a melhor voz em português brasileiro. Todas as vozes voltaram à lista; nas masculinas estrangeiras (como William) tentamos português brasileiro no idioma da fala e na pronúncia, mas o sotaque próprio pode permanecer.";
         }
@@ -23270,8 +23368,11 @@
           return;}
         if(!this.value){useBrowserVoiceNow(null);return;}
         var val=this.value;
-        var chosen=browserVoices().find(function(x){return x.voiceURI===val;});
-        useBrowserVoiceNow(chosen||{voiceURI:val,name:val,lang:""});};
+        var chosen=findBrowserVoiceByOptionValue(browserVoices(),val);
+        if(!chosen){
+          toast("Essa voz não foi encontrada neste navegador agora; nenhuma voz foi trocada.");
+          drawBrowserVoices();return;}
+        useBrowserVoiceNow(chosen);};
       rateInput.oninput=function(){p=profile();p.settings.browserVoiceRate=Math.max(0.5,Math.min(3,parseFloat(this.value)||1.3));p.settings.browserVoiceRateSet=true;persist();drawRate();};
       rateInput.onchange=function(){p=profile();persist();drawRate();stopSpeaking();
         speakText("Velocidade "+speechRateSetting().toFixed(2).replace(".",",")+" vezes. Sistemas verificados e funcionando.",{allowRepeat:true});};
@@ -23676,11 +23777,12 @@
       body.querySelector("#vs-browser-test").onclick=function(){p=profile();
         var sel=body.querySelector("#vs-browser-voice");
         var chosen=sel&&sel.value&&sel.value!=="__saved__"?
-          browserVoices().find(function(x){return x.voiceURI===sel.value;}):null;
+          findBrowserVoiceByOptionValue(browserVoices(),sel.value):null;
         useBrowserVoiceNow(chosen||null,false);};
       body.querySelector("#vs-browser-favorite").onclick=function(){
         var sel=body.querySelector("#vs-browser-voice"),uri=sel?sel.value:"";
-        var v=browserVoices().find(function(x){return x.voiceURI===uri;})||pickBrowserVoice();
+        var v=(uri&&uri!=="__saved__"?
+          findBrowserVoiceByOptionValue(browserVoices(),uri):null)||pickBrowserVoice();
         if(!v){toast("Nenhuma voz do navegador disponível ainda.");return;}
         if(p.settings.favoriteBrowserVoices.some(function(f){return f.uri===v.voiceURI;})){
           toast("Essa voz já está nos preferidos.");return;}
