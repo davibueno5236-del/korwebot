@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.235", WEB_VERSION_CODE = 236;
+  var WEB_VERSION = "1.0.236", WEB_VERSION_CODE = 237;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -12717,8 +12717,11 @@
         techRecFail("Não consegui usar o microfone. Confira a permissão do navegador e toque no microfone de novo.");
         return;
       }
-      // no-speech/network/aborted: a sessão pode encerrar; o onend
-      // reinicia sozinho e a gravação continua sem perder o começo.
+      // no-speech/aborted (1.0.236): silêncio NÃO é falha — a
+      // sessão reinicia no onend e a gravação continua ouvindo
+      // até ele enviar/cancelar. Antes cada silêncio contava
+      // erro e, depois de 12, a gravação desligava sozinha.
+      if(ev.error==="no-speech"||ev.error==="aborted")return;
       techRec.errors++;
       if(techRec.errors>12)
         techRecFail("A gravação parou por erro do reconhecimento de voz. Toque no microfone para tentar de novo.");
@@ -16367,7 +16370,7 @@
   // Escuta pelo servidor: grava leve (opus 16 kbps), percebe o fim
   // da fala pelo nível real e transcreve. Devolve objeto com
   // stop()/abort() compatível com o reconhecimento do navegador.
-  function serverListenOnce(onText,onState){
+  function serverListenOnce(onText,onState,opts){
     if(!navigator.mediaDevices||!window.MediaRecorder){
       toast("Este navegador não grava áudio para transcrever. Escreva na barra de texto.");
       return null;
@@ -16428,11 +16431,7 @@
         });
       });
     }
-    navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,
-      noiseSuppression:true,autoGainControl:true}})
-    .then(function(st){
-      if(done){st.getTracks().forEach(function(t){t.stop();});return;}
-      stream=st;
+    function startRecorder(){
       var mime=MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
         ?"audio/webm;codecs=opus"
         :(MediaRecorder.isTypeSupported("audio/mp4")?"audio/mp4":"");
@@ -16441,6 +16440,14 @@
           :new MediaRecorder(stream,{audioBitsPerSecond:16000});
       }catch(e){rec=new MediaRecorder(stream);}
       rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data);};
+      rec.start(250);
+    }
+    navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,
+      noiseSuppression:true,autoGainControl:true}})
+    .then(function(st){
+      if(done){st.getTracks().forEach(function(t){t.stop();});return;}
+      stream=st;
+      startRecorder();
       try{
         var AC=window.AudioContext||window.webkitAudioContext;
         if(AC){
@@ -16461,12 +16468,26 @@
               lastLoudAt=now;
             }
             if(speechAt&&now-lastLoudAt>LISTEN_PAUSE_MS)finish(true);
-            else if(!speechAt&&now-startedAt>9000)finish(true);
-            else if(now-startedAt>30000)finish(true);
+            else if(!speechAt&&opts&&opts.idleMs&&now-startedAt>opts.idleMs)
+              finish(true);
+            else if(!speechAt&&now-startedAt>60000){
+              // 1.0.236: escuta ativada não desliga sozinha no
+              // silêncio (antes parava em 9s). Descarta o silêncio
+              // gravado e continua ouvindo até ele falar/desligar.
+              startedAt=now;peak=0;
+              if(rec&&rec.state==="recording"){
+                var oldRec=rec;
+                oldRec.onstop=function(){
+                  if(done||rec!==oldRec)return;
+                  chunks=[];startRecorder();
+                };
+                try{oldRec.stop();}catch(e){chunks=[];}
+              }else chunks=[];
+            }
+            else if(speechAt&&now-speechAt>120000)finish(true);
           },40);
         }
       }catch(e){}
-      rec.start(250);
       voiceDiag("escuta pelo servidor: captando sua voz… fale agora");
       if(onState)onState("listening");
     })
@@ -16478,11 +16499,25 @@
     });
     return handle;
   }
-  function listenOnce(onText,onState,onPartial){
+  // ESCUTA-INICIO
+  // 1.0.236: escuta da conversa ativada fica ouvindo CONTÍNUO até
+  // ele desligar (bola/botão/espaço vazio) ou a frase terminar.
+  // Causa do bug "escuta 1 segundo e para": o reconhecimento do
+  // navegador encerra a sessão sozinho no silêncio (erro
+  // no-speech/aborted + onend, no Edge em ~1s) e o código antigo
+  // tratava isso como fim da escuta — no modo espaço só reiniciava
+  // se já tivesse ouvido algo; fora dele, encerrava e ainda
+  // mostrava "Não ouvi nada". Agora silêncio/encerramento do
+  // navegador só reinicia a sessão (com espera curta, sem loop
+  // apertado), preservando o já transcrito; sem prazo de 8s/20s
+  // desligando sozinho. Silêncio nunca responde: resposta só após
+  // frase + pausa de 0,5s (ou espaço, no modo dele).
+  function listenOnce(onText,onState,onPartial,opts){
     if(ownerVisualOnly()){if(onState)onState("idle");return;}
     speakerGuardStart();
     var rawOnText=onText;
     var holdSpace=(typeof spaceOnlyMode==="function"&&spaceOnlyMode());
+    var idleMs=(opts&&opts.idleMs)?opts.idleMs:0;
     onText=function(t){
       if(speakerGateOn()&&Date.now()-lastSpeakerScoreAt>2500){
         var d=speakerVerifyRecent();
@@ -16495,7 +16530,7 @@
       // o espaço (ou toque no aviso), sem responder sozinha.
       var heldOnText=onText,held=false;
       onText=function(t){
-        if(typeof spaceReleased!=="undefined"&&spaceReleased){heldOnText(t);return;}
+        if(spaceReleased){heldOnText(t);return;}
         if(held)return;held=true;
         if(typeof spaceReleaseArm==="function")
           spaceReleaseArm(function(){heldOnText(t);});
@@ -16504,110 +16539,199 @@
     }
     // 1.0.172: se o serviço de voz do navegador falhou há pouco,
     // vai direto para a escuta pelo servidor, sem esperar o erro.
-    if(!SR||srNetworkRecent())return serverListenOnce(onText,onState);
-    var fellBack=false;
-    function fallbackToServer(){
-      if(fellBack)return null;fellBack=true;markSrNetwork();
-      voiceDiag("o serviço de voz do navegador não conectou · escutando pelo servidor");
-      return serverListenOnce(onText,onState);
+    if(!SR||srNetworkRecent())return serverListenOnce(onText,onState,opts);
+    var done=false,heard="",heardBase="",finalParts=[],spaceReleased=false;
+    var rec=null,session=0,sessionAt=0,failures=0,priorityHeld=false;
+    var silenceTimer=null,restartTimer=null,idleTimer=null,watchTimer=null;
+    var serverHandle=null,fellBack=false;
+    function clearTimers(){
+      [silenceTimer,restartTimer,idleTimer,watchTimer].forEach(function(t){
+        if(t)clearTimeout(t);});
+      silenceTimer=restartTimer=idleTimer=watchTimer=null;
     }
-    var rec=new SR();rec.lang=langTag();window.__korweMicPriority=(window.__korweMicPriority||0)+1;
-    // Edge: com interimResults=false ele pode nunca entregar o resultado
-    // final nem disparar onend, deixando a tela em "Ouvindo…" para sempre.
-    // Capturamos também o texto parcial e encerramos por silêncio/timeout.
-    rec.continuous=holdSpace;rec.interimResults=true;rec.maxAlternatives=1;
-    var done=false,heard="",silenceTimer=null,maxTimer=null;
-    function clearTimers(){if(silenceTimer)clearTimeout(silenceTimer);if(maxTimer)clearTimeout(maxTimer);silenceTimer=maxTimer=null;}
-    function finish(deliver){
-      if(done)return;done=true;clearTimers();
-      if(holdSpace&&spaceReleased&&typeof spaceReleaseClear==="function")spaceReleaseClear();
+    function detach(r){
+      if(!r)return;
+      try{r.onresult=r.onerror=r.onend=r.onspeechstart=null;}catch(e){}
+      try{r.abort();}catch(e){try{r.stop();}catch(e2){}}
+    }
+    function releasePriority(){
+      if(!priorityHeld)return;priorityHeld=false;
       window.__korweMicPriority=Math.max(0,(window.__korweMicPriority||1)-1);
-      try{rec.onresult=rec.onerror=rec.onend=rec.onspeechstart=null;}catch(e){}
-      try{rec.stop();}catch(e){try{rec.abort();}catch(e2){}}
+    }
+    function finish(deliver){
+      if(serverHandle){
+        if(done)return;done=true;clearTimers();
+        var h=serverHandle;serverHandle=null;
+        try{if(deliver)h.stop();else h.abort();}catch(e){}
+        return;
+      }
+      if(done)return;done=true;clearTimers();releasePriority();
+      if(holdSpace&&spaceReleased&&typeof spaceReleaseClear==="function")
+        spaceReleaseClear();
+      var r=rec;rec=null;session++;detach(r);
       if(onState)onState("idle");
       var t=String(heard||"").trim();
       if(deliver&&t)onText(t);
     }
+    var handle={stop:function(){finish(true);},
+      abort:function(){finish(false);}};
     function armSilence(ms){
       if(silenceTimer)clearTimeout(silenceTimer);
       silenceTimer=setTimeout(function(){finish(true);},ms);
     }
-    var finalParts=[],spaceReleased=false;
-    rec.onresult=function(ev){
-      var finalText="",interimText="";
-      for(var i=ev.resultIndex||0;i<ev.results.length;i++){
-        var r=ev.results[i];if(!r||!r[0])continue;
-        if(r.isFinal)finalText+=r[0].transcript;else interimText+=r[0].transcript;
+    var idleDeadline=0;
+    function armIdle(){
+      // Prazo único desde a ativação: reiniciar a sessão no
+      // silêncio não empurra o prazo do ditado para sempre.
+      if(!idleMs||heard.trim()||idleTimer)return;
+      if(!idleDeadline)idleDeadline=Date.now()+idleMs;
+      idleTimer=setTimeout(function(){
+        idleTimer=null;if(!heard.trim())finish(true);
+      },Math.max(0,idleDeadline-Date.now()));
+    }
+    function combine(base,part){
+      base=String(base||"").trim();part=String(part||"").trim();
+      return (base+(base&&part?" ":"")+part).trim();
+    }
+    function restartSoon(delay){
+      if(done||fellBack||restartTimer)return;
+      restartTimer=setTimeout(function(){
+        restartTimer=null;startSession();
+      },delay);
+    }
+    function fallbackToServer(){
+      if(fellBack||done)return;
+      fellBack=true;clearTimers();releasePriority();
+      var r=rec;rec=null;session++;detach(r);
+      voiceDiag("o serviço de voz do navegador não conectou · escutando pelo servidor");
+      if(typeof markSrNetwork==="function")markSrNetwork();
+      serverHandle=serverListenOnce(onText,onState,opts);
+      if(!serverHandle){
+        // Sem reserva: volta a tentar o navegador, sem desligar.
+        fellBack=false;failures++;
+        restartSoon(Math.min(4000,500*Math.pow(2,Math.min(failures,3))));
       }
-      if(holdSpace){
-        if(finalText.trim())finalParts.push(finalText.trim());
-        heard=(finalParts.join(" ")+" "+interimText).trim();
-        if(heard){
+    }
+    function startSession(){
+      if(done||fellBack)return;
+      var my=++session;sessionAt=Date.now();
+      var r;
+      try{r=new SR();}catch(e){
+        failures++;
+        if(failures>10){finish(false);
+          toast("Não consegui abrir o microfone. Confira a permissão do navegador.");
+          return;}
+        restartSoon(Math.min(4000,400*Math.pow(2,Math.min(failures,3))));
+        return;
+      }
+      rec=r;
+      if(!priorityHeld){
+        priorityHeld=true;
+        window.__korweMicPriority=(window.__korweMicPriority||0)+1;
+      }
+      // Edge: interimResults=false pode nunca entregar final nem
+      // onend. Contínuo + parciais: quem encerra é a pausa/espaço.
+      r.lang=langTag();r.continuous=true;r.interimResults=true;
+      r.maxAlternatives=1;
+      r.onresult=function(ev){
+        if(my!==session||done)return;
+        failures=0;
+        if(watchTimer){clearTimeout(watchTimer);watchTimer=null;}
+        var finalText="",interimText="";
+        for(var i=ev.resultIndex||0;i<ev.results.length;i++){
+          var res=ev.results[i];if(!res||!res[0])continue;
+          if(res.isFinal)finalText+=res[0].transcript;
+          else interimText+=res[0].transcript;
+        }
+        if(holdSpace){
+          if(finalText.trim())finalParts.push(finalText.trim());
+          heard=combine(finalParts.join(" "),interimText);
+          if(heard){
+            if(onPartial)try{onPartial(heard);}catch(e){}
+            listenVoiceDetected();
+            // Só o espaço libera; silêncio mantém ouvindo.
+            if(typeof spaceReleaseArm==="function")
+              spaceReleaseArm(function(){spaceReleased=true;finish(true);});
+          }
+          return;
+        }
+        if(finalText.trim()){
+          heard=combine(heardBase,finalText);finish(true);return;
+        }
+        if(interimText.trim()){
+          heard=combine(heardBase,interimText);
           if(onPartial)try{onPartial(heard);}catch(e){}
           listenVoiceDetected();
-          // Só o espaço (ou toque no aviso) libera; silêncio
-          // longo mantém aguardando, processando em segundo plano.
-          if(typeof spaceReleaseArm==="function")
-            spaceReleaseArm(function(){spaceReleased=true;finish(true);});
+          armSilence(LISTEN_PAUSE_MS);
         }
-        return;
+      };
+      r.onspeechstart=function(){
+        if(my!==session||done)return;
+        failures=0;listenVoiceDetected();
+        // Falou mas nada foi transcrito: reinicia a sessão em vez
+        // de encerrar a escuta.
+        if(watchTimer)clearTimeout(watchTimer);
+        watchTimer=setTimeout(function(){
+          if(my!==session||done||heard.trim())return;
+          session++;detach(r);if(rec===r)rec=null;restartSoon(250);
+        },6000);
+      };
+      r.onerror=function(ev){
+        if(my!==session||done)return;
+        var err=ev&&ev.error;
+        if(err==="not-allowed"||err==="service-not-allowed"){
+          finish(false);
+          toast("Microfone bloqueado neste navegador. Permita o microfone para este site nas configurações do navegador, ou escreva o pedido na barra de texto.");
+          return;
+        }
+        if(err==="network"&&!heard.trim()){fallbackToServer();return;}
+        if(heard.trim()&&err!=="no-speech"&&err!=="aborted"){
+          finish(true);return;
+        }
+        // Silêncio/aborto do navegador: NÃO desliga. Preserva o
+        // já ouvido e reinicia com espera curta (sem loop).
+        if(!holdSpace&&heard.trim())heardBase=heard;
+        session++;detach(r);if(rec===r)rec=null;
+        if(err==="no-speech"||err==="aborted"){
+          restartSoon(350);return;
+        }
+        failures++;
+        if(failures>10){
+          finish(false);
+          toast("Não consegui ouvir agora. Confira a permissão do microfone ou escreva o pedido na barra de texto.");
+          return;
+        }
+        restartSoon(Math.min(4000,400*Math.pow(2,Math.min(failures,3))));
+      };
+      r.onend=function(){
+        if(my!==session||done)return;
+        // Navegador encerrou a sessão (silêncio/fim de frase sem
+        // final): continua ouvindo, sem entregar nada sozinho.
+        if(!holdSpace&&heard.trim())heardBase=heard;
+        session++;if(rec===r)rec=null;
+        var lived=Date.now()-sessionAt;
+        if(lived<800){
+          failures++;
+          restartSoon(Math.min(4000,350*Math.pow(2,Math.min(failures,3))));
+        }else{failures=0;restartSoon(200);}
+      };
+      try{
+        r.start();
+        if(onState)onState("listening");
+        armIdle();
+      }catch(e){
+        if(my!==session)return;
+        session++;if(rec===r)rec=null;failures++;
+        if(failures>10){finish(false);
+          toast("Não consegui abrir o microfone. Confira a permissão do navegador.");
+          return;}
+        restartSoon(Math.min(4000,400*Math.pow(2,Math.min(failures,3))));
       }
-      if(finalText.trim()){heard=finalText;finish(true);return;}
-      if(interimText.trim()){heard=interimText;
-        if(onPartial)try{onPartial(heard);}catch(e){}
-        // Endpointing rápido (1.0.87): cada parcial novo reinicia o
-        // temporizador, então só encerra após silêncio real curto —
-        // 550ms com frase formada, 850ms com poucas palavras (1.0.106;
-        // antes 750/1100ms). Cada parcial reinicia o timer, então quem
-        // continua falando não é cortado.
-        // Resposta liberada só após meio segundo de pausa; enquanto
-        // isso a transcrição/entendimento segue em segundo plano.
-        listenVoiceDetected();
-        armSilence(LISTEN_PAUSE_MS);}
-    };
-    rec.onspeechstart=function(){listenVoiceDetected();if(!holdSpace)armSilence(6000);};
-    rec.onerror=function(ev){
-      if(holdSpace&&!spaceReleased&&heard.trim()&&
-         (ev.error==="no-speech"||ev.error==="aborted")){
-        try{rec.start();}catch(e){}
-        return;
-      }
-      if(heard.trim()){finish(true);return;}
-      if(ev.error==="network"&&!done){
-        // Não encerra como "idle": a escuta pelo servidor assume.
-        done=true;clearTimers();
-        window.__korweMicPriority=Math.max(0,(window.__korweMicPriority||1)-1);
-        try{rec.onresult=rec.onerror=rec.onend=rec.onspeechstart=null;}catch(e){}
-        try{rec.abort();}catch(e){}
-        fallbackToServer();return;
-      }
-      finish(false);
-      if(ev.error==="not-allowed"||ev.error==="service-not-allowed")
-        toast("Microfone bloqueado neste navegador. Permita o microfone para este site nas configurações do navegador, ou escreva o pedido na barra de texto.");
-      else if(ev.error==="network")fallbackToServer();
-      else if(ev.error==="no-speech")toast("Não ouvi nada. Toque na bola e fale de novo, ou escreva na barra de texto.");
-      else if(ev.error!=="aborted")
-        toast("Não consegui ouvir agora. Confira a permissão do microfone ou escreva o pedido na barra de texto.");
-    };
-    // onend nunca reinicia a escuta (sem loop): só entrega o que já ouviu.
-    // Exceção espaço (conta dele): reconhecimento que encerra por
-    // silêncio reinicia acumulando, aguardando o espaço.
-    rec.onend=function(){
-      if(holdSpace&&!done&&!spaceReleased){
-        try{rec.start();return;}catch(e){}
-      }
-      finish(true);
-    };
-    try{
-      rec.start();if(onState)onState("listening");
-      if(!holdSpace){
-        armSilence(8000);
-        maxTimer=setTimeout(function(){finish(true);},20000);
-      }
-    }catch(e){finish(false);toast("Não consegui abrir o microfone. Confira a permissão do navegador.");}
-    return rec;
+    }
+    startSession();
+    return handle;
   }
-
+  // ESCUTA-FIM
 
   // ---------- Sistema de escuta 24h (1.0.180) ----------
   // Botão ativar/desativar: desativado = não escuta nada e para de
@@ -18618,7 +18742,7 @@
     listenOnce(function(t){
       var input=$("composer-input");
       input.value=(input.value+" "+t).trim();input.focus();
-    });
+    },null,null,{idleMs:15000});
   });
   var mediaRecorder=null,recordChunks=[];
   // 1.0.171: gravar áudio transcrevia só pelo reconhecimento do
