@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.253", WEB_VERSION_CODE = 254;
+  var WEB_VERSION = "1.0.254", WEB_VERSION_CODE = 255;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -24101,13 +24101,16 @@
         '<p class="hint">Duas IAs, sem uma substituir a outra. <strong>Víck</strong> fala com a voz da Thalita. <strong>Conselheira</strong> é a segunda IA, com a voz da Dora rodando <strong>só neste PC</strong>, ilimitada e sem crédito, com o acabamento que você aprovou: mais fina e natural, sem robótico e com eco leve de sala grande. Na primeira vez que você ativar a Conselheira, o navegador baixa o modelo leve dela (<strong>89 MB</strong>) e guarda em cache neste navegador; nas próximas, não baixa de novo. Ao ativar cada uma, ela se apresenta com a voz dela.</p>'+
         '<div class="row"><button class="btn primary2" id="vs-ai-vick" type="button">Ativar a Víck (voz da Thalita)</button>'+
         '<button class="btn primary2" id="vs-ai-conselheira" type="button">Ativar a Conselheira (voz da Dora)</button></div>'+
+        '<div class="field"><label for="vs-ai-rate">Velocidade da voz da IA: <span id="vs-ai-rate-label"></span></label>'+
+        '<input type="range" id="vs-ai-rate" min="0.5" max="3" step="0.05" aria-label="Velocidade da voz da IA"></div>'+
+        '<p class="hint">De 0,50× (bem devagar) até 3,00× (bem rápido). Vale para a Víck (Thalita) e para a Conselheira (Dora) — 1,30× é o ritmo que você aprovou; aumentar aqui acelera a Conselheira sem mudar o acabamento dela. Solte o controle para ouvir o teste na velocidade nova; fica salvo na sua conta.</p>'+
         '<p class="hint" id="vs-ai-status"></p></div>':"")+
         '<div class="card"><h3>Voz do aparelho/navegador</h3>'+
         '<p class="hint">É esta voz que fala no modo servidor gratuito. Todas as vozes de antes voltaram à lista, inclusive as mais de 120 de outros idiomas. Nas masculinas estrangeiras, como William, tentamos mudar para português brasileiro no idioma da fala e na pronúncia cirúrgica; honestidade: o navegador pode manter parte do sotaque próprio da voz. No Edge, a automática prioriza a Microsoft Francisca Natural em português brasileiro, quando disponível. A voz do Narrador do Windows não entra no navegador. A voz que você escolher fica salva e fixa ao sair e voltar ao site, fechar e reabrir o navegador e entrar no Modo Tecnologia; só volta para a automática se você escolher Automática aqui.</p>'+
         '<div class="field"><label for="vs-browser-voice">Voz</label><select id="vs-browser-voice"></select><p class="hint" id="vs-browser-voice-note"></p></div>'+
         '<div class="field"><label for="vs-browser-rate">Velocidade da fala: <span id="vs-browser-rate-label"></span></label>'+
         '<input type="range" id="vs-browser-rate" min="0.5" max="3" step="0.05" aria-label="Velocidade da fala"></div>'+
-        '<p class="hint">De 0,50× (bem devagar) até 3,00× (bem rápido). Vale para todas as vozes: navegador, voz importada MP3 e ElevenLabs/Cartesia. Solte o controle para ouvir o teste na velocidade nova; fica salvo na sua conta.</p>'+
+        '<p class="hint">De 0,50× (bem devagar) até 3,00× (bem rápido). Vale para todas as vozes: navegador (Víck/Thalita), Conselheira (Dora, no cartão Escolher a IA acima), voz importada MP3 e ElevenLabs/Cartesia. Solte o controle para ouvir o teste na velocidade nova; fica salvo na sua conta.</p>'+
         '<div class="field"><label for="vs-voice-volume">Volume da voz: <span id="vs-voice-volume-label"></span></label>'+
         '<input type="range" id="vs-voice-volume" min="0" max="200" step="1" aria-label="Volume da voz">'+
         '<div class="row"><input type="number" id="vs-voice-volume-num" min="0" max="200" step="1" aria-label="Volume da voz em por cento" style="width:90px">'+
@@ -24463,6 +24466,38 @@
           if(aiStatusEl&&t)aiStatusEl.textContent=t;});
         drawAiChoice();
       }
+      // 1.0.254: velocidade visível no cartão Escolher a IA —
+      // mesmo ajuste único (0,50×–3,00×, padrão/aprovado 1,30×),
+      // sincronizado com o controle do cartão da voz do
+      // navegador; vale para Víck e Conselheira (na Dora
+      // multiplica a velocidade do modelo, sem tocar no
+      // acabamento aprovado). Soltar toca o teste na IA ativa.
+      var aiRateInput=body.querySelector("#vs-ai-rate"),
+          aiRateLabel=body.querySelector("#vs-ai-rate-label");
+      function drawAiRate(){
+        if(!aiRateInput)return;
+        var r=speechRateSetting();
+        aiRateInput.value=r;
+        if(aiRateLabel)aiRateLabel.textContent=
+          r.toFixed(2).replace(".",",")+"×";
+        var other=body.querySelector("#vs-browser-rate"),
+            otherLabel=body.querySelector("#vs-browser-rate-label");
+        if(other)other.value=r;
+        if(otherLabel)otherLabel.textContent=
+          r.toFixed(2).replace(".",",")+"×";
+      }
+      if(aiRateInput){
+        drawAiRate();
+        aiRateInput.oninput=function(){
+          setSpeechRateValue(parseFloat(this.value)||1.3);
+          drawAiRate();};
+        aiRateInput.onchange=function(){
+          drawAiRate();stopSpeaking();
+          speakText("Velocidade "+
+            speechRateSetting().toFixed(2).replace(".",",")+
+            " vezes. Sistemas verificados e funcionando.",
+            {allowRepeat:true});};
+      }
       if(aiVickBtn)aiVickBtn.onclick=function(){
         p=profile();stopSpeaking();
         p.settings.aiPersona="vick";
@@ -24729,7 +24764,7 @@
           toast("Essa voz não foi encontrada neste navegador agora; nenhuma voz foi trocada.");
           drawBrowserVoices();return;}
         useBrowserVoiceNow(chosen);};
-      rateInput.oninput=function(){p=profile();p.settings.browserVoiceRate=Math.max(0.5,Math.min(3,parseFloat(this.value)||1.3));p.settings.browserVoiceRateSet=true;persist();drawRate();};
+      rateInput.oninput=function(){p=profile();p.settings.browserVoiceRate=Math.max(0.5,Math.min(3,parseFloat(this.value)||1.3));p.settings.browserVoiceRateSet=true;persist();drawRate();if(typeof drawAiRate==="function")drawAiRate();};
       rateInput.onchange=function(){p=profile();persist();drawRate();stopSpeaking();
         speakText("Velocidade "+speechRateSetting().toFixed(2).replace(".",",")+" vezes. Sistemas verificados e funcionando.",{allowRepeat:true});};
       var volInput=body.querySelector("#vs-voice-volume"),volLabel=body.querySelector("#vs-voice-volume-label");
