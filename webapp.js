@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.246", WEB_VERSION_CODE = 247;
+  var WEB_VERSION = "1.0.247", WEB_VERSION_CODE = 248;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -5737,6 +5737,163 @@
       now.toLocaleDateString(langTag(),{weekday:"short",day:"2-digit",month:"short"}),sec)+
       evHudRows(rows)+evHudCodeStrip(d,6);
   }
+
+  // 1.0.247: tela inteira refeita do zero igual à foto (pedido
+  // do Davi 23:46). Nada dos painéis antigos na tela dele: só
+  // ícones circulares no topo, anel central LIMPO (sem texto de
+  // escuta/nome no meio), medidor à esquerda, lista útil à
+  // direita e anéis menores embaixo, com dados reais do dia a dia.
+  function evFotoMusicLabel(){
+    try{
+      if(typeof entryMp3Player!=="undefined"&&entryMp3Player)
+        return (entryMp3Player.playing?"tocando: ":"pausada: ")+(entryMp3Player.name||"música de entrada");
+      if(typeof ytPlayer!=="undefined"&&ytPlayer)
+        return (ytPlayer.playing?"tocando: ":"pausada: ")+((ytPlayer.music&&ytPlayer.music.name)||"YouTube");
+    }catch(e){}
+    return "nenhuma tocando";
+  }
+  function evFotoRingSvg(cls){
+    return '<svg class="ev-foto-ring '+cls+'" viewBox="0 0 400 400" focusable="false" aria-hidden="true">'+
+      '<circle class="fr-track" cx="200" cy="200" r="190"/>'+
+      '<g class="fr-spin"><circle class="fr-seg" cx="200" cy="200" r="190"/></g>'+
+      '<g class="fr-spin-rev"><circle class="fr-seg2" cx="200" cy="200" r="172"/></g>'+
+      '<g class="fr-spin-slow"><circle class="fr-dots" cx="200" cy="200" r="150"/></g>'+
+      '<circle class="fr-inner" cx="200" cy="200" r="128"/>'+
+      '<g class="fr-spin-rev"><circle class="fr-seg3" cx="200" cy="200" r="108"/></g>'+
+      '<circle class="fr-core-ring" cx="200" cy="200" r="82"/>'+
+      '<circle class="fr-core" cx="200" cy="200" r="58"/>'+
+      '<circle class="fr-nucleus" cx="200" cy="200" r="26"/>'+
+      '</svg>';
+  }
+  function renderEvFoto(d){
+    var left=$("ev-foto-left"),center=$("ev-foto-center"),
+        right=$("ev-foto-right"),bottom=$("ev-foto-bottom");
+    if(!left||!center||!right||!bottom||!d)return;
+    var now=d.now;
+    var time=now.toLocaleTimeString(langTag(),{hour:"2-digit",minute:"2-digit"});
+    var sec=now.getSeconds()+now.getMilliseconds()/1000;
+    var dateLabel=now.toLocaleDateString(langTag(),{weekday:"long",day:"2-digit",month:"long"});
+    // esquerda: medidor circular com hora real e arco de segundos
+    var arc=(sec/60*552.9).toFixed(1);
+    left.innerHTML='<div class="ev-foto-gauge">'+
+      '<svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">'+
+      '<circle class="fg-track" cx="100" cy="100" r="88"/>'+
+      '<circle class="fg-val" cx="100" cy="100" r="88" style="stroke-dasharray:'+arc+' 552.9"/>'+
+      '<g class="fr-spin"><circle class="fg-dash" cx="100" cy="100" r="74"/></g>'+
+      '<circle class="fg-inner" cx="100" cy="100" r="60"/></svg>'+
+      '<div class="ev-foto-gauge-core"><strong>'+esc(time)+'</strong><span>'+esc(dateLabel)+'</span></div></div>'+
+      '<div class="ev-foto-left-rows">'+
+      '<div><i>clima</i><b>'+esc(d.weather)+'</b></div>'+
+      '<div><i>rede</i><b>'+esc(d.signal.label)+'</b></div>'+
+      '<div><i>energia</i><b>'+esc(d.battery)+'</b></div></div>';
+    // centro: anel limpo, nenhum texto no meio
+    center.innerHTML=evFotoRingSvg(d.speaking?"speaking":(d.listening?"listening":"idle"));
+    // direita: lista vertical útil do dia a dia, com marcadores
+    var rows=[
+      ["data",dateLabel+" de "+now.getFullYear()],
+      ["clima",d.weather],
+      ["música",evFotoMusicLabel()],
+      ["conversas",d.p.conversations.length],
+      ["arquivos",d.p.files.length],
+      ["links salvos",(d.p.savedLinks||[]).length],
+      ["músicas salvas",(d.p.youtubeMusics||[]).length],
+      ["próximo",d.next?(d.next.title+" · "+d.next.dt.toLocaleString(langTag())):"nenhum agendamento"],
+      ["rede",d.signal.label+" — "+d.signal.detail],
+      ["conta",d.cloud&&d.cloud.email?d.cloud.email:"sem login na nuvem"],
+      ["plano",(techTrialState&&techTrialState.state)||"verificando"],
+      ["voz",d.voice],
+      ["versão",WEB_VERSION]
+    ];
+    right.innerHTML='<div class="ev-foto-list">'+rows.map(function(r){
+      return '<div class="ev-foto-row"><span>'+esc(r[0])+'</span><b>'+esc(String(r[1]))+'</b></div>';
+    }).join("")+'</div>'+
+    '<div class="ev-foto-actions">'+
+      '<button type="button" data-foto-action="music-pause" title="Pausar música">⏸ Pausar</button>'+
+      '<button type="button" data-foto-action="music-resume" title="Continuar música">▶ Continuar</button>'+
+      '<button type="button" data-foto-action="music-stop" title="Parar música">⏹ Parar</button>'+
+      '<button type="button" data-foto-action="ideas">Ideias</button>'+
+      '<button type="button" data-foto-action="sheet">Planilha</button>'+
+      '<a href="video-editor.html" target="_blank" rel="noopener">Editor de vídeos</a>'+
+      '<button type="button" data-foto-action="screen">Ver minha tela</button>'+
+      '<button type="button" data-foto-action="screen-bg">Tela atrás</button>'+
+      '<button type="button" data-foto-action="training">Respostas automáticas</button>'+
+      '<button type="button" data-foto-action="exit">Sair do Modo</button>'+
+    '</div>';
+    // embaixo: anéis menores com números reais clicáveis
+    function smallRing(action,num,label){
+      return '<button type="button" class="ev-foto-small" data-foto-action="'+action+'" title="'+esc(label)+'">'+
+        '<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">'+
+        '<circle class="fs-track" cx="50" cy="50" r="44"/>'+
+        '<g class="fr-spin"><circle class="fs-seg" cx="50" cy="50" r="44"/></g>'+
+        '<circle class="fs-inner" cx="50" cy="50" r="32"/></svg>'+
+        '<span class="ev-foto-small-num"'+(String(num).length>4?' style="font-size:13px;top:40px"':'')+'>'+esc(String(num))+'</span>'+
+        '<span class="ev-foto-small-label">'+esc(label)+'</span></button>';
+    }
+    bottom.innerHTML=smallRing("library",d.p.conversations.length,"conversas")+
+      smallRing("library",d.p.files.length,"arquivos")+
+      smallRing("library",(d.p.savedLinks||[]).length,"links")+
+      '<span class="ev-foto-bottom-spacer"></span>'+
+      smallRing("settings",(d.p.scheduledEvents||[]).length,"agendamentos")+
+      smallRing("help",WEB_VERSION,"versão");
+  }
+  var evFotoWired=false;
+  function wireEvFoto(){
+    if(evFotoWired)return;evFotoWired=true;
+    var foto=$("ev-foto");if(!foto)return;
+    foto.addEventListener("click",function(ev){
+      var btn=ev.target.closest("[data-foto-action]");if(!btn)return;
+      var a=btn.getAttribute("data-foto-action");
+      if(a==="camera"){if(typeof camShowPanel==="function")camShowPanel(true);}
+      else if(a==="music-pause")youtubeMusicAnswer({action:"pause"}).then(function(r){toast(r);});
+      else if(a==="music-resume")youtubeMusicAnswer({action:"resume"}).then(function(r){toast(r);});
+      else if(a==="music-stop"){youtubeMusicAnswer({action:"stop"}).then(function(r){toast(r);});renderEvVisual(true);}
+      else if(a==="ideas")techIdeasGenerate();
+      else if(a==="sheet"){var input=$("tech-text-input");if(input){input.value="crie uma planilha sobre ";input.focus();}}
+      else if(a==="screen")startScreenView();
+      else if(a==="screen-bg")toggleEvScreenBg();
+      else if(a==="training")openOwnerAutoAnswersSettings();
+      else if(a==="exit"){var b=$("tech-exit");if(b)b.click();}
+      else if(a==="library"||a==="settings"||a==="help"){
+        var target=document.querySelector('[data-tech-nav="'+a+'"]');
+        if(target)target.click();
+      }
+    });
+  }
+  // Tira TUDO dos painéis antigos da tela dele (DOM), guarda só
+  // para restaurar se outra conta entrar na mesma aba. Câmera e
+  // programação ficam como sobreposições escondidas funcionais.
+  var ownerRemovedOldPanels=[];
+  function ownerFotoScreen(){
+    var foto=$("ev-foto");
+    var mine=typeof isDaviAccount==="function"&&isDaviAccount()&&!evChildKind;
+    if(!mine){
+      for(var i=ownerRemovedOldPanels.length-1;i>=0;i--){
+        var x=ownerRemovedOldPanels[i];
+        if(x.parent&&!x.el.parentNode){
+          if(x.next&&x.next.parentNode===x.parent)x.parent.insertBefore(x.el,x.next);
+          else x.parent.appendChild(x.el);
+        }
+      }
+      ownerRemovedOldPanels=[];
+      if(foto)foto.hidden=true;
+      document.body.classList.remove("ev-foto-on");
+      return;
+    }
+    wireEvFoto();
+    [".ev-topbar",".ev-photo-dock","#ev-wave-panel","#ev-code-a","#ev-code-b",
+     "#ev-functions","#ev-system-panel","#ev-info-panel","#ev-robot3d-panel",
+     "#ev-center-panel"].forEach(function(sel){
+      var el=document.querySelector(sel);
+      if(el&&el.parentNode){
+        if(!ownerRemovedOldPanels.some(function(x){return x.el===el;}))
+          ownerRemovedOldPanels.push({el:el,parent:el.parentNode,next:el.nextSibling});
+        el.remove();
+      }
+    });
+    if(typeof stopEvRobot3d==="function")stopEvRobot3d();
+    if(foto)foto.hidden=false;
+    document.body.classList.add("ev-foto-on");
+  }
   function renderEvVisual(appendEvent){
     if(!evRenderable()&&!(typeof evPending==="function"&&evPending()))return;
     var p=profile();if(!p)return;var s=p.settings;
@@ -5747,6 +5904,7 @@
     var tabB=($("ev-code-b")||{}).dataset?$("ev-code-b").dataset.evTab:"0";
     if(a)a.innerHTML=evHudHtmlA(d,tabA);
     if(b)b.innerHTML=evHudHtmlB(d,tabB);
+    if((isDaviAccount()&&!evChildKind)||evPending())renderEvFoto(d);
     // 1.0.246: anel central da foto, sem mapa: estado real dela,
     // nome escolhido e dados do dia a dia em volta do anel.
     var centerBody=$("ev-center-body");
@@ -6049,6 +6207,9 @@
     return ok;
   }
   function evMountScreens(manual){
+    // 1.0.247: tela da foto é inteira nesta janela; sem montar
+    // janelas de painéis antigos por cima dela.
+    if(typeof isDaviAccount==="function"&&isDaviAccount())return Promise.resolve(false);
     if(evChildKind||!evVisible()||techPhoneHardware()||techTvHardware())return Promise.resolve(false);
     var saved=evScreensSavedWindows();
     if(saved)return Promise.resolve(evMountWithGeom(saved,manual));
@@ -7643,7 +7804,7 @@
     if(typeof syncEvVoiceButton==="function")syncEvVoiceButton();
   }
   function applyEvVisualState(){
-    if(evVisible()||evChildAuthorized){evRemoveVoicePanel();ownerRemoveMapUi();}
+    if(evVisible()||evChildAuthorized){evRemoveVoicePanel();ownerRemoveMapUi();ownerFotoScreen();}
     wireEvVisual();wireEvDrag();applyEvLayout();
     if(!evStageWired){evStageWired=true;
       window.addEventListener("resize",fitEvPhoneStage);
@@ -7652,7 +7813,8 @@
     var on=evVisible(),pending=!on&&evPending();
     // 1.0.246: enquanto confirma a identidade, o centro já é o
     // anel da foto (mapa não pisca na tela dele).
-    if(pending){var cp=$("ev-center-panel");if(cp)cp.hidden=false;}
+    if(pending){var ft=$("ev-foto");if(ft){wireEvFoto();ft.hidden=false;}
+      document.body.classList.add("ev-foto-on");}
     if(!on&&evScreenStream)stopEvScreenBg("",false);
     document.body.classList.toggle("tech-ev",on||pending);
     document.body.classList.toggle("ev-static",on||pending||evStaticMode());

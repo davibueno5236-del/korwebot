@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#090510">
 <link rel="icon" type="image/png" href="assets/logo_mark.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=1.0.246">
+<link rel="stylesheet" href="app.css?v=1.0.247">
 <link rel="canonical" href="https://korwebot.pages.dev/app.html">
 </head>
 <body>
@@ -370,6 +370,31 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
       <button class="tech-nav-btn tn-exit" id="tech-exit" type="button"><i>◐</i><span>Sair do Modo tecnologia</span></button>
     </nav>
 
+
+    <!-- 1.0.247: TELA INTEIRA refeita do zero igual à foto de
+         referência do Davi (pedido dele 23:46): ícones circulares
+         no topo, grande anel central limpo com circuito, medidor
+         circular à esquerda, lista vertical à direita e anéis
+         menores embaixo. Informações úteis do dia a dia dele.
+         Só na versão dele; público/Juliana sem mudança. -->
+    <section id="ev-foto" hidden aria-label="Tela do Modo Tecnologia">
+      <nav class="ev-foto-dock" aria-label="Atalhos">
+        <button type="button" data-ev-nav="library" title="Biblioteca de arquivos" aria-label="Biblioteca de arquivos"><i>▤</i><span>Arquivos</span></button>
+        <button type="button" data-ev-nav="browser" title="Agente de navegador" aria-label="Agente de navegador"><i>◎</i><span>Navegador</span></button>
+        <button type="button" data-ev-nav="capabilities" title="O que pode fazer" aria-label="O que pode fazer"><i>✦</i><span>Capacidades</span></button>
+        <button type="button" data-ev-nav="studies" title="Estudos de tecnologia" aria-label="Estudos de tecnologia"><i>◈</i><span>Estudos</span></button>
+        <button type="button" data-ev-nav="settings" title="Configurações" aria-label="Configurações"><i>⚙</i><span>Configurações</span></button>
+        <button type="button" data-ev-nav="help" title="Ajuda / feedback" aria-label="Ajuda e feedback"><i>?</i><span>Ajuda</span></button>
+        <button type="button" data-foto-action="camera" title="Câmera / webcam" aria-label="Câmera e webcam"><i>▣</i><span>Câmera</span></button>
+        <a href="downloads.html" title="Baixar o app" aria-label="Baixar o app"><i>↓</i><span>Baixar app</span></a>
+        <button type="button" data-ev-nav="logout" title="Sair da conta" aria-label="Sair da conta"><i>⎋</i><span>Sair</span></button>
+      </nav>
+      <div class="ev-foto-left" id="ev-foto-left"></div>
+      <div class="ev-foto-center" id="ev-foto-center" aria-hidden="true"></div>
+      <div class="ev-foto-right" id="ev-foto-right"></div>
+      <div class="ev-foto-bottom" id="ev-foto-bottom"></div>
+      <div class="ev-foto-hint">espaço grava · Enter envia</div>
+    </section>
 
     <!-- Visual exclusivo do dono (1.0.150): só é liberado pelo
          servidor após identidade verificada. Para todas as outras
@@ -848,10 +873,10 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
 <script src="config.js" defer></script>
 <script src="no-visit.js" defer></script>
 <script src="feedback.js" defer></script>
-<script src="cloud.js?v=1.0.246" defer></script>
-<script src="webapp.js?v=1.0.246" defer></script>
+<script src="cloud.js?v=1.0.247" defer></script>
+<script src="webapp.js?v=1.0.247" defer></script>
 <script src="app-installed.js" defer></script>
 <script src="rating.js" defer></script>
-<script src="familia-davi.js?v=1.0.246" defer></script>
+<script src="familia-davi.js?v=1.0.247" defer></script>
 </body>
 </html>
