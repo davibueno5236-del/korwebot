@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.256", WEB_VERSION_CODE = 257;
+  var WEB_VERSION = "1.0.257", WEB_VERSION_CODE = 258;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -2839,7 +2839,7 @@
   function defaultProfile(){
     var keys={},models={};Object.keys(PROVIDERS).forEach(function(p){keys[p]="";models[p]=PROVIDERS[p].model;});
     return{settings:{displayName:"",displayNameExplicit:false,nameFix1075:false,usageMode:"server",serverModel:"gemini-3.5-flash-lite",deviceId:secureId(),serverRemaining:null,serverPlan:"free",serverLimit:20,provider:"claude",keys:keys,models:models,theme:"dark",techMode:false,techLite:false,clapOpenTech:true,clapMicAsked:false,techEntryMusic:null,techEntryMusicEnabled:true,techEntryMusicVolume:100,techEntryMusicVolumeExplicit:false,techEntryMusicSource:"youtube",techEntryMp3:null,techEntryMp3Volume:100,techEntryMp3StartSec:0,techEntryDelaySec:0,techEntryPhrase:true,techEntryCount:0,techEntryCheck:true,autoLanguage:true,detectedSpeechLang:"",whatsappSend:false,whatsappAlertsEnabled:false,whatsappAlertsRead:false,ownerVisualMode:"panels",ownerScreenBgOnEntry:true,techSfx:true,techSfxVolume:85,techLayout:{},techLayoutLocked:true,language:"system",languageExplicit:false,
-      voiceProvider:"ElevenLabs",voiceKeys:{ElevenLabs:"",Cartesia:"",KorweVoz:"",OpenRouterClonada:""},voices:[],activeVoiceId:"",wakeName:"",wakeListenerEnabled:true,listenEnabled:true,browserVoiceURI:"",browserVoiceName:"",browserVoiceLang:"",browserVoiceManual:false,browserVoiceRate:1.3,voiceVolume:100,micSensitivity:200,speakerOnly:false,speakerThreshold:72,speakerProfile:null,voiceEcho:true,voiceEchoLevel:35,importedVoice:false,importedVoiceName:"",importedVoiceLocal:true,ownerAutoAnswersEnabled:true,ownerAutoAnswers:[],ownerAutoAnswerCounts:{},ownerAutoStats:{bank:0,reserve:0},clonedVoiceId:"",clonedVoiceName:"",clonedVoiceSource:"api",trainedVoiceName:"",voiceSource:"browser",aiPersona:"vick",favoriteBrowserVoices:[],favoriteSavedVoiceIds:[],browserVoiceRateSet:false,browserVoiceAutoMigrated:false,
+      voiceProvider:"ElevenLabs",voiceKeys:{ElevenLabs:"",Cartesia:"",KorweVoz:"",OpenRouterClonada:""},voices:[],activeVoiceId:"",wakeName:"",wakeListenerEnabled:true,listenEnabled:true,browserVoiceURI:"",browserVoiceName:"",browserVoiceLang:"",browserVoiceManual:false,browserVoiceRate:1.3,voiceVolume:100,micSensitivity:200,speakerOnly:false,speakerThreshold:72,speakerProfile:null,voiceEcho:true,voiceEchoLevel:35,importedVoice:false,importedVoiceName:"",importedVoiceLocal:true,ownerAutoAnswersEnabled:true,ownerAutoAnswers:[],ownerAutoAnswerCounts:{},ownerAutoStats:{bank:0,reserve:0},clonedVoiceId:"",clonedVoiceName:"",clonedVoiceSource:"api",trainedVoiceName:"",voiceSource:"browser",aiPersona:"vick",conselheiraTrainedVoice:false,favoriteBrowserVoices:[],favoriteSavedVoiceIds:[],browserVoiceRateSet:false,browserVoiceAutoMigrated:false,
       locationEnabled:false,gmailEmail:"",gmailToken:"",gmailAppEmail:""},
       conversations:[],activeId:null,mode:"chat",memories:[],files:[],events:[],scheduledEvents:[],savedLinks:[],youtubeMusics:[],whatsappContacts:[]};
   }
@@ -2878,6 +2878,7 @@
         (p.settings.activeVoiceId?"provider":"browser");
     if(p.settings.voiceSource!=="imported")p.settings.importedVoice=false;
     if(p.settings.aiPersona!=="conselheira")p.settings.aiPersona="vick";
+    p.settings.conselheiraTrainedVoice=p.settings.conselheiraTrainedVoice===true;
     p.settings.browserVoiceManual=p.settings.browserVoiceManual===true||
       !!p.settings.browserVoiceURI||!!p.settings.browserVoiceName;
     p.settings.browserVoiceRate=isFinite(parseFloat(p.settings.browserVoiceRate))?Math.max(0.5,Math.min(3,parseFloat(p.settings.browserVoiceRate))):1.3;
@@ -22034,7 +22035,31 @@
       caches.delete("korwebot-conselheira-v1").catch(function(){});
   }catch(e){}
   function conselheiraSpeak(text,queued,opts){
-    // 1.0.256 (pedido do Davi): a Conselheira usa só a voz
+    // 1.0.257 (decisão do Davi): esperar o treino avançar;
+    // por enquanto a Conselheira fala com a Thalita (mesmo
+    // caminho/substituto Ava da Víck, sem fingir). A voz
+    // treinada importada continua disponível no interruptor
+    // do cartão Escolher a IA, para trocar quando ele quiser.
+    var pp=profile();
+    if(!(pp&&pp.settings.conselheiraTrainedVoice)){
+      var thalita=browserVoices().filter(function(v){
+        return isThalitaBrowserVoice(v);})[0]||null;
+      if(thalita){
+        conselheiraSetStatus("Conselheira ativa, com a voz da "+
+          "Thalita por enquanto (timbre substituto Ava, porque "+
+          "a Microsoft retirou a Thalita), enquanto o treino "+
+          "da voz dela avança.");
+        return browserSpeakNative(text,queued,
+          Object.assign({},opts||{},{forceVoiceURI:thalita.voiceURI,
+            forceVoiceName:thalita.name}));
+      }
+      conselheiraSetStatus("Conselheira ativa, mas a Thalita "+
+        "não está na lista de vozes deste navegador agora; "+
+        "falando com a voz do navegador escolhida, sem fingir. "+
+        "No Edge ela aparece na lista de vozes.");
+      return browserSpeakNative(text,queued,opts);
+    }
+    // Interruptor ligado: voz treinada importada (1.0.256).
     // treinada do Colab com o acabamento aprovado (pitch
     // total 0,92, grave/compressor/eco da voz antiga, sem
     // rouquidão), quando o modelo estiver importado neste
@@ -23988,19 +24013,21 @@
         '<button class="btn" id="vs-speaker-delete" type="button">Apagar cadastro</button></div></div>'+
         ((typeof evVisualAuthorized!=="undefined"&&evVisualAuthorized&&!(typeof julianaVisual!=="undefined"&&julianaVisual))?
         '<div class="card"><h3>Escolher a IA</h3>'+
-        '<p class="hint">Duas IAs, sem uma substituir a outra. <strong>Víck</strong> fala com a voz da Thalita. <strong>Conselheira</strong> é a segunda IA. Por enquanto ela usa a <strong>voz treinada do Colab</strong> com o acabamento que você aprovou: mais grossa, natural, eco de sala grande e sem rouquidão — para isso, importe o modelo do seu Drive (pasta <strong>treino-vick</strong>, arquivos .onnx e .onnx.json) no cartão <strong>Voz treinada (neste PC)</strong> abaixo. Sem o modelo importado, ela avisa na tela com o motivo exato e não fala com outra voz fingindo ser ela. Ao ativar cada uma, ela se apresenta com a voz dela.</p>'+
+        '<p class="hint">Duas IAs, sem uma substituir a outra. <strong>Víck</strong> fala com a voz da Thalita. <strong>Conselheira</strong> é a segunda IA. Por enquanto, enquanto o treino avança, ela fala com a <strong>voz da Thalita</strong> (mesmo timbre substituto Ava da Víck, porque a Microsoft retirou a Thalita — sem fingir). A <strong>voz treinada do Colab</strong>, com o acabamento que você aprovou, continua disponível: ligue o interruptor abaixo e importe o modelo do seu Drive (pasta <strong>treino-vick</strong>) no cartão <strong>Voz treinada (neste PC)</strong>. Com o interruptor ligado e sem o modelo importado, ela avisa na tela com o motivo exato e não fala com outra voz fingindo ser ela. Ao ativar cada uma, ela se apresenta com a voz dela.</p>'+
         '<div class="row"><button class="btn primary2" id="vs-ai-vick" type="button">Ativar a Víck (voz da Thalita)</button>'+
-        '<button class="btn primary2" id="vs-ai-conselheira" type="button">Ativar a Conselheira (voz treinada do Colab)</button></div>'+
+         '<button class="btn primary2" id="vs-ai-conselheira" type="button">Ativar a Conselheira (voz da Thalita)</button></div>'+
+        '<label class="switch-row"><span class="grow"><strong>Conselheira com a voz treinada importada</strong><br><span class="hint">Desligado (por enquanto): Thalita. Ligado: voz treinada do Colab neste PC, quando o treino avançar.</span></span>'+
+        '<input type="checkbox" class="switch" id="vs-ai-conselheira-trained"></label>'+
         '<div class="field"><label for="vs-ai-rate">Velocidade da voz da IA: <span id="vs-ai-rate-label"></span></label>'+
         '<input type="range" id="vs-ai-rate" min="0.5" max="3" step="0.05" aria-label="Velocidade da voz da IA"></div>'+
-        '<p class="hint">De 0,50× (bem devagar) até 3,00× (bem rápido). Vale para a Víck (Thalita) e para a Conselheira (voz treinada do Colab) — 1,30× é o ritmo que você aprovou; aumentar aqui acelera a Conselheira sem mudar o acabamento dela. Solte o controle para ouvir o teste na velocidade nova; fica salvo na sua conta.</p>'+
+        '<p class="hint">De 0,50× (bem devagar) até 3,00× (bem rápido). Vale para a Víck (Thalita) e para a Conselheira (Thalita por enquanto; voz treinada se o interruptor acima estiver ligado) — 1,30× é o ritmo que você aprovou. Solte o controle para ouvir o teste na velocidade nova; fica salvo na sua conta.</p>'+
         '<p class="hint" id="vs-ai-status"></p></div>':"")+
         '<div class="card"><h3>Voz do aparelho/navegador</h3>'+
         '<p class="hint">É esta voz que fala no modo servidor gratuito. Todas as vozes de antes voltaram à lista, inclusive as mais de 120 de outros idiomas. Nas masculinas estrangeiras, como William, tentamos mudar para português brasileiro no idioma da fala e na pronúncia cirúrgica; honestidade: o navegador pode manter parte do sotaque próprio da voz. No Edge, a automática prioriza a Microsoft Francisca Natural em português brasileiro, quando disponível. A voz do Narrador do Windows não entra no navegador. A voz que você escolher fica salva e fixa ao sair e voltar ao site, fechar e reabrir o navegador e entrar no Modo Tecnologia; só volta para a automática se você escolher Automática aqui.</p>'+
         '<div class="field"><label for="vs-browser-voice">Voz</label><select id="vs-browser-voice"></select><p class="hint" id="vs-browser-voice-note"></p></div>'+
         '<div class="field"><label for="vs-browser-rate">Velocidade da fala: <span id="vs-browser-rate-label"></span></label>'+
         '<input type="range" id="vs-browser-rate" min="0.5" max="3" step="0.05" aria-label="Velocidade da fala"></div>'+
-        '<p class="hint">De 0,50× (bem devagar) até 3,00× (bem rápido). Vale para todas as vozes: navegador (Víck/Thalita), Conselheira (voz treinada do Colab, no cartão Escolher a IA acima), voz importada MP3 e ElevenLabs/Cartesia. Solte o controle para ouvir o teste na velocidade nova; fica salvo na sua conta.</p>'+
+        '<p class="hint">De 0,50× (bem devagar) até 3,00× (bem rápido). Vale para todas as vozes: navegador (Víck/Thalita), Conselheira (Thalita por enquanto, ou voz treinada se ligada no cartão Escolher a IA acima), voz importada MP3 e ElevenLabs/Cartesia. Solte o controle para ouvir o teste na velocidade nova; fica salvo na sua conta.</p>'+
         '<div class="field"><label for="vs-voice-volume">Volume da voz: <span id="vs-voice-volume-label"></span></label>'+
         '<input type="range" id="vs-voice-volume" min="0" max="200" step="1" aria-label="Volume da voz">'+
         '<div class="row"><input type="number" id="vs-voice-volume-num" min="0" max="200" step="1" aria-label="Volume da voz em por cento" style="width:90px">'+
@@ -24057,7 +24084,7 @@
         '<button class="btn" id="vs-own-voice-key-remove" type="button">Remover chave própria</button></div>'+
         '<p class="hint" id="vs-own-voice-key-status"></p></div>'+
         '<div class="card"><h3>Voz treinada (neste PC)</h3>'+
-        '<p class="hint">A voz do treinamento do Colab (época 137/175 de 2000 — ainda longe do fim, pode soar bem diferente da voz final). É esta voz, com o acabamento aprovado (mais grossa, natural, eco de sala grande, sem rouquidão), que a <strong>Conselheira</strong> usa por enquanto rodando <strong>só neste PC</strong>, no navegador: modelo ONNX + fonemização pt-BR (espeak-ng), carregados <strong>somente quando esta voz é escolhida</strong> (notebook de 4 GB: nada pesado carrega sem você escolher). É uma opção nova: o padrão continua a voz atual e nada muda sem você ligar aqui. Chamar pelo nome continua respondendo na hora na voz Microsoft; as respostas usam a voz treinada. Se falhar, ela mostra o motivo exato e usa a voz do navegador como reserva, sem fingir.</p>'+
+        '<p class="hint">A voz do treinamento do Colab (época 137/175 de 2000 — ainda longe do fim, pode soar bem diferente da voz final). É esta voz, com o acabamento aprovado (mais grossa, natural, eco de sala grande, sem rouquidão), que a <strong>Conselheira</strong> usa quando o interruptor dela no cartão <strong>Escolher a IA</strong> estiver ligado (por enquanto ela fala com a Thalita, esperando o treino avançar), rodando <strong>só neste PC</strong>, no navegador: modelo ONNX + fonemização pt-BR (espeak-ng), carregados <strong>somente quando esta voz é escolhida</strong> (notebook de 4 GB: nada pesado carrega sem você escolher). É uma opção nova: o padrão continua a voz atual e nada muda sem você ligar aqui. Chamar pelo nome continua respondendo na hora na voz Microsoft; as respostas usam a voz treinada. Se falhar, ela mostra o motivo exato e usa a voz do navegador como reserva, sem fingir.</p>'+
         '<p class="hint">O modelo treinado não vem no site: baixe do seu Drive (pasta treino-vick) os dois arquivos do modelo (<strong>.onnx</strong> e <strong>.onnx.json</strong>) e importe aqui. Eles ficam guardados <strong>só neste navegador/PC</strong> (IndexedDB), nunca são enviados para servidor nenhum. Na primeira fala, o navegador baixa o motor (ONNX Runtime Web + espeak-ng, cerca de 25 MB no total) e depois fica em cache.</p>'+
         '<label class="switch-row"><span class="grow"><strong>Usar a voz treinada (neste PC)</strong></span>'+
         '<input type="checkbox" class="switch" id="vs-trained"></label>'+
@@ -24344,12 +24371,19 @@
         if(aiVickBtn)aiVickBtn.textContent=cons?
           "Ativar a Víck (voz da Thalita)":
           "Víck ativa (voz da Thalita) — ouvir demonstração";
+        var consTrained=!!p.settings.conselheiraTrainedVoice;
         if(aiConsBtn)aiConsBtn.textContent=cons?
-          "Conselheira ativa (voz treinada do Colab) — ouvir demonstração":
-          "Ativar a Conselheira (voz treinada do Colab)";
+          (consTrained?"Conselheira ativa (voz treinada do Colab) — ouvir demonstração":
+            "Conselheira ativa (voz da Thalita) — ouvir demonstração"):
+          (consTrained?"Ativar a Conselheira (voz treinada do Colab)":
+            "Ativar a Conselheira (voz da Thalita)");
+        var consTrainedInput=body.querySelector("#vs-ai-conselheira-trained");
+        if(consTrainedInput)consTrainedInput.checked=consTrained;
         if(aiStatusEl&&!conselheiraStatusText)
           aiStatusEl.textContent=cons?
-            "IA ativa agora: Conselheira, com a voz treinada do Colab neste PC (sem o modelo importado, ela avisa na tela e não fala com outra voz).":
+            (p.settings.conselheiraTrainedVoice?
+              "IA ativa agora: Conselheira, com a voz treinada do Colab neste PC (sem o modelo importado, ela avisa na tela e não fala com outra voz).":
+              "IA ativa agora: Conselheira, com a voz da Thalita por enquanto, enquanto o treino avança."):
             "IA ativa agora: Víck, com a voz da Thalita.";
       }
       if(aiVickBtn||aiConsBtn){
@@ -24426,6 +24460,21 @@
             {allowRepeat:true,fast:true,__importedFallback:true});
         }
       };
+      var aiConsTrainedInput=body.querySelector("#vs-ai-conselheira-trained");
+      if(aiConsTrainedInput)aiConsTrainedInput.onchange=function(){
+        p=profile();stopSpeaking();
+        p.settings.conselheiraTrainedVoice=this.checked===true;
+        persist();conselheiraStatusText="";drawAiChoice();
+        toast(p.settings.conselheiraTrainedVoice?
+          "Conselheira com a voz treinada importada (importe o modelo no cartão Voz treinada se ainda não importou).":
+          "Conselheira com a voz da Thalita por enquanto, enquanto o treino avança.");
+        if(p.settings.aiPersona==="conselheira"&&
+           p.settings.voiceSource==="conselheira")
+          browserSpeak(p.settings.conselheiraTrainedVoice?
+            "Olá, chefe. Eu sou a Conselheira, com a voz treinada do Colab. Estou ouvindo você.":
+            "Olá, chefe. Eu sou a Conselheira, com a voz da Thalita por enquanto. Estou ouvindo você.",
+            false,{allowRepeat:true});
+      };
       if(aiConsBtn)aiConsBtn.onclick=function(){
         p=profile();stopSpeaking();
         p.settings.aiPersona="conselheira";
@@ -24436,12 +24485,16 @@
         try{drawImported();}catch(e){}
         if(typeof trainedSyncUi==="function")trainedSyncUi();
         drawAiChoice();
-        conselheiraSetStatus("Conselheira ativa. Preparando a "+
-          "demonstração com a voz treinada do Colab neste PC…");
-        toast("Conselheira ativa, com a voz treinada do Colab "+
-          "neste PC.");
-        browserSpeak("Olá, chefe. Eu sou a Conselheira, com a voz "+
-          "treinada do Colab. Estou ouvindo você. No que posso ser útil hoje?",
+        var consTrainedNow=!!p.settings.conselheiraTrainedVoice;
+        conselheiraSetStatus(consTrainedNow?
+          "Conselheira ativa. Preparando a demonstração com a voz treinada do Colab neste PC…":
+          "Conselheira ativa, com a voz da Thalita por enquanto, enquanto o treino avança.");
+        toast(consTrainedNow?
+          "Conselheira ativa, com a voz treinada do Colab neste PC.":
+          "Conselheira ativa, com a voz da Thalita por enquanto.");
+        browserSpeak(consTrainedNow?
+          "Olá, chefe. Eu sou a Conselheira, com a voz treinada do Colab. Estou ouvindo você. No que posso ser útil hoje?":
+          "Olá, chefe. Eu sou a Conselheira, com a voz da Thalita por enquanto. Estou ouvindo você. No que posso ser útil hoje?",
           false,{allowRepeat:true});
       };
 
