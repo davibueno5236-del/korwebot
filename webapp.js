@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.259", WEB_VERSION_CODE = 260;
+  var WEB_VERSION = "1.0.260", WEB_VERSION_CODE = 261;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -12793,11 +12793,18 @@
     if(techWritten.hideTimer){clearTimeout(techWritten.hideTimer);techWritten.hideTimer=null;}
     techWrittenShow();
     flowLiveRender();
+    // Legenda grande palavra por palavra (1.0.260), só conta dele.
+    if(context!=="typed")
+      liveCaptionFeed(text,flowLive.stable,!!isFinal);
   }
   function flowLiveFinish(text,context){
     if(text)flowLiveFeed(text,true,context||flowLive.context||"talk");
     flowLive.done=true;flowLive.stable=flowLive.entries.length;
     flowLive.lastRenderKey="";flowLiveRender();
+    if(text&&context!=="typed"){
+      liveCaptionFeed(text,flowLive.entries.length,true);
+      liveCaptionHideSoon(2600);
+    }
   }
   function flowLiveHideSoon(ms){
     if(flowLive.hideTimer)clearTimeout(flowLive.hideTimer);
@@ -12807,6 +12814,7 @@
       var box=$("tech-heard-live");if(box)box.hidden=true;
       flowLive.entries=[];flowLive.prevWords=[];flowLive.renderedCount=0;
       flowLive.lastRenderKey="";flowLive.done=true;
+      liveCaptionClear();
     },ms||2600);
   }
   function flowLiveReset(){
@@ -12815,6 +12823,87 @@
     flowLive.renderedCount=0;flowLive.lastRenderKey="";flowLive.done=true;
     var box=$("tech-heard-live");if(box)box.hidden=true;
     var txt=$("tech-heard-text");if(txt)txt.innerHTML="";
+    if(typeof liveCaptionClear==="function")liveCaptionClear();
+  }
+  // 1.0.260 (pedido do Davi): sempre que ele falar na interface,
+  // a transcrição aparece PALAVRA POR PALAVRA numa legenda grande
+  // e clara no centro inferior da tela — acima da tela exclusiva
+  // e dos painéis, nunca escondida atrás deles — e também no
+  // chat normal (gravação espaço/Enter e ditado). Só na conta
+  // dele; público/Juliana não veem esta legenda.
+  var liveCaption={el:null,textEl:null,hideTimer:null,rendered:0,lastKey:""};
+  function liveCaptionAllowed(){
+    return typeof isDaviAccount==="function"&&isDaviAccount();
+  }
+  function liveCaptionEl(){
+    if(liveCaption.el&&liveCaption.el.parentNode)return liveCaption.el;
+    if(typeof document==="undefined"||!document.body)return null;
+    var el=document.createElement("div");
+    el.id="live-caption";el.hidden=true;
+    el.setAttribute("aria-live","polite");
+    el.innerHTML='<span class="lc-label"><i class="lc-dot" aria-hidden="true"></i>VOCÊ FALANDO</span>'+
+      '<span class="lc-text" id="live-caption-text"></span>';
+    document.body.appendChild(el);
+    liveCaption.el=el;
+    liveCaption.textEl=el.querySelector(".lc-text");
+    return el;
+  }
+  function liveCaptionShow(){
+    if(!liveCaptionAllowed())return;
+    var el=liveCaptionEl();if(!el)return;
+    if(liveCaption.hideTimer){clearTimeout(liveCaption.hideTimer);
+      liveCaption.hideTimer=null;}
+    if(!liveCaption.textEl.textContent){
+      liveCaption.textEl.innerHTML=
+        '<span class="lc-wait">Ouvindo… pode falar</span>';
+      liveCaption.rendered=0;liveCaption.lastKey="";
+    }
+    el.hidden=false;
+    requestAnimationFrame(function(){el.classList.add("on");});
+  }
+  // text: transcrição parcial/final; stableCount: palavras firmes
+  // (as restantes são provisórias e aparecem mais leves).
+  function liveCaptionFeed(text,stableCount,isFinal){
+    if(!liveCaptionAllowed())return;
+    var words=flowWords(text);
+    if(!words.length){liveCaptionShow();return;}
+    liveCaptionShow();
+    var el=liveCaption.el,txt=liveCaption.textEl;
+    if(!el||!txt)return;
+    var stable=isFinal?words.length:
+      (stableCount==null?words.length:Math.max(0,Math.min(words.length,stableCount)));
+    var key=words.join(" ")+"|"+stable+"|"+!!isFinal;
+    if(key===liveCaption.lastKey)return;
+    var prev=liveCaption.rendered||0;
+    liveCaption.lastKey=key;
+    txt.innerHTML="";
+    var shown=words.slice(-42);
+    var base=words.length-shown.length;
+    shown.forEach(function(w,i){
+      var idx=base+i;
+      var span=document.createElement("span");
+      span.className="lc-word"+(idx>=stable&&!isFinal?" interim":"")+
+        (idx>=prev?" new":"");
+      span.textContent=w;
+      txt.appendChild(span);
+      txt.appendChild(document.createTextNode(" "));
+    });
+    liveCaption.rendered=words.length;
+    el.hidden=false;el.classList.add("on");
+  }
+  function liveCaptionHideSoon(ms){
+    if(liveCaption.hideTimer)clearTimeout(liveCaption.hideTimer);
+    liveCaption.hideTimer=setTimeout(function(){
+      liveCaption.hideTimer=null;liveCaptionClear();
+    },ms||2600);
+  }
+  function liveCaptionClear(){
+    if(liveCaption.hideTimer){clearTimeout(liveCaption.hideTimer);
+      liveCaption.hideTimer=null;}
+    liveCaption.rendered=0;liveCaption.lastKey="";
+    if(liveCaption.textEl)liveCaption.textEl.innerHTML="";
+    if(liveCaption.el){liveCaption.el.classList.remove("on");
+      liveCaption.el.hidden=true;}
   }
   // Começa a resposta em fluxo: painel ativo, texto da resposta
   // limpo (a transcrição do que ele falou fica acima), palavras
@@ -13595,6 +13684,7 @@
   }
   function techRecFail(msg){
     techRecSpecCancel();
+    if(typeof liveCaptionClear==="function")liveCaptionClear();
     var wasActive=techRec.active;
     techRec.closing=false;
     if(techRec.closingTimer){clearTimeout(techRec.closingTimer);
@@ -13633,6 +13723,7 @@
     try{stopTechBarge(true);}catch(e){}
     techWrittenStop();techWrittenHide();
     ownerVoiceTextOpen();
+    liveCaptionClear();liveCaptionShow();
     techVoiceBusy=true;pauseWakeListener();
     techRec.musicWasPlaying=!!((typeof ytPlayer!=="undefined"&&ytPlayer&&ytPlayer.playing)||
       (entryMp3Player&&entryMp3Player.playing));
@@ -19830,10 +19921,15 @@
   window.addEventListener("beforeunload",wakeReleaseLeader);
   var wakeBtn=$("wake-listener-btn");if(wakeBtn)wakeBtn.onclick=toggleWakeListener;
   $("dictate-btn").addEventListener("click",function(){
+    if(typeof liveCaptionClear==="function"){liveCaptionClear();liveCaptionShow();}
     listenOnce(function(t){
       var input=$("composer-input");
       input.value=(input.value+" "+t).trim();input.focus();
-    },null,null,{idleMs:15000});
+      if(typeof liveCaptionFeed==="function"){
+        liveCaptionFeed(t,null,true);liveCaptionHideSoon(2600);}
+    },null,function(partial){
+      if(typeof liveCaptionFeed==="function")liveCaptionFeed(partial);
+    },{idleMs:15000});
   });
   var mediaRecorder=null,recordChunks=[];
   // 1.0.171: gravar áudio transcrevia só pelo reconhecimento do
@@ -19870,7 +19966,12 @@
             for(var i=0;i<buf.length;i++){var x=Math.abs(buf[i]);if(x>peakLevel)peakLevel=x;}
           },100);}
       }catch(e){}
-      var rec=SR?listenOnce(function(t){transcript=t;},null,null,{noHoldSpace:true}):null;
+      if(typeof liveCaptionClear==="function"){liveCaptionClear();liveCaptionShow();}
+      var rec=SR?listenOnce(function(t){transcript=t;
+        if(typeof liveCaptionFeed==="function")liveCaptionFeed(t,null,true);
+      },null,function(partial){
+        if(typeof liveCaptionFeed==="function")liveCaptionFeed(partial);
+      },{noHoldSpace:true}):null;
       mediaRecorder.ondataavailable=function(e){if(e.data&&e.data.size)recordChunks.push(e.data);};
       mediaRecorder.onstop=function(){
         stream.getTracks().forEach(function(t){t.stop();});
@@ -19887,6 +19988,7 @@
             type:"document",prompt:"Áudio gravado no chat",dataUrl:reader.result,mime:blob.type});
           function deliver(text,note){
             $("record-status").textContent="";
+            if(typeof liveCaptionHideSoon==="function")liveCaptionHideSoon(2600);
             if(text)sendText(text,[]);
             else sendText("● Grave um áudio (salvo na Biblioteca de Arquivos). "+note,[]);
           }
