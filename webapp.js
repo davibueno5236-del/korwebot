@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.279", WEB_VERSION_CODE = 280;
+  var WEB_VERSION = "1.0.280", WEB_VERSION_CODE = 281;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -3570,7 +3570,7 @@
   }
   function techSfxContextOn(){return techOn()||!!childScreen;}
   var techSfxCtx=null,techSfxMaster=null,techSfxBus=null,techSfxVerb=null,techSfxBootPendingUntil=0;
-  var techSfxNoiseBuf=null,techSfxProcTimer=null,techSfxLast={};
+  var techSfxNoiseBuf=null,techSfxProcTimer=null,techSfxLast={},techSfxProcCapped=false;
   var techSfxHoverEl=null,techSfxHoverAt=0,techSfxTypingAt=0,techSfxSuppressUntil=0;
   function techSfxApplyVolume(){
     try{
@@ -3944,13 +3944,16 @@
   }
   function techSfxProcessing(on){
     if(on){
-      if(techSfxProcTimer||!techSfxEnsure())return;
+      // 1.0.280: teto de verdade — depois de 25s processando, o
+      // som NÃO reinicia a cada setTechState("processing") novo;
+      // só volta num próximo episódio (depois de desligar).
+      if(techSfxProcCapped||techSfxProcTimer||!techSfxEnsure())return;
       var procT0=Date.now();
       var step=function(){
         if(!techSfxProcTimer)return;
         // 1.0.269: teto de 25s — se a resposta travar, o efeito de
         // processamento para sozinho em vez de repetir sem fim.
-        if(Date.now()-procT0>25000){techSfxProcTimer=null;return;}
+        if(Date.now()-procT0>25000){techSfxProcTimer=null;techSfxProcCapped=true;return;}
         techSfxDataBurst(2+Math.floor(Math.random()*4),0.058,0.042+Math.random()*0.025,0);
         if(Math.random()<0.55)
           techSfxNoise(0.16,0.038,0,900+Math.random()*900,3600+Math.random()*2200,"bandpass",Math.random()<0.5?-0.4:0.4);
@@ -3963,7 +3966,7 @@
         techSfxProcTimer=setTimeout(step,105+Math.random()*145);
       };
       techSfxProcTimer=setTimeout(step,25);
-    }else if(techSfxProcTimer){clearTimeout(techSfxProcTimer);techSfxProcTimer=null;}
+    }else{techSfxProcCapped=false;if(techSfxProcTimer){clearTimeout(techSfxProcTimer);techSfxProcTimer=null;}}
   }
   function syncTechSfx(){
     // Sem ambiente: só prepara/resume o contexto e aplica o volume.
@@ -12671,6 +12674,21 @@
         onProgress:function(step){setTechState("processing",step);}});
     }
     if(wantsFile){setTechState("processing","Criando seu arquivo…");toast("Criando seu arquivo… já deixo na tela para copiar ou baixar.");}
+    // 1.0.280: teto de espera da resposta (não da fala): 40s no
+    // máximo processando; passou disso, cancela a geração e o
+    // erro honesto é falado/mostrado — nunca barulhinho infinito.
+    llmPromise=(function(){
+      var capTimer=null;
+      var capped=Promise.race([llmPromise,new Promise(function(_,rej){
+        capTimer=setTimeout(function(){
+          if(spec)spec.cancel();
+          try{stopAbort(currentVoiceAbort);}catch(e){}
+          rej(new Error("A resposta demorou demais e foi interrompida para não ficar processando sem fim. Tente de novo em instantes."));
+        },40000);
+      })]);
+      return capped.then(function(v){clearTimeout(capTimer);return v;},
+        function(e){clearTimeout(capTimer);throw e;});
+    })();
     return llmPromise.then(function(reply){
       if(gen!==techVoiceGen)return;
       if(!String(reply||"").trim())throw new Error("resposta vazia do modelo");
@@ -16323,16 +16341,18 @@
   var CHAT_IDLE_MS=40000,CHAT_TOTAL_MS=100000;
   function abortError(c){
     return new Error(c&&c._timedOut
-      ? "A resposta demorou demais e foi interrompida (sem retorno por 40 segundos). Tente de novo — no modo servidor, o Gemini 3.5 Flash-Lite costuma responder mais rápido."
+      ? "A resposta demorou demais e foi interrompida para não ficar processando sem fim. Tente de novo em instantes."
       : "Geração interrompida.");
   }
   function newAbort(opts){
     var c=("AbortController" in window)?new AbortController():{signal:undefined,abort:function(){}};
     c._timedOut=false;c._userStop=false;c._reject=null;
     c._fire=function(){try{c.abort();}catch(e){} if(c._reject)c._reject(abortError(c));};
-    c._arm=function(){clearTimeout(c._idle);c._idle=setTimeout(function(){c._timedOut=true;c._fire();},CHAT_IDLE_MS);};
+    var idleMs=(opts&&opts.idleMs>0)?opts.idleMs:CHAT_IDLE_MS;
+    var totalMs=(opts&&opts.totalMs>0)?opts.totalMs:CHAT_TOTAL_MS;
+    c._arm=function(){clearTimeout(c._idle);c._idle=setTimeout(function(){c._timedOut=true;c._fire();},idleMs);};
     c._arm();
-    c._total=setTimeout(function(){c._timedOut=true;c._fire();},CHAT_TOTAL_MS);
+    c._total=setTimeout(function(){c._timedOut=true;c._fire();},totalMs);
     c._done=function(){clearTimeout(c._idle);clearTimeout(c._total);
       if(currentAbort===c)currentAbort=null;if(currentVoiceAbort===c)currentVoiceAbort=null;};
     if(opts&&opts.chat)currentAbort=c;
@@ -16481,11 +16501,28 @@
       if(t&&String(t).trim())emitted=true;
       if(opts.onToken)opts.onToken(t);
     }});
+    // 1.0.280 (bug do Davi): ela ficava nos barulhinhos de
+    // processamento sem responder. Causa: cada modelo da cadeia
+    // tinha 40s de inatividade próprios e a cadeia tentava até 5
+    // modelos em sequência — minutos de "processando". Agora a
+    // voz breve tem prazo TOTAL de 28s para a cadeia inteira
+    // (12s sem retorno por tentativa); estourou, erro honesto
+    // na tela em vez de processar sem fim.
+    var chainDeadline=(opts.voice&&opts.brief)?Date.now()+28000:0;
     function attempt(i){
-      return serverChatOnce(history,opts2,chain[i]).catch(function(err){
+      var o=opts2;
+      if(chainDeadline){
+        var remaining=chainDeadline-Date.now();
+        if(remaining<3000)
+          return Promise.reject(new Error(
+            "A resposta demorou demais e foi interrompida para não ficar processando sem fim. Tente de novo em instantes."));
+        o=Object.assign({},opts2,{idleMs:Math.min(12000,remaining),
+          totalMs:remaining});
+      }
+      return serverChatOnce(history,o,chain[i]).catch(function(err){
         diagLog("server-chat",chain[i]+": "+((err&&err.message)||err));
         var msg=String((err&&err.message)||"");
-        if(emitted||/interrompid|cancelad/i.test(msg)||
+        if(emitted||/interrompid|cancelad|demorou demais/i.test(msg)||
            /ainda não foi ativado/i.test(msg)||i+1>=chain.length)throw err;
         return attempt(i+1);
       });
