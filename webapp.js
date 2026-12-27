@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.268", WEB_VERSION_CODE = 269;
+  var WEB_VERSION = "1.0.269", WEB_VERSION_CODE = 270;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -815,6 +815,12 @@
           document.removeEventListener("pointerdown",go,true);
           document.removeEventListener("keydown",go,true);
           document.removeEventListener("touchstart",go,true);
+          // 1.0.269: espaço de gravar não libera a música por cima
+          // da gravação; fica pendente para depois do envio.
+          if(typeof techRec!=="undefined"&&techRec.active){
+            if(ytPlayer&&ytPlayer.entrance)ytPlayer.autoplayPending=true;
+            return;
+          }
           if(ytPlayer&&ytPlayer.entrance&&techOn()){
             ytCommand("playVideo");ytCommand("setVolume",[ytEffectiveVolume()]);
           }
@@ -1151,6 +1157,15 @@
         document.removeEventListener("pointerdown",go,true);
         document.removeEventListener("keydown",go,true);
         document.removeEventListener("touchstart",go,true);
+        // 1.0.269 (bug do Davi): apertar ESPAÇO para gravar não é o
+        // clique que libera a música bloqueada — ela não começa por
+        // cima da gravação (transcrevia a letra e bugava tudo).
+        // Fica pendente e começa depois do envio/resposta.
+        if(typeof techRec!=="undefined"&&techRec.active){
+          if(entryMp3Player&&entryMp3Player.audio===audio)
+            entryMp3Player.autoplayPending=true;
+          return;
+        }
         if(entryMp3Player&&entryMp3Player.audio===audio&&
            (!entryMp3Player.entrance||techOn()))
           audio.play().catch(function(){});
@@ -1184,6 +1199,20 @@
     if(playYoutubeMusic(music,{entrance:true,volume:techEntryMusicVolume()}))
       scheduleTechEntryDurationStop();
     return true;
+  }
+  // 1.0.269: música de entrada que estava bloqueada pelo navegador
+  // e foi segurada durante a gravação começa depois do envio (ou da
+  // falha/cancelamento), nunca por cima da fala dele.
+  function resumePendingEntryMusicAfterRec(kind){
+    if(kind==="music"||kind==="all")return;
+    if(entryMp3Player&&entryMp3Player.autoplayPending&&techOn()){
+      entryMp3Player.autoplayPending=false;
+      entryMp3Player.audio.play().catch(function(){});
+    }
+    if(ytPlayer&&ytPlayer.autoplayPending&&ytPlayer.entrance&&techOn()){
+      ytPlayer.autoplayPending=false;
+      ytCommand("playVideo");ytCommand("setVolume",[ytEffectiveVolume()]);
+    }
   }
   function stopTechEntryMusic(){
     cancelTechEntryDuration();
@@ -1219,11 +1248,18 @@
     cancelTechEntryDuration();
     var sec=techEntryMusicDurationSec();
     if(sec<=0)return 0;
-    techEntryDurationTimer=setTimeout(function(){
+    var stopWhenDue=function(){
       techEntryDurationTimer=null;
+      // 1.0.269: pausada pela gravação, o tempo dela não corre —
+      // espera ele enviar/responder em vez de fechar o player e a
+      // música nunca voltar.
+      if(typeof techRec!=="undefined"&&techRec.active){
+        techEntryDurationTimer=setTimeout(stopWhenDue,1000);return;
+      }
       if(ytPlayer&&ytPlayer.entrance)closeYoutubePlayer(true);
       if(entryMp3Player&&entryMp3Player.entrance)closeEntryMp3Player(true);
-    },sec*1000);
+    };
+    techEntryDurationTimer=setTimeout(stopWhenDue,sec*1000);
     return sec;
   }
   function cancelTechEntryDelay(){
@@ -3542,6 +3578,11 @@
   }
   function techSfxEnsure(force){
     if(!techSfxOn()||techSfxVolume()<=0||(!force&&!techSfxContextOn()))return null;
+    // 1.0.269: na janela de silêncio depois de interromper a
+    // entrada, nenhum efeito religa o contexto — era isso que
+    // revivia os sons já agendados da animação por cima da
+    // gravação dele (monte de efeito repetido).
+    if(!force&&Date.now()<techSfxSuppressUntil)return null;
     // 1.0.107: tenta mesmo sem interação prévia (entrada direta no
     // Modo Tecnologia); se o navegador mantiver suspenso, quem chama
     // decide (boot só toca se o contexto estiver rodando).
@@ -3901,8 +3942,12 @@
   function techSfxProcessing(on){
     if(on){
       if(techSfxProcTimer||!techSfxEnsure())return;
+      var procT0=Date.now();
       var step=function(){
         if(!techSfxProcTimer)return;
+        // 1.0.269: teto de 25s — se a resposta travar, o efeito de
+        // processamento para sozinho em vez de repetir sem fim.
+        if(Date.now()-procT0>25000){techSfxProcTimer=null;return;}
         techSfxDataBurst(2+Math.floor(Math.random()*4),0.058,0.042+Math.random()*0.025,0);
         if(Math.random()<0.55)
           techSfxNoise(0.16,0.038,0,900+Math.random()*900,3600+Math.random()*2200,"bandpass",Math.random()<0.5?-0.4:0.4);
@@ -3960,8 +4005,14 @@
       // Qualquer interação da sessão desbloqueia áudio/fala antes de
       // entrar no Modo Tecnologia (1.0.107).
       try{if(window.speechSynthesis)speechSynthesis.getVoices();}catch(e){}
-      if(techSfxCtx&&techSfxCtx.state==="suspended")techSfxCtx.resume().catch(function(){});
+      var recNow1269=typeof techRec!=="undefined"&&techRec.active;
+      if(techSfxCtx&&techSfxCtx.state==="suspended"&&!recNow1269&&
+         Date.now()>=techSfxSuppressUntil)
+        techSfxCtx.resume().catch(function(){});
       syncTechSfx();
+      // 1.0.269: gravando, o som de entrada pendente é descartado,
+      // nunca tocado por cima da fala dele.
+      if(recNow1269)techSfxBootPendingUntil=0;
       // 1.0.267: se o navegador bloqueou o som da entrada (autoplay
       // sem gesto), a primeira interação toca a sequência de
       // inicialização uma vez, ainda perto da entrada.
@@ -4162,24 +4213,41 @@
     if(phrase)return short+". "+phrase;
     return dn?(short+", "+dn+"."):(short+".");
   }
-  var techWelcomePending=false;
+  var techWelcomePending=false,techWelcomeGo=null,techWelcomeTimer=null;
+  function disarmTechWelcomeOnInteraction(){
+    techWelcomePending=false;
+    if(techWelcomeGo){
+      document.removeEventListener("pointerdown",techWelcomeGo,true);
+      document.removeEventListener("keydown",techWelcomeGo,true);
+      document.removeEventListener("touchstart",techWelcomeGo,true);
+      techWelcomeGo=null;
+    }
+    if(techWelcomeTimer){clearTimeout(techWelcomeTimer);techWelcomeTimer=null;}
+  }
   function armTechWelcomeOnInteraction(){
     if(techWelcomePending)return;
     techWelcomePending=true;
     function go(){
-      techWelcomePending=false;
-      document.removeEventListener("pointerdown",go,true);
-      document.removeEventListener("keydown",go,true);
-      document.removeEventListener("touchstart",go,true);
+      disarmTechWelcomeOnInteraction();
+      // 1.0.269: espaço de gravar/Enter de enviar não disparam a
+      // saudação por cima da gravação nem da resposta.
+      if(typeof techRec!=="undefined"&&techRec.active)return;
       if(techOn())setTimeout(techWelcomeThenTalk,120);
     }
+    techWelcomeGo=go;
     document.addEventListener("pointerdown",go,true);
     document.addEventListener("keydown",go,true);
     document.addEventListener("touchstart",go,true);
   }
   function techWelcomeThenTalk(){
     if(!techOn())return;
-    if(typeof techVoiceBusy!=="undefined"&&techVoiceBusy)return;
+    if(typeof techVoiceBusy!=="undefined"&&techVoiceBusy){
+      // 1.0.269: ele interrompeu gravando — a sequência de entrada
+      // termina aqui, não fica ativa travando o resto.
+      if(techEntrySeq.active&&!techEntrySeq.cancelled){
+        techEntrySeq.active=false;techEntrySeq.langLock="";}
+      return;
+    }
     pauseWakeListener();setTechState("speaking","Falando…");techEntrySeq.phase="welcome";
     var gen=(typeof techVoiceGen!=="undefined")?techVoiceGen:0;
     // Nome: só o de tratamento escrito nas Configurações
@@ -4260,13 +4328,35 @@
     techSfxBootPendingUntil=0;
     if(!(opts&&opts.keepMusic)){cancelTechEntryDelay();stopTechEntryMusic();}
     techSfxProcessing(false);
-    techSfxSuppressUntil=Date.now()+1500;
+    // 1.0.269 (bug do Davi): suspender o contexto não cancela os
+    // sons já agendados da animação — ao retomar, eles tocavam por
+    // cima da gravação. Agora o barramento de efeitos é zerado na
+    // hora e só volta depois que a sequência agendada já passou;
+    // a voz da resposta não passa por aqui e não é afetada.
+    techSfxSuppressUntil=Date.now()+4000;
+    techSfxBootPendingUntil=0;
+    disarmTechWelcomeOnInteraction();
+    if(techSfxMaster&&techSfxCtx){
+      try{
+        techSfxMaster.gain.cancelScheduledValues(techSfxCtx.currentTime);
+        techSfxMaster.gain.setTargetAtTime(0,techSfxCtx.currentTime,0.03);
+      }catch(e){}
+      var muteUntil=techSfxSuppressUntil;
+      setTimeout(function(){
+        if(Date.now()>=muteUntil-100)techSfxApplyVolume();
+      },4100);
+    }
     if(techSfxCtx&&techSfxCtx.state==="running"){
       try{techSfxCtx.suspend();}catch(e){}
-      setTimeout(function(){
+      var resumeSfx=function(){
+        // Gravando, não retoma: os sons agendados esperam o envio.
+        if(typeof techRec!=="undefined"&&techRec.active){
+          setTimeout(resumeSfx,800);return;
+        }
         if(techOn()&&techSfxCtx&&techSfxCtx.state==="suspended")
           techSfxCtx.resume().catch(function(){});
-      },1600);
+      };
+      setTimeout(resumeSfx,1600);
     }
     document.body.classList.remove("tech-booting");
     document.body.classList.remove("ev-entering","ev-boot-full");
@@ -4485,13 +4575,19 @@
     // 1.0.107: dispara DURANTE a animação, logo no início, tentando
     // falar mesmo sem nenhuma ação prévia da pessoa.
     try{if(window.speechSynthesis)speechSynthesis.getVoices();}catch(e){}
-    setTimeout(techWelcomeThenTalk,delayMs);
+    if(techWelcomeTimer)clearTimeout(techWelcomeTimer);
+    techWelcomeTimer=setTimeout(function(){
+      techWelcomeTimer=null;techWelcomeThenTalk();
+    },delayMs);
   }
 
   var techBootTimer=null,techBootRaf=null,techBootEntryDone=false;
   function playTechBoot(){
     if(!techOn())return;
     techBootEntryDone=true;
+    // Entrada nova: a janela de silêncio de um cancelamento
+    // anterior não pode calar os efeitos desta entrada.
+    techSfxSuppressUntil=0;techSfxApplyVolume();
     try{if(window.speechSynthesis)speechSynthesis.getVoices();}catch(e){}
     // Contador de entradas (1.0.111): faz a frase personalizada
     // alternar a cada vez que o Modo Tecnologia é iniciado.
@@ -14014,6 +14110,7 @@
     if(techRec.musicWasPlaying){techRec.musicWasPlaying=false;
       try{ytCommand("playVideo");}catch(e){}
       if(entryMp3Player)entryMp3Player.audio.play().catch(function(){});}
+    resumePendingEntryMusicAfterRec("");
     if(wasActive){
       techVoiceBusy=false;resumeWakeListener();
       setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");
@@ -14037,6 +14134,11 @@
     // pausa para não transcrever a letra e volta depois do envio.
     techVoiceGen++;
     try{stopAbort(currentVoiceAbort);}catch(e){}
+    // 1.0.269: gravar durante a música/animação de entrada limpa
+    // tudo que estava pendente da primeira interação (som de
+    // entrada, saudação) para nada tocar/falar por cima dele.
+    techSfxBootPendingUntil=0;
+    disarmTechWelcomeOnInteraction();
     if(techEntrySeq.active)cancelTechEntrySequence({keepMusic:true});
     stopSpeaking();
     try{stopTechBarge(true);}catch(e){}
@@ -14055,8 +14157,12 @@
     techWrittenShow();
     if(typeof liveCaptionClear==="function")liveCaptionClear();
     techVoiceBusy=true;pauseWakeListener();
+    // 1.0.269: estado real do áudio, não só a bandeira do evento
+    // "playing" — espaço logo depois de a música começar também
+    // pausa, e ela volta depois do envio.
     techRec.musicWasPlaying=!!((typeof ytPlayer!=="undefined"&&ytPlayer&&ytPlayer.playing)||
-      (entryMp3Player&&entryMp3Player.playing));
+      (entryMp3Player&&entryMp3Player.audio&&
+       !entryMp3Player.audio.paused&&!entryMp3Player.audio.ended));
     if(techRec.musicWasPlaying){try{ytCommand("pauseVideo");}catch(e){}
       if(entryMp3Player)entryMp3Player.audio.pause();}
     techRecSpecCancel();
@@ -14132,6 +14238,7 @@
         if(entryMp3Player)entryMp3Player.audio.play().catch(function(){});
       }
     }
+    resumePendingEntryMusicAfterRec(kind);
     if(silent){techRecSpecCancel();return;}
     if(send&&!text&&techRec.mediaRec&&techRec.peak>0.01){
       techRecSpecCancel();
