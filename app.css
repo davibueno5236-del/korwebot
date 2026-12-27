@@ -3153,3 +3153,132 @@ body.ev-anim-paused #ev-foto::before,body.ev-anim-paused #ev-foto::after{
   .ev-foto-right{top:96px;max-height:calc(100dvh - 215px)}
   .ev-foto-bottom{bottom:76px}.ev-foto-small{width:84px;height:84px}
   .ev-foto-small-num{top:25px;font-size:16px}.ev-foto-small-label{top:48px}}
+
+/* 1.0.248: capricho depois do print do Davi (23:51): anel central
+   menor e detalhado, laterais completas sem texto cortado, nada
+   sobreposto nem solto — Voxcall/atualização/ponte integrados nas
+   ações da lista direita, botões flutuantes antigos escondidos. */
+.ev-foto-center{width:min(48dvh,480px,42vw);top:45%}
+.fr-tick{stroke:rgba(150,225,255,.4);stroke-width:1.4}
+.fr-tick.big{stroke:rgba(190,240,255,.85);stroke-width:2.2}
+.fr-spoke{stroke:rgba(127,227,255,.4);stroke-width:1.4;stroke-dasharray:4 4}
+.fr-node{fill:rgba(160,240,255,.95);stroke:none;
+  filter:drop-shadow(0 0 5px rgba(90,225,255,.9))}
+.fr-node.small{fill:rgba(90,225,255,.75)}
+.fr-sweep{transform-origin:200px 200px;animation:evPhotoSpin 9s linear infinite}
+.fr-sweep-wedge{fill:rgba(56,214,255,.10);stroke:none}
+.fr-sweep-line{stroke:rgba(160,240,255,.85);stroke-width:1.6}
+.fr-circuit{fill:none;stroke:rgba(90,225,255,.55);stroke-width:1.6;
+  stroke-dasharray:7 5;animation:evHudDash 2.6s linear infinite}
+.fr-seg{stroke-width:5;stroke-dasharray:260 70 110 50 380 70 203}
+.fr-seg2{stroke-width:3.5}
+.fr-seg4{fill:none;stroke:rgba(56,214,255,.75);stroke-width:4;
+  stroke-dasharray:120 40 60 232;stroke-linecap:round}
+.fr-nucleus-dot{fill:#f2fcff;stroke:none}
+.ev-foto-left{left:30px;top:16%;width:262px}
+.ev-foto-gauge{width:222px;height:222px}
+.ev-foto-left-rows div{padding:7px 12px;font-size:12.5px;align-items:baseline}
+.ev-foto-left-rows b{white-space:normal;overflow:visible;text-overflow:clip;
+  word-break:break-word;max-width:66%}
+.ev-foto-right{right:30px;top:102px;width:332px;max-height:calc(100dvh - 212px);
+  gap:0;padding:12px;border:1px solid rgba(110,225,255,.45);border-radius:8px;
+  background:rgba(2,14,30,.82);backdrop-filter:blur(5px) saturate(1.25);
+  box-shadow:0 12px 34px rgba(0,0,0,.55),0 0 24px rgba(0,170,255,.18)}
+.ev-foto-list{border:0;background:transparent;box-shadow:none;backdrop-filter:none}
+.ev-foto-row{padding:7px 4px 7px 24px;font-size:12.5px;align-items:baseline}
+.ev-foto-row::before{left:7px}
+.ev-foto-row b{white-space:normal;overflow:visible;text-overflow:clip;
+  word-break:break-word;max-width:68%}
+.ev-foto-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;
+  margin-top:12px;padding-top:12px;border-top:1px solid rgba(110,225,255,.25)}
+.ev-foto-actions button,.ev-foto-actions a{text-align:center;padding:8px 6px;
+  font-size:11px;line-height:1.25}
+.ev-foto-bottom{bottom:92px}
+.ev-foto-small{width:98px;height:98px}
+.ev-foto-small-num{top:31px}
+.ev-foto-small-label{top:57px}
+.ev-foto-hint{bottom:76px}
+body.ev-foto-on #site-update-open,
+body.ev-foto-on #vick-bridge-connect,
+body.ev-foto-on #familia-painel.fam-min{display:none!important}
+body.ev-foto-on #familia-painel:not(.fam-min){
+  right:30px!important;top:102px!important;left:auto!important;bottom:auto!important}
+@media(max-width:1250px){
+  .ev-foto-left{left:16px;width:224px}.ev-foto-gauge{width:186px;height:186px}
+  .ev-foto-right{right:16px;width:292px}
+  .ev-foto-center{width:min(44dvh,430px,40vw)}}
+@media(max-height:760px){
+  .ev-foto-left{top:15%}.ev-foto-gauge{width:168px;height:168px}
+  .ev-foto-right{top:88px;max-height:calc(100dvh - 190px)}
+  .ev-foto-bottom{bottom:84px}}
+
+/* 1.0.248 detalhe máximo da foto + tudo animado (pedido 23:52):
+   grade fina com pontos, circuito com nós fluindo, moldura técnica
+   com cantos e réguas, ícones com anel duplo girando, painéis com
+   cantos técnicos, marcadores pulsando. Nada congelado; pausa com
+   aba escondida e respeita movimento reduzido. */
+#ev-foto{background:
+    radial-gradient(circle at 50% 45%,rgba(0,190,255,.20),transparent 34%),
+    radial-gradient(circle at 50% 45%,transparent 19%,rgba(70,210,255,.10) 19.4%,transparent 20%),
+    radial-gradient(circle at 50% 45%,transparent 28%,rgba(70,210,255,.07) 28.4%,transparent 29%),
+    radial-gradient(rgba(120,225,255,.20) 1px,transparent 1.4px),
+    linear-gradient(rgba(110,200,255,.055) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(110,200,255,.055) 1px,transparent 1px),
+    linear-gradient(165deg,#020c1c,#01050e 58%,#02101f);
+  background-size:auto,auto,auto,26px 26px,26px 26px,26px 26px,auto;
+  animation:evFotoGridDrift 26s linear infinite}
+.ev-foto-circuit{position:absolute;inset:0;width:100%;height:100%;z-index:1;
+  pointer-events:none;opacity:.8}
+.ev-foto-circuit path{fill:none;stroke:rgba(90,225,255,.5);stroke-width:1.6;
+  stroke-dasharray:9 7;animation:evHudDash 2.2s linear infinite}
+.ev-foto-circuit path.efc-2{stroke:rgba(90,225,255,.32);animation-duration:3.4s;
+  animation-direction:reverse}
+.ev-foto-circuit circle{fill:rgba(160,240,255,.95);stroke:rgba(90,225,255,.6);
+  stroke-width:1.5;animation:evFotoNodePulse 2.4s ease-in-out infinite}
+@keyframes evFotoNodePulse{0%,100%{opacity:.55}50%{opacity:1}}
+.ev-foto-frame{position:absolute;inset:10px;z-index:2;pointer-events:none;
+  border:1px solid rgba(110,225,255,.22)}
+.ev-foto-frame::before,.ev-foto-frame::after{content:"";position:absolute;
+  width:34px;height:34px;border-color:#7fe3ff;border-style:solid;opacity:.95}
+.ev-foto-frame::before{top:-2px;left:-2px;border-width:3px 0 0 3px}
+.ev-foto-frame::after{bottom:-2px;right:-2px;border-width:0 3px 3px 0}
+/* ícones do topo: anel duplo detalhado girando em sentidos opostos */
+.ev-foto-dock button::after,.ev-foto-dock a::after{content:"";position:absolute;
+  inset:4px;border-radius:50%;pointer-events:none;
+  border:1px dashed rgba(160,240,255,.45);
+  animation:evPhotoSpinRev 18s linear infinite}
+.ev-foto-dock i{animation:evFotoNodePulse 3s ease-in-out infinite}
+/* cantos técnicos nos painéis laterais */
+.ev-foto-right{position:absolute}
+.ev-foto-right::before,.ev-foto-right::after{content:"";position:absolute;
+  width:18px;height:18px;border-color:#7fe3ff;border-style:solid;z-index:2;
+  pointer-events:none}
+.ev-foto-right::before{top:-2px;left:-2px;border-width:2px 0 0 2px}
+.ev-foto-right::after{bottom:-2px;right:-2px;border-width:0 2px 2px 0}
+.ev-foto-left-rows div{position:relative;overflow:hidden}
+.ev-foto-left-rows div::after{content:"";position:absolute;top:0;bottom:0;left:0;
+  width:44px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(120,235,255,.14),transparent);
+  transform:translateX(-50px);animation:evFotoRowSweep 4.5s ease-in-out infinite}
+@keyframes evFotoRowSweep{0%,60%{transform:translateX(-50px);opacity:0}
+  75%{opacity:1}100%{transform:translateX(280px);opacity:0}}
+.ev-foto-row::before{animation:evFotoNodePulse 2.6s ease-in-out infinite}
+.ev-foto-row-icon{font-style:normal;margin-right:7px;color:#aef4ff;
+  text-shadow:0 0 8px rgba(90,225,255,.85)}
+.ev-foto-actions button,.ev-foto-actions a{transition:transform .15s ease,box-shadow .15s ease}
+.ev-foto-actions button:hover,.ev-foto-actions a:hover{transform:translateY(-1px)}
+/* anel central: anéis externos extras girando ao redor */
+.ev-foto-center::before,.ev-foto-center::after{content:"";position:absolute;
+  border-radius:50%;pointer-events:none}
+.ev-foto-center::before{inset:-7%;border:1px dashed rgba(110,230,255,.5);
+  animation:evPhotoSpinRev 34s linear infinite}
+.ev-foto-center::after{inset:-13%;border:1px solid rgba(110,230,255,.18);
+  border-top-color:rgba(160,240,255,.75);border-bottom-color:rgba(160,240,255,.45);
+  animation:evPhotoSpin 22s linear infinite}
+.ev-foto-gauge::after{content:"";position:absolute;inset:-7%;border-radius:50%;
+  border:1px dashed rgba(110,230,255,.45);pointer-events:none;
+  animation:evPhotoSpin 28s linear infinite}
+.ev-foto-small::after{content:"";position:absolute;inset:-6%;border-radius:50%;
+  border:1px dashed rgba(110,230,255,.45);pointer-events:none;
+  animation:evPhotoSpinRev 16s linear infinite}
+.ev-foto-hint{animation:evFotoNodePulse 3.2s ease-in-out infinite}

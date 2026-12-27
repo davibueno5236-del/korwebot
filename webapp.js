@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.247", WEB_VERSION_CODE = 248;
+  var WEB_VERSION = "1.0.248", WEB_VERSION_CODE = 249;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -5753,16 +5753,35 @@
     return "nenhuma tocando";
   }
   function evFotoRingSvg(cls){
+    var ticks="",spokes="",nodes="",i,a;
+    for(i=0;i<72;i++){a=i*5*Math.PI/180;var big=i%6===0,r1=big?176:184;
+      ticks+='<line class="fr-tick'+(big?" big":"")+'" x1="'+(200+r1*Math.cos(a)).toFixed(1)+
+        '" y1="'+(200+r1*Math.sin(a)).toFixed(1)+'" x2="'+(200+192*Math.cos(a)).toFixed(1)+
+        '" y2="'+(200+192*Math.sin(a)).toFixed(1)+'"/>';}
+    for(i=0;i<12;i++){a=i*30*Math.PI/180;
+      spokes+='<line class="fr-spoke" x1="'+(200+86*Math.cos(a)).toFixed(1)+
+        '" y1="'+(200+86*Math.sin(a)).toFixed(1)+'" x2="'+(200+126*Math.cos(a)).toFixed(1)+
+        '" y2="'+(200+126*Math.sin(a)).toFixed(1)+'"/>'+
+        '<circle class="fr-node" cx="'+(200+126*Math.cos(a)).toFixed(1)+
+        '" cy="'+(200+126*Math.sin(a)).toFixed(1)+'" r="3.2"/>';}
+    for(i=0;i<8;i++){a=(i*45+22)*Math.PI/180;
+      nodes+='<circle class="fr-node small" cx="'+(200+150*Math.cos(a)).toFixed(1)+
+        '" cy="'+(200+150*Math.sin(a)).toFixed(1)+'" r="2.4"/>';}
     return '<svg class="ev-foto-ring '+cls+'" viewBox="0 0 400 400" focusable="false" aria-hidden="true">'+
-      '<circle class="fr-track" cx="200" cy="200" r="190"/>'+
-      '<g class="fr-spin"><circle class="fr-seg" cx="200" cy="200" r="190"/></g>'+
-      '<g class="fr-spin-rev"><circle class="fr-seg2" cx="200" cy="200" r="172"/></g>'+
-      '<g class="fr-spin-slow"><circle class="fr-dots" cx="200" cy="200" r="150"/></g>'+
-      '<circle class="fr-inner" cx="200" cy="200" r="128"/>'+
-      '<g class="fr-spin-rev"><circle class="fr-seg3" cx="200" cy="200" r="108"/></g>'+
-      '<circle class="fr-core-ring" cx="200" cy="200" r="82"/>'+
-      '<circle class="fr-core" cx="200" cy="200" r="58"/>'+
-      '<circle class="fr-nucleus" cx="200" cy="200" r="26"/>'+
+      '<circle class="fr-track" cx="200" cy="200" r="192"/>'+ticks+
+      '<g class="fr-spin"><circle class="fr-seg" cx="200" cy="200" r="182"/></g>'+
+      '<g class="fr-spin-rev"><circle class="fr-seg2" cx="200" cy="200" r="164"/></g>'+
+      '<g class="fr-sweep"><path class="fr-sweep-wedge" d="M200 200 L200 36 A164 164 0 0 1 282 58 Z"/>'+
+      '<line class="fr-sweep-line" x1="200" y1="200" x2="200" y2="34"/></g>'+
+      '<g class="fr-spin-slow"><circle class="fr-dots" cx="200" cy="200" r="150"/></g>'+nodes+
+      '<circle class="fr-inner" cx="200" cy="200" r="138"/>'+
+      '<g class="fr-spin-rev"><circle class="fr-seg3" cx="200" cy="200" r="126"/></g>'+spokes+
+      '<path class="fr-circuit" d="M74 200 H118 L134 184 H168 M326 200 H282 L266 216 H232 M200 74 V118 L216 134 V168 M200 326 V282 L184 266 V232"/>'+
+      '<circle class="fr-core-ring" cx="200" cy="200" r="84"/>'+
+      '<g class="fr-spin"><circle class="fr-seg4" cx="200" cy="200" r="72"/></g>'+
+      '<circle class="fr-core" cx="200" cy="200" r="56"/>'+
+      '<circle class="fr-nucleus" cx="200" cy="200" r="24"/>'+
+      '<circle class="fr-nucleus-dot" cx="200" cy="200" r="9"/>'+
       '</svg>';
   }
   function renderEvFoto(d){
@@ -5772,7 +5791,10 @@
     var now=d.now;
     var time=now.toLocaleTimeString(langTag(),{hour:"2-digit",minute:"2-digit"});
     var sec=now.getSeconds()+now.getMilliseconds()/1000;
-    var dateLabel=now.toLocaleDateString(langTag(),{weekday:"long",day:"2-digit",month:"long"});
+    var dateLabel=now.toLocaleDateString(langTag(),{weekday:"short",day:"2-digit",month:"short"});
+    var weatherShort=/^para o clima/i.test(d.weather)?"não configurado":d.weather.replace(/^clima:\s*/i,"");
+    var voiceShort=d.voice.replace(/^Microsoft\s+/i,"").replace(/\s+Online.*$/i,"").replace(/\s*\(Natural\)/i,"");
+    var batteryShort=d.battery.replace(/^bateria:\s*/i,"");
     // esquerda: medidor circular com hora real e arco de segundos
     var arc=(sec/60*552.9).toFixed(1);
     left.innerHTML='<div class="ev-foto-gauge">'+
@@ -5783,31 +5805,43 @@
       '<circle class="fg-inner" cx="100" cy="100" r="60"/></svg>'+
       '<div class="ev-foto-gauge-core"><strong>'+esc(time)+'</strong><span>'+esc(dateLabel)+'</span></div></div>'+
       '<div class="ev-foto-left-rows">'+
-      '<div><i>clima</i><b>'+esc(d.weather)+'</b></div>'+
+      '<div><i>clima</i><b>'+esc(weatherShort)+'</b></div>'+
       '<div><i>rede</i><b>'+esc(d.signal.label)+'</b></div>'+
-      '<div><i>energia</i><b>'+esc(d.battery)+'</b></div></div>';
+      '<div><i>energia</i><b>'+esc(batteryShort)+'</b></div>'+
+      '<div><i>conversas</i><b>'+d.p.conversations.length+'</b></div>'+
+      '<div><i>arquivos</i><b>'+d.p.files.length+'</b></div>'+
+      '<div><i>links</i><b>'+(d.p.savedLinks||[]).length+'</b></div>'+
+      '<div><i>músicas</i><b>'+(d.p.youtubeMusics||[]).length+'</b></div>'+
+      '<div><i>agendamentos</i><b>'+(d.p.scheduledEvents||[]).length+'</b></div></div>';
     // centro: anel limpo, nenhum texto no meio
     center.innerHTML=evFotoRingSvg(d.speaking?"speaking":(d.listening?"listening":"idle"));
     // direita: lista vertical útil do dia a dia, com marcadores
     var rows=[
       ["data",dateLabel+" de "+now.getFullYear()],
-      ["clima",d.weather],
+      ["clima",weatherShort],
       ["música",evFotoMusicLabel()],
       ["conversas",d.p.conversations.length],
       ["arquivos",d.p.files.length],
       ["links salvos",(d.p.savedLinks||[]).length],
       ["músicas salvas",(d.p.youtubeMusics||[]).length],
       ["próximo",d.next?(d.next.title+" · "+d.next.dt.toLocaleString(langTag())):"nenhum agendamento"],
-      ["rede",d.signal.label+" — "+d.signal.detail],
+      ["rede",d.signal.label],
       ["conta",d.cloud&&d.cloud.email?d.cloud.email:"sem login na nuvem"],
       ["plano",(techTrialState&&techTrialState.state)||"verificando"],
-      ["voz",d.voice],
+      ["voz",voiceShort],
       ["versão",WEB_VERSION]
     ];
+    var rowIcons={"data":"◷","clima":"☁","música":"♪","conversas":"✉","arquivos":"▤",
+      "links salvos":"↗","músicas salvas":"♫","próximo":"⏰","rede":"≋","conta":"◎",
+      "plano":"⬡","voz":"🎙","versão":"◆"};
     right.innerHTML='<div class="ev-foto-list">'+rows.map(function(r){
-      return '<div class="ev-foto-row"><span>'+esc(r[0])+'</span><b>'+esc(String(r[1]))+'</b></div>';
+      return '<div class="ev-foto-row"><span><i class="ev-foto-row-icon">'+
+        esc(rowIcons[r[0]]||"◆")+'</i>'+esc(r[0])+'</span><b>'+esc(String(r[1]))+'</b></div>';
     }).join("")+'</div>'+
     '<div class="ev-foto-actions">'+
+      '<button type="button" data-foto-action="voxcall">Voxcall</button>'+
+      '<button type="button" data-foto-action="update">Pedir atualização</button>'+
+      '<button type="button" data-foto-action="bridge">Víck Voz PC</button>'+
       '<button type="button" data-foto-action="music-pause" title="Pausar música">⏸ Pausar</button>'+
       '<button type="button" data-foto-action="music-resume" title="Continuar música">▶ Continuar</button>'+
       '<button type="button" data-foto-action="music-stop" title="Parar música">⏹ Parar</button>'+
@@ -5844,6 +5878,9 @@
       var btn=ev.target.closest("[data-foto-action]");if(!btn)return;
       var a=btn.getAttribute("data-foto-action");
       if(a==="camera"){if(typeof camShowPanel==="function")camShowPanel(true);}
+      else if(a==="voxcall"){var ft=$("familia-toggle");if(ft)ft.click();else toast("Voxcall ainda carregando.");}
+      else if(a==="update")openSiteUpdatePanel();
+      else if(a==="bridge")vickBridgePair();
       else if(a==="music-pause")youtubeMusicAnswer({action:"pause"}).then(function(r){toast(r);});
       else if(a==="music-resume")youtubeMusicAnswer({action:"resume"}).then(function(r){toast(r);});
       else if(a==="music-stop"){youtubeMusicAnswer({action:"stop"}).then(function(r){toast(r);});renderEvVisual(true);}
