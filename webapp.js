@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.276", WEB_VERSION_CODE = 277;
+  var WEB_VERSION = "1.0.277", WEB_VERSION_CODE = 278;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -22776,7 +22776,7 @@
       Math.max(0.5,Math.min(1.5,Math.round(Number(v)*100)/100));
     persist();return p.settings.conselheiraPitch;
   }
-  function conselheiraThalitaSpeak(text,queued,opts,reason){
+  function conselheiraThalitaNativeSpeak(text,queued,opts,reason){
     var thalita=browserVoices().filter(function(v){
       return isThalitaBrowserVoice(v);})[0]||null;
     if(thalita){
@@ -22797,6 +22797,128 @@
       "de vozes.");
     return browserSpeakNative(text,queued,
       Object.assign({},opts||{},{pitch:conselheiraPitchSetting()}));
+  }
+  // 1.0.277: correção do pitch que não mudava. As vozes
+  // neurais online do Edge (Thalita/timbre substituto Ava)
+  // IGNORAM o pitch do SpeechSynthesisUtterance — a barra
+  // mudava o valor e a voz saía sempre no mesmo tom. Com a
+  // barra fora do meio, o servidor gera o áudio da mesma voz
+  // já com o pitch aplicado (/api/tts) e aqui só toca o MP3,
+  // na velocidade do controle dele (preservesPitch: a
+  // velocidade não desfaz o pitch). No meio (1,00, a média
+  // aprovada) continua o caminho nativo instantâneo. Se o
+  // servidor falhar, avisa o motivo exato na tela e fala na
+  // Thalita nativa como reserva anunciada — nunca calada.
+  function conselheiraPitchChunks(text){
+    var clean=String(text||"").replace(/[#*`>]/g,"").slice(0,1200);
+    var parts=clean.match(/[^.!?…]+[.!?…]*/g)||[clean];
+    var chunks=[],cur="";
+    parts.forEach(function(part){
+      part=part.trim();if(!part)return;
+      if(cur&&(cur.length+part.length+1)>300){chunks.push(cur);cur=part;}
+      else cur=cur?cur+" "+part:part;
+    });
+    if(cur)chunks.push(cur);
+    return chunks;
+  }
+  function conselheiraPitchFetch(chunk,pitch){
+    var p=profile();
+    return cloudIdToken().then(function(idToken){
+      var body={text:chunk,pitch:pitch,email:techTrialEmail(),
+        deviceId:p?p.settings.deviceId:""};
+      if(idToken)body.idToken=idToken;
+      return fetch("/api/tts",{method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(body),
+        signal:AbortSignal.timeout?AbortSignal.timeout(30000):undefined});
+    }).then(function(r){
+      if(r.ok)return r.blob();
+      return r.json().catch(function(){return null;}).then(function(j){
+        throw new Error((j&&j.error)||
+          ("servidor respondeu HTTP "+r.status));
+      });
+    });
+  }
+  function conselheiraPitchPlay(blob){
+    return new Promise(function(resolve){
+      var url=URL.createObjectURL(blob);
+      var audio=new Audio(url);
+      currentAudio=audio;
+      audio.volume=browserVoiceVolume01();
+      try{
+        audio.preservesPitch=true;
+        audio.mozPreservesPitch=true;
+        audio.webkitPreservesPitch=true;
+        audio.playbackRate=Math.max(0.5,Math.min(3,speechRateSetting()));
+      }catch(e){}
+      var done=false;
+      function finish(res){
+        if(done)return;done=true;
+        try{URL.revokeObjectURL(url);}catch(e){}
+        if(currentAudio===audio)currentAudio=null;
+        resolve(res);
+      }
+      audio.onplaying=function(){try{flowSpeakStarted();}catch(e){}};
+      audio.onended=function(){finish();};
+      audio.onerror=function(){finish("blocked");};
+      audio.play().catch(function(){finish("blocked");});
+    });
+  }
+  function conselheiraThalitaSpeak(text,queued,opts,reason){
+    var pitch=conselheiraPitchSetting();
+    if(Math.abs(pitch-1)<=0.005)
+      return conselheiraThalitaNativeSpeak(text,queued,opts,reason);
+    var rawText=String(text||"").replace(/[#*`>]/g,"").slice(0,1200);
+    var dedupeKey=savedLinkKey(cleanSpoken(rawText));
+    if(dedupeKey&&dedupeKey===lastBrowserSpeakKey&&
+       Date.now()-lastBrowserSpeakAt<6000&&!(opts&&opts.allowRepeat))
+      return Promise.resolve();
+    lastBrowserSpeakKey=dedupeKey;lastBrowserSpeakAt=Date.now();
+    var spoken=spokenPronunciation(rawText,"en-US",BROWSER_SPEECH_LANG);
+    var chunks=conselheiraPitchChunks(spoken);
+    if(!chunks.length)return Promise.resolve();
+    noteSpoken(rawText);
+    if(spoken&&spoken!==rawText)noteSpoken(spoken.slice(0,1200));
+    try{techWrittenAppend(rawText);}catch(e){}
+    conselheiraSetStatus(reason?reason:
+      "Conselheira ativa, falando com a voz da Thalita no pitch "+
+      pitch.toFixed(2).replace(".",",")+" da barra (gerado no "+
+      "servidor, porque o Edge ignora o pitch do navegador). "+
+      "Velocidade ajustável no controle acima.");
+    var mySeq=voiceSpeakSeq;
+    globalSpeakBegin(!!(opts&&opts.fast));
+    ytDuck(true);
+    if(!queued&&window.speechSynthesis)speechSynthesis.cancel();
+    var chain=Promise.resolve();
+    var nextFetch=conselheiraPitchFetch(chunks[0],pitch);
+    chunks.forEach(function(chunk,i){
+      chain=chain.then(function(){
+        if(mySeq!==voiceSpeakSeq)return;
+        var thisFetch=nextFetch;
+        if(i+1<chunks.length)
+          nextFetch=conselheiraPitchFetch(chunks[i+1],pitch);
+        return thisFetch.then(function(blob){
+          if(mySeq!==voiceSpeakSeq)return;
+          return conselheiraPitchPlay(blob);
+        });
+      });
+    });
+    return chain.then(function(r){
+      ytDuck(false);globalSpeakEnd();return r;
+    },function(err){
+      ytDuck(false);globalSpeakEnd();
+      if(mySeq!==voiceSpeakSeq)return;
+      var motivo=(err&&err.message)?String(err.message):"erro desconhecido";
+      conselheiraSetStatus("Não deu pra gerar a voz no pitch da barra: "+
+        motivo+". Falando na Thalita sem o pitch como reserva, "+
+        "sem fingir.");
+      toast("Pitch da Conselheira: "+motivo+
+        ". Falando na Thalita sem o pitch como reserva.");
+      return conselheiraThalitaNativeSpeak(text,queued,
+        Object.assign({},opts||{},{allowRepeat:true}),
+        "Reserva anunciada: a geração com pitch falhou ("+motivo+
+        "); falando na Thalita nativa, sem o pitch da barra.");
+    });
   }
   // ---------- Conselheira: voz treinada do Colab (1.0.256) ----------
   // Segunda IA do dono (não substitui a Víck). Usa SÓ a voz
