@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.245", WEB_VERSION_CODE = 246;
+  var WEB_VERSION = "1.0.246", WEB_VERSION_CODE = 247;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -5747,6 +5747,23 @@
     var tabB=($("ev-code-b")||{}).dataset?$("ev-code-b").dataset.evTab:"0";
     if(a)a.innerHTML=evHudHtmlA(d,tabA);
     if(b)b.innerHTML=evHudHtmlB(d,tabB);
+    // 1.0.246: anel central da foto, sem mapa: estado real dela,
+    // nome escolhido e dados do dia a dia em volta do anel.
+    var centerBody=$("ev-center-body");
+    if(centerBody&&(isDaviAccount()||evPending())){
+      var cState=d.speaking?"FALANDO":(d.listening?"OUVINDO":"PRONTA");
+      var cTime=d.now.toLocaleTimeString(langTag(),{hour:"2-digit",minute:"2-digit"});
+      var chips=[["hora",cTime],["clima",d.weather],
+        ["conversas",d.p.conversations.length],["arquivos",d.p.files.length],
+        ["próximo",d.next?(d.next.title+" · "+d.next.dt.toLocaleString(langTag())):"nenhum agendamento"],
+        ["rede",navigator.onLine?"online":"offline"]];
+      centerBody.innerHTML=evHudRing(d.speaking?"speaking":(d.listening?"listening":"idle"),
+        cState,(d.s.wakeName||"KorweBot"))+
+        '<div class="ev-center-chips">'+chips.map(function(c){
+          return '<span class="ev-center-chip"><i>'+esc(c[0])+'</i><b>'+esc(String(c[1]))+'</b></span>';
+        }).join("")+'</div>'+
+        '<div class="ev-center-hint">espaço grava · Enter envia</div>';
+    }
     var top=$("ev-top-status");
     if(top)top.textContent=!evVisualAuthorized?"verificando identidade… os painéis já estão com seus dados locais":
       (s.wakeName||"KorweBot")+" · "+(($("tech-status")||{}).textContent||"")+
@@ -6020,7 +6037,7 @@
     if(ok){
       if(evChannel)evChannel.postMessage({type:"ev-entry-animation",at:Date.now()});
       document.body.classList.add("ev-photo-mounted");
-      toast("Minhas telas montadas como na foto: robô com a bola à esquerda e Funções à direita no notebook; mapa e painéis principais nesta tela.");
+      toast("Minhas telas montadas como na foto: robô com a bola à esquerda e Funções à direita no notebook; anel central e painéis principais nesta tela.");
       evSaveScreens(false);
       if(!evScreensWatch)evScreensWatch=setInterval(function(){evSaveScreens(false);},3000);
     }else{
@@ -6143,11 +6160,12 @@
     // salvos de antes dela sobrepunham/cortavam os painéis (print do
     // Davi 2026-12-26 23:37); uma vez, vão para backup e o padrão
     // da foto entra limpo. Depois, mover/salvar volta a valer.
-    if(p.settings.evPhotoLayout1245)return;
+    if(p.settings.evPhotoLayout1246)return;
     p.settings.evPhotoLayout1215=true;
     p.settings.evPhotoLayout1245=true;
+    p.settings.evPhotoLayout1246=true;
     if(p.settings.evLayout&&Object.keys(p.settings.evLayout).length)
-      p.settings.evLayoutBackup1245=p.settings.evLayout;
+      p.settings.evLayoutBackup1246=p.settings.evLayout;
     p.settings.evLayout={};delete p.settings.evVoiceButton;
     try{localStorage.removeItem(evPanelPlacesKey());}catch(e){}
     document.querySelectorAll(".ev-panel.expanded").forEach(function(el){
@@ -6534,6 +6552,10 @@
     evVideoSaveView();syncEvMapView();
   }
   function syncEvMapView(){
+    // 1.0.246: na conta do Davi o painel do mapa foi removido;
+    // nada de mapa/robô/vídeo naquele painel. Juliana mantém.
+    if(typeof isDaviAccount==="function"&&isDaviAccount()){
+      stopEvRobot();return;}
     var frame=$("ev-map-frame"),img=$("ev-map-img"),info=$("ev-map-info");
     var canvas=$("ev-robot-canvas"),btn=$("ev-robot-btn"),tab=$("ev-map-tab");
     var videoFrame=$("ev-youtube-panel"),videoBtn=$("ev-video-btn"),mapBtn=$("ev-map-btn"),videoDrag=$("ev-video-drag");
@@ -6591,6 +6613,21 @@
       "<b>Google Maps interativo</b> · arraste, use +/− ou a roda; peça por voz: aproximar, afastar, ir para uma rua, voltar para minha rua, minha localização";
   }
   function evMapCommand(heard){
+    if(typeof isDaviAccount==="function"&&isDaviAccount()){
+      // 1.0.246: sem painel do mapa na versão dele; responde
+      // honesto em vez de fingir que abriu/moveu mapa.
+      var hn=norm(heard);
+      if(/\b(mapa|localizacao|localização|minha rua)\b/.test(hn))
+        return {run:function(){return Promise.resolve(true);},
+          ok:"O painel do mapa foi removido da sua versão, chefe. O centro agora é o anel da foto, sem mapa."};
+      if(/\b(video|vídeo|painel futuristico|painel futurístico)\b/.test(hn)&&/\b(mostra|mostrar|liga|ligar|volta|voltar|coloca|colocar)\b/.test(hn))
+        return {run:function(){return Promise.resolve(true);},
+          ok:"O painel de vídeo saiu junto com o painel do mapa, chefe. O centro agora é o anel da foto."};
+      if(/\b(robo|robô)\b/.test(hn)&&/\b(mostra|mostrar|liga|ligar|volta|voltar|coloca|colocar)\b/.test(hn))
+        return {run:function(){return Promise.resolve(true);},
+          ok:"O robô 3D continua no painel de baixo da sua tela, chefe."};
+      return null;
+    }
     if(!evVisible())return null;
     var heardNorm=norm(heard);
     if(!julianaVisual&&/\b(video|vídeo|painel futuristico|painel futurístico)\b/.test(heardNorm)&&/\b(mostra|mostrar|liga|ligar|volta|voltar|coloca|colocar)\b/.test(heardNorm))
@@ -7219,6 +7256,7 @@
     Object.keys(EV_PANELS).forEach(function(kind){
       var panel=$(EV_PANELS[kind]);if(panel)panel.hidden=kind!==evChildKind&&!(evChildKind==="ev-programacao"&&!julianaVisual&&kind==="ev-robo3d");
     });
+    ownerRemoveMapUi();
     var img=$("ev-map-img");
     if(img){if(evChildAuthorized&&evMapDataUrl)img.src=evMapDataUrl;else img.removeAttribute("src");}
     updateEvChildStatus();
@@ -7564,6 +7602,37 @@
     }
     ownerRemovedVoiceUi=[];
   }
+  // 1.0.246 (pedido do Davi): painel do mapa removido de vez da
+  // versão dele — sai do DOM, nada escondido, sem carregar mapa.
+  // No lugar, o anel central da foto. Juliana mantém o mapa dela;
+  // nós guardados só para restaurar se outra conta entrar na aba.
+  var ownerRemovedMapUi=[];
+  function ownerRemoveMapUi(){
+    var center=$("ev-center-panel");
+    if(typeof isDaviAccount!=="function"||!isDaviAccount()){
+      for(var i=ownerRemovedMapUi.length-1;i>=0;i--){
+        var x=ownerRemovedMapUi[i];
+        if(x.parent&&!x.el.parentNode){
+          if(x.next&&x.next.parentNode===x.parent)x.parent.insertBefore(x.el,x.next);
+          else x.parent.appendChild(x.el);
+        }
+      }
+      ownerRemovedMapUi=[];
+      if(center)center.hidden=true;
+      return;
+    }
+    var map=$("ev-map-panel");
+    if(map&&map.parentNode){
+      var frame=$("ev-map-frame");if(frame)frame.removeAttribute("src");
+      var ytf=$("ev-youtube-panel");if(ytf)ytf.removeAttribute("src");
+      var img=$("ev-map-img");if(img)img.removeAttribute("src");
+      if(!ownerRemovedMapUi.some(function(x){return x.el===map;}))
+        ownerRemovedMapUi.push({el:map,parent:map.parentNode,next:map.nextSibling});
+      map.remove();
+    }
+    if(typeof stopEvRobot==="function")stopEvRobot();
+    if(center)center.hidden=!!evChildKind&&evChildKind!=="ev-mapa";
+  }
   function evRemoveVoicePanel(){
     if(typeof isDaviAccount==="function"&&isDaviAccount()){
       ownerRemoveVoiceUi();return;
@@ -7574,13 +7643,16 @@
     if(typeof syncEvVoiceButton==="function")syncEvVoiceButton();
   }
   function applyEvVisualState(){
-    if(evVisible()||evChildAuthorized)evRemoveVoicePanel();
+    if(evVisible()||evChildAuthorized){evRemoveVoicePanel();ownerRemoveMapUi();}
     wireEvVisual();wireEvDrag();applyEvLayout();
     if(!evStageWired){evStageWired=true;
       window.addEventListener("resize",fitEvPhoneStage);
       window.addEventListener("orientationchange",function(){setTimeout(fitEvPhoneStage,60);});}
     if(evVisualAuthorized&&evIdentityKey!==evCurrentIdentityKey())clearEvVisual();
     var on=evVisible(),pending=!on&&evPending();
+    // 1.0.246: enquanto confirma a identidade, o centro já é o
+    // anel da foto (mapa não pisca na tela dele).
+    if(pending){var cp=$("ev-center-panel");if(cp)cp.hidden=false;}
     if(!on&&evScreenStream)stopEvScreenBg("",false);
     document.body.classList.toggle("tech-ev",on||pending);
     document.body.classList.toggle("ev-static",on||pending||evStaticMode());
@@ -17593,19 +17665,19 @@
   ["musica_como_tocar","Como tocar música","como toco uma música|como peço uma música|como funciona a música|como salvo uma música|onde ficam as músicas salvas|como coloco música de entrada",
     ["Salve o link em Configurações, Músicas do YouTube, com um nome; depois peça “toque” e o nome, {chefe}.","Você cadastra a música com nome nas configurações e pede pelo nome aqui, {chefe}.","Música de entrada fica em Configurações, Modo Tecnologia; música salva você pede pelo nome, {chefe}."]],
   ["abrir_mapa","Mostrar mapa","abre o mapa|abrir mapa|mostra o mapa|quero ver o mapa|volta para o mapa|mostra mapa|exibe o mapa|traz o mapa|coloca o mapa",
-    ["Mapa na tela, {chefe}.","Voltei ao mapa, {chefe}.","Aqui está o mapa, {chefe}."],"open-map",{requireEv:true,fallback:["O mapa dos painéis fica na sua versão do Modo Tecnologia, {chefe}. Entre no Modo para eu mostrar.","Fora dos painéis eu não tenho esse mapa para abrir, {chefe}.","Entre no Modo Tecnologia e peça o mapa de novo, {chefe}."]}],
+    ["O painel do mapa foi removido da sua versão, {chefe}. O centro agora é o anel da foto, sem mapa.","Sem mapa na sua tela, {chefe}: você pediu para tirar o painel do mapa e deixar igual à foto.","Não abro mapa porque o painel dele saiu da sua versão, {chefe}."]],
   ["mapa_aproximar","Aproximar mapa","aproxima o mapa|aproximar o mapa|aumenta o zoom do mapa|zoom no mapa|chega mais perto no mapa|aproxima mais o mapa",
-    ["Aproximei o mapa, {chefe}.","Zoom maior no mapa, {chefe}.","Cheguei mais perto no mapa, {chefe}."],"map-zoom-in",{requireEv:true,fallback:["O mapa dos painéis não está aberto nesta tela, {chefe}.","Entre no Modo Tecnologia para eu mexer no mapa, {chefe}.","Sem o painel do mapa aqui, não consigo aproximar, {chefe}."]}],
+    ["Não tem mapa para aproximar, {chefe}: o painel do mapa foi removido da sua versão.","Sem painel do mapa na sua tela, {chefe}, então não há zoom de mapa.","O centro agora é o anel da foto, {chefe}, sem mapa para aproximar."]],
   ["mapa_afastar","Afastar mapa","afasta o mapa|afastar o mapa|diminui o zoom do mapa|tira o zoom do mapa|chega mais longe no mapa|afasta mais o mapa",
-    ["Afastei o mapa, {chefe}.","Zoom menor no mapa, {chefe}.","Mostrei uma área maior do mapa, {chefe}."],"map-zoom-out",{requireEv:true,fallback:["O mapa dos painéis não está aberto nesta tela, {chefe}.","Entre no Modo Tecnologia para eu mexer no mapa, {chefe}.","Sem o painel do mapa aqui, não consigo afastar, {chefe}."]}],
+    ["Não tem mapa para afastar, {chefe}: o painel do mapa foi removido da sua versão.","Sem painel do mapa na sua tela, {chefe}, então não há zoom de mapa.","O centro agora é o anel da foto, {chefe}, sem mapa para afastar."]],
   ["mapa_rua","Voltar para a rua","volta para minha rua|voltar para minha rua|volta o mapa para minha rua|mostra minha rua no mapa|mapa na minha rua|volta para a referência do mapa",
-    ["Voltei o mapa para a sua rua de referência, {chefe}.","Mapa de volta à referência, {chefe}.","Aqui está sua rua no mapa, {chefe}."],"map-home",{requireEv:true,fallback:["O mapa protegido dos painéis não está aberto nesta tela, {chefe}.","Entre no Modo Tecnologia para eu voltar o mapa à sua rua, {chefe}.","Sem o painel do mapa aqui, não consigo voltar à referência, {chefe}."]}],
+    ["O painel do mapa foi removido da sua versão, {chefe}, então não mostro rua em mapa aqui.","Sem mapa na sua tela, {chefe}: o centro agora é o anel da foto.","Não volto mapa para rua porque esse painel saiu da sua versão, {chefe}."]],
   ["mapa_localizacao","Minha localização no mapa","mostra minha localização|onde eu estou no mapa|minha localização no mapa|mostra onde estou|marca minha posição no mapa",
-    ["Vou pedir sua localização ao navegador e mostrar no mapa, {chefe}.","Procurando sua posição para o mapa, {chefe}.","Se o navegador autorizar, marco você no mapa, {chefe}."],"map-location",{requireEv:true,fallback:["O mapa dos painéis não está aberto nesta tela, {chefe}.","Entre no Modo Tecnologia para eu mostrar sua localização no mapa, {chefe}.","Sem o painel do mapa aqui, não consigo marcar sua posição, {chefe}."]}],
+    ["O painel do mapa foi removido da sua versão, {chefe}, então não marco localização em mapa aqui.","Sem mapa na sua tela, {chefe}: o centro agora é o anel da foto.","Não mostro sua posição em mapa porque esse painel saiu da sua versão, {chefe}."]],
   ["mapa_robo","Mostrar robô","mostra o robô|mostrar o robô|coloca o robô|volta o robô|liga o robô|mostra o robô ia|coloca o robô no painel",
-    ["Robô e bola na tela, {chefe}.","Coloquei o robô IA, {chefe}.","Aqui está o robô com a bola, {chefe}."],"map-robot",{requireEv:true,fallback:["O robô fica nos painéis da sua versão do Modo Tecnologia, {chefe}.","Entre no Modo Tecnologia para eu mostrar o robô, {chefe}.","Fora dos painéis não tenho o robô para mostrar, {chefe}."]}],
+    ["O robô 3D continua no painel de baixo da sua tela, {chefe}.","O robô segue nos painéis, {chefe}; o centro agora é o anel da foto, sem mapa.","Robô 3D no painel inferior, {chefe}, como estava."]],
   ["mapa_video","Mostrar painel de vídeo","mostra o painel de vídeo|mostra o vídeo futurístico|coloca o painel futurístico|volta o vídeo|liga o painel de vídeo|mostra o vídeo no painel",
-    ["Painel de vídeo na tela, {chefe}.","Coloquei o vídeo futurístico, {chefe}.","Aqui está o painel de vídeo, {chefe}."],"map-video",{requireEv:true,fallback:["O painel de vídeo fica na sua versão do Modo Tecnologia, {chefe}.","Entre no Modo Tecnologia para eu mostrar o vídeo, {chefe}.","Fora dos painéis não tenho esse vídeo para mostrar, {chefe}."]}],
+    ["O painel de vídeo saiu junto com o painel do mapa, {chefe}. O centro agora é o anel da foto.","Sem painel de vídeo na sua versão, {chefe}: ele ficava dentro do painel do mapa removido.","Não coloco vídeo no centro, {chefe}, porque você pediu a tela igual à foto, sem mapa."]],
   ["paineis_estado","Estado dos painéis","os painéis estão abertos|quais painéis estão abertos|estado dos painéis|como estão os painéis|meus painéis estão montados|as telas estão montadas",
     ["Estado dos painéis agora: {paineis}, {chefe}.","Nesta tela, {paineis}, {chefe}.","Pelo que o navegador mostra aqui: {paineis}, {chefe}."]],
   ["sistema_estado","Estado do sistema","como está o sistema|estado do sistema|sistema está funcionando|tudo funcionando|verifica o sistema|faz uma verificação|como estão os sistemas|status do sistema",
@@ -18387,31 +18459,7 @@
         youtubeMusicAnswer({action:a.type==="music-pause"?"pause":
           a.type==="music-resume"?"resume":"stop"});
       }
-      else if(a.type==="open-map")setEvMapMode("mapa");
-      else if(a.type==="map-robot")setEvMapMode("robo");
-      else if(a.type==="map-video")setEvMapMode("video");
-      else if(a.type==="map-zoom-in"){
-        setEvMapMode("mapa");
-        evMapGo(null,evMapZoom+2).catch(function(err){
-          toast("Não consegui aproximar o mapa: "+err.message);});
-      }
-      else if(a.type==="map-zoom-out"){
-        setEvMapMode("mapa");
-        evMapGo(null,evMapZoom-2).catch(function(err){
-          toast("Não consegui afastar o mapa: "+err.message);});
-      }
-      else if(a.type==="map-home"){
-        setEvMapMode("mapa");
-        if(evMapRef)evMapGo(evMapRef,16).catch(function(err){
-          toast("Não consegui voltar o mapa: "+err.message);});
-        else toast("Ainda não confirmei sua rua de referência no mapa.");
-      }
-      else if(a.type==="map-location"){
-        setEvMapMode("mapa");
-        var locCmd=evMapCommand("minha localização");
-        if(locCmd)locCmd.run().catch(function(err){
-          toast("Não consegui mostrar sua localização: "+err.message);});
-      }
+      else if(a.type==="open-map"||a.type==="map-robot"||a.type==="map-video"||a.type==="map-zoom-in"||a.type==="map-zoom-out"||a.type==="map-home"||a.type==="map-location")toast("O painel do mapa foi removido da sua versão: o centro agora é o anel da foto, sem mapa.");
       else if(a.type==="save-layout")evSavePanelPlaces();
       else if(a.type==="save-screens")evSaveScreens(true);
       else if(a.type==="mount-screens")evMountScreens(true);

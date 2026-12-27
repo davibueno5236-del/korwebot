@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#090510">
 <link rel="icon" type="image/png" href="assets/logo_mark.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=1.0.245">
+<link rel="stylesheet" href="app.css?v=1.0.246">
 <link rel="canonical" href="https://korwebot.pages.dev/app.html">
 </head>
 <body>
@@ -438,6 +438,13 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
           <div class="ev-map-info" id="ev-map-info">carregando mapa protegido…</div><div class="ev-map-streets" id="ev-map-streets" hidden><b>Ruas e pontos visíveis no mapa guardado</b><span>R. dos Lírios</span><span>R. Antônio Meleiro</span><span>Rua Ricieri Santucci</span><span>R. Ernesto Lima</span><span>R. Chad Kaid</span><span>R. Ernestino Mendes de Morais</span><span>R. Rotary Club</span><span>MOBSOLAR Energia Fotovoltaica</span><span>Euro Sports</span></div>
         </div>
       </section>
+      <!-- 1.0.246: centro da foto sem mapa (pedido do Davi): grande
+           anel/reator com linhas de circuito e dados reais do dia a
+           dia. Só aparece na versão dele; o painel do mapa é removido
+           do DOM na conta dele. Juliana mantém o mapa dela. -->
+      <section class="ev-panel ev-center" id="ev-center-panel" hidden aria-label="Anel central com estado e dados reais do dia a dia">
+        <div class="ev-center-body" id="ev-center-body"></div>
+      </section>
       <section class="ev-panel ev-hud ev-hud-b minimized" id="ev-code-b" aria-label="Sessão, hora e estado real">
         <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">meu dia</button><button type="button" class="ev-tab" aria-pressed="false">ambiente</button></span>
           <button class="ev-mini" type="button" data-ev-window="ev-sessao" aria-label="Abrir sessão em janela separada">⧉</button><button class="ev-mini" type="button" data-ev-mini="ev-code-b" aria-label="Expandir ou minimizar painel da sessão">▢</button></div>
@@ -841,10 +848,10 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
 <script src="config.js" defer></script>
 <script src="no-visit.js" defer></script>
 <script src="feedback.js" defer></script>
-<script src="cloud.js?v=1.0.245" defer></script>
-<script src="webapp.js?v=1.0.245" defer></script>
+<script src="cloud.js?v=1.0.246" defer></script>
+<script src="webapp.js?v=1.0.246" defer></script>
 <script src="app-installed.js" defer></script>
 <script src="rating.js" defer></script>
-<script src="familia-davi.js?v=1.0.245" defer></script>
+<script src="familia-davi.js?v=1.0.246" defer></script>
 </body>
 </html>

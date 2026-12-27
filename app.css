@@ -2455,7 +2455,7 @@ body.tech-ev:not(.juliana-visual).ev-photo-mounted .ev-shell{
   grid-template-rows:92px minmax(190px,1.35fr) minmax(150px,1fr)}
 body.tech-ev:not(.juliana-visual).ev-photo-mounted .ev-wave{grid-column:1/-1;grid-row:1}
 body.tech-ev:not(.juliana-visual).ev-photo-mounted .ev-code-a{grid-column:1;grid-row:2}
-body.tech-ev:not(.juliana-visual).ev-photo-mounted .ev-map{grid-column:2;grid-row:2}
+body.tech-ev:not(.juliana-visual).ev-photo-mounted .ev-center{grid-column:2;grid-row:2}
 body.tech-ev:not(.juliana-visual).ev-photo-mounted .ev-code-b{grid-column:3;grid-row:2}
 body.tech-ev:not(.juliana-visual).ev-photo-mounted .ev-info{grid-column:1;grid-row:3;display:flex}
 body.tech-ev:not(.juliana-visual).ev-photo-mounted .ev-system{grid-column:3;grid-row:3}
@@ -2785,8 +2785,8 @@ body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-screen-bg-on .ev-shell{
 body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-wave{grid-column:1/-1;grid-row:1}
 body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-code-a,
 body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-photo-mounted .ev-code-a{grid-column:1;grid-row:2}
-body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-map,
-body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-photo-mounted .ev-map{grid-column:2/span 2;grid-row:2}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-center,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-photo-mounted .ev-center{grid-column:2/span 2;grid-row:2}
 body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-code-b,
 body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-photo-mounted .ev-code-b{grid-column:4;grid-row:2}
 body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-functions,
@@ -2811,32 +2811,6 @@ body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-wave{
   background:rgba(1,14,30,.55)}
 body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-wave canvas{
   filter:drop-shadow(0 0 7px rgba(60,215,255,.75))}
-/* grande anel/reator central sobre o mapa, como na foto */
-body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-map::before{
-  content:"";position:absolute;left:50%;top:54%;z-index:3;pointer-events:none;
-  width:min(58vh,540px);aspect-ratio:1;border-radius:50%;
-  border:2px dashed rgba(110,230,255,.75);
-  background:
-    radial-gradient(circle,transparent 56%,rgba(0,190,255,.10) 57%,transparent 66%),
-    conic-gradient(from 0deg,transparent 0 12%,rgba(90,225,255,.28) 16%,transparent 22% 48%,rgba(90,225,255,.20) 54%,transparent 60% 100%);
-  box-shadow:0 0 0 14px rgba(0,160,255,.05),0 0 0 30px rgba(0,160,255,.035),
-    0 0 54px rgba(0,200,255,.35),inset 0 0 64px rgba(0,170,255,.22);
-  transform:translate(-50%,-50%);
-  animation:evPhotoCenterRing 26s linear infinite}
-body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-map::after{
-  content:"";position:absolute;left:50%;top:54%;z-index:3;pointer-events:none;
-  width:min(40vh,372px);aspect-ratio:1;border-radius:50%;
-  border:1px solid rgba(160,240,255,.55);
-  background:conic-gradient(from 180deg,transparent 0 20%,rgba(120,235,255,.22) 26%,transparent 34% 70%,rgba(120,235,255,.16) 76%,transparent 84%);
-  box-shadow:inset 0 0 44px rgba(0,190,255,.20);
-  transform:translate(-50%,-50%);
-  animation:evPhotoCenterRingRev 18s linear infinite}
-@keyframes evPhotoCenterRing{
-  from{transform:translate(-50%,-50%) rotate(0deg)}
-  to{transform:translate(-50%,-50%) rotate(360deg)}}
-@keyframes evPhotoCenterRingRev{
-  from{transform:translate(-50%,-50%) rotate(360deg)}
-  to{transform:translate(-50%,-50%) rotate(0deg)}}
 /* lateral esquerda: medidor circular grande (agora/voz/gravação) */
 body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-hud-a .ev-hud-instrument{
   grid-template-columns:1fr}
@@ -2880,8 +2854,6 @@ body.ev-anim-paused .ev-topbar *{animation-play-state:paused!important}
   body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-shell::after,
   body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock *,
   body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-panel,
-  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-map::before,
-  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-map::after,
   body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-panel-head::after{
     animation:none!important}}
 @media(max-width:1100px){
@@ -2895,7 +2867,7 @@ body.ev-anim-paused .ev-topbar *{animation-play-state:paused!important}
     grid-template-columns:1fr 1fr;grid-template-rows:54px 320px 320px 280px 280px;
     overflow:auto;padding-top:132px}
   body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-code-a{grid-column:1;grid-row:2}
-  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-map{grid-column:2;grid-row:2}
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-center{grid-column:2;grid-row:2}
   body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-code-b{grid-column:1;grid-row:3}
   body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-functions{grid-column:2;grid-row:3}
   body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-system{grid-column:1;grid-row:4}
@@ -2909,7 +2881,7 @@ body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-shell,
 body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-photo-mounted .ev-shell{
   height:100dvh;box-sizing:border-box;overflow:hidden;
   padding:116px 14px 80px;gap:12px;
-  grid-template-rows:44px minmax(0,1.25fr) minmax(0,.9fr)}
+  grid-template-rows:44px minmax(0,1.4fr) minmax(0,.75fr)}
 body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-panel{
   min-height:0;min-width:0;max-height:100%}
 body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-hud-body,
@@ -2921,12 +2893,81 @@ body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock{z-index:30}
 body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-topbar{z-index:20}
 body.tech-ev:not(.juliana-visual):not(.tech-ev-child) #ev-reset-layout-top{
   margin-left:auto;white-space:nowrap}
-body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-map::before{
-  width:min(52vh,520px)}
 @media(max-height:760px){
   body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-shell{
     padding-top:104px;padding-bottom:72px;
-    grid-template-rows:38px minmax(0,1.2fr) minmax(0,.85fr)}
+    grid-template-rows:38px minmax(0,1.35fr) minmax(0,.7fr)}
   body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock button,
   body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock a{
     width:46px;height:46px}}
+
+/* 1.0.246: centro igual à foto, SEM mapa (pedido do Davi 23:40).
+   O painel do mapa sai do DOM na conta dele; no centro fica o
+   grande anel/reator flutuando sobre o fundo escuro técnico, com
+   linhas de circuito para os lados e dados reais do dia a dia.
+   Só versão dele: escopo sem .juliana-visual. Juliana mantém o
+   mapa dela. Animações pausam com a aba escondida. */
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-center,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-photo-mounted .ev-center{
+  grid-column:2/span 2;grid-row:2}
+body.tech-ev:not(.juliana-visual) .ev-center{
+  background:transparent;border:0;box-shadow:none;backdrop-filter:none;
+  overflow:visible;animation:none}
+body.tech-ev:not(.juliana-visual) .ev-center[hidden]{display:none!important}
+/* linhas de circuito saindo do anel para os lados, fluindo */
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-center::before,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-center::after{
+  content:"";position:absolute;top:42%;width:46%;height:96px;z-index:0;
+  pointer-events:none;opacity:.8;
+  background:
+    repeating-linear-gradient(90deg,rgba(90,225,255,.9) 0 16px,transparent 16px 30px),
+    repeating-linear-gradient(90deg,rgba(90,225,255,.5) 0 10px,transparent 10px 24px),
+    repeating-linear-gradient(90deg,rgba(90,225,255,.32) 0 7px,transparent 7px 20px);
+  background-size:30px 2px,24px 2px,20px 2px;background-repeat:repeat-x;
+  background-position:0 14px,0 46px,0 78px;
+  animation:evPhotoCircuit 1.6s linear infinite}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-center::before{
+  left:-6%;
+  -webkit-mask-image:linear-gradient(90deg,#000 0 55%,transparent 96%);
+  mask-image:linear-gradient(90deg,#000 0 55%,transparent 96%)}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-center::after{
+  right:-6%;
+  -webkit-mask-image:linear-gradient(270deg,#000 0 55%,transparent 96%);
+  mask-image:linear-gradient(270deg,#000 0 55%,transparent 96%)}
+.ev-center-body{position:relative;z-index:1;flex:1;min-height:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;padding:6px 10px;overflow:hidden}
+.ev-center-body .ev-hud-ring{
+  width:min(520px,92%,calc(58dvh - 200px));min-width:180px;aspect-ratio:1;flex:none;
+  filter:drop-shadow(0 0 26px rgba(0,200,255,.35))}
+.ev-center-body .ev-hud-core strong{font-size:clamp(17px,2.6vh,26px)}
+.ev-center-body .ev-hud-core span{font-size:clamp(11px,1.6vh,15px)}
+.ev-center-chips{display:flex;flex-wrap:nowrap;justify-content:center;gap:7px;
+  max-width:98%;overflow:hidden}
+.ev-center-chip{display:inline-flex;align-items:baseline;gap:7px;
+  padding:5px 12px;border:1px solid rgba(110,225,255,.5);border-radius:999px;
+  background:rgba(2,18,38,.78);box-shadow:0 0 12px rgba(0,170,255,.18);
+  font-size:11.5px;color:#c9f3ff;max-width:100%}
+.ev-center-chip i{font-style:normal;font-size:9.5px;letter-spacing:.12em;
+  text-transform:uppercase;color:#7fd8ef}
+.ev-center-chip b{font-weight:600;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;max-width:280px}
+.ev-center-hint{position:absolute;left:0;right:0;bottom:2px;text-align:center;
+  font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+  color:#8fc6dd;text-shadow:0 0 10px rgba(0,190,255,.5)}
+/* janela separada antiga do mapa: mostra o anel, nunca mapa */
+body.tech-ev-child:not(.juliana-visual) .ev-center{
+  height:calc(100vh - 24px)}
+body.ev-anim-paused .ev-center::before,
+body.ev-anim-paused .ev-center::after{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){
+  body.tech-ev:not(.juliana-visual) .ev-center::before,
+  body.tech-ev:not(.juliana-visual) .ev-center::after{animation:none!important}}
+@media(max-width:1100px){
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-center{
+    grid-column:2;grid-row:2}
+  .ev-center-body .ev-hud-ring{width:min(300px,92%)}}
+
+.ev-center[hidden]{display:none!important}
+body.ev-pending:not(.juliana-visual) .ev-map{visibility:hidden}
+body.ev-pending:not(.juliana-visual) .ev-center{grid-column:2/span 2;grid-row:2}
