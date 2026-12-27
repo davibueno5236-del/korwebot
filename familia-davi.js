@@ -106,7 +106,7 @@ function tentar(){
   document.body.appendChild(d);
   tornarMovel(d);
   window.FAMILIA_MODO="davi";
-  var sc=document.createElement("script");sc.src="familia-core.js?v=20261222d";document.body.appendChild(sc);
+  var sc=document.createElement("script");sc.src="familia-core.js?v=20261226g";document.body.appendChild(sc);
 }
 setInterval(tentar,1500);tentar();
 })();

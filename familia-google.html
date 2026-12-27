@@ -17,9 +17,10 @@ h2{font-size:30px}button{font-size:20px;padding:14px 18px;margin:8px;border-radi
 "use strict";
 var params=new URLSearchParams(location.search);
 var codigo=(params.get("codigo")||"").trim().toUpperCase();
+var viaSite=params.get("via")==="site";
 var erro=document.getElementById("erro"),ok=document.getElementById("ok");
 if(!/^[A-Z0-9-]{8,24}$/.test(codigo)){
-  erro.textContent="Faltou o código da família. Volte ao app, escreva o código da família e toque em Entrar com Google de novo.";
+  erro.textContent="Faltou o código da família. Volte, escreva o código da família e toque em Entrar com Google de novo.";
   return;
 }
 var confirmando=false;
@@ -38,6 +39,16 @@ async function aoLogar(resp){
         body:JSON.stringify({acao:"google-login",via:"app",codigo:codigo,credencial:resp.credential})});
       var j=await r.json().catch(function(){return null});
       if(j&&j.success&&j.troca){
+        if(viaSite&&window.opener){
+          // Janela aberta pelo painel do site: devolve o código de
+          // troca de uso único só para a nossa origem e fecha. Se
+          // não fechar, o código fica na tela para colar no painel.
+          ok.textContent="Conta confirmada. Voltando para o painel... Se esta janela não fechar, copie o código de retorno: "+j.troca;
+          try{window.opener.postMessage({tipo:"voxcall-google-troca",troca:j.troca},
+            "https://korwebot.pages.dev")}catch(e){}
+          setTimeout(function(){try{window.close()}catch(e){}},800);
+          return;
+        }
         ok.textContent="Conta confirmada. Voltando para o app...";
         // Retorno verificado: este endereço abre direto o app Voxcall
         // no celular (App Link). O código de troca vale 5 minutos

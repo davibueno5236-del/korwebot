@@ -1653,6 +1653,30 @@ async function abrirPainelGoogle(){
     window.open("https://korwebot.pages.dev/familia-google.html?codigo="+encodeURIComponent(codigo),"_blank");
     return;
   }
+  // Site: janela própria do Voxcall para o Google. Na mesma página
+  // do KorweBot os dois logins disputam o mesmo GIS (o initialize
+  // de um sobrescreve o callback do outro) e o painel de contas
+  // podia não abrir ou voltar para o login errado. Na janela
+  // própria só existe o login do Voxcall; ela devolve o código de
+  // troca de uso único para este painel por postMessage.
+  if(!window.__familiaGoogleListener){
+    window.__familiaGoogleListener=true;
+    window.addEventListener("message",function(ev){
+      if(ev.origin!=="https://korwebot.pages.dev")return;
+      var d=ev.data||{};
+      if(d.tipo==="voxcall-google-troca"&&/^[a-f0-9]{32}$/.test(String(d.troca||"")))
+        window.__familiaGoogleTroca(d.troca);
+    });
+  }
+  var janelaGoogle=window.open(
+    "https://korwebot.pages.dev/familia-google.html?via=site&codigo="+encodeURIComponent(codigo),
+    "voxcall-google","width=480,height=640");
+  if(janelaGoogle){
+    mostrarErroLogin("Escolha sua conta do Google na janela que abriu. Ao confirmar, ela fecha sozinha e você entra aqui.");
+    try{janelaGoogle.focus()}catch(e){}
+    return;
+  }
+  mostrarErroLogin("O navegador bloqueou a janela do Google. Permita janelas para este site ou escolha sua conta no botão do Google aqui embaixo.");
   try{
     var google=await carregarGis();
     google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:function(resp){
@@ -1710,7 +1734,7 @@ function montar(){
   '<p>ou</p><button id="fam-google" style="background:#fff;color:#111;border:2px solid #888">Entrar com Google</button>'+
   '<div id="fam-google-botao" style="display:flex;justify-content:center;margin:8px 0"></div>'+
   '<small>Com o Google aparecem todas as contas deste aparelho para você escolher. Mesma conta no PC e no celular = mesmo contato e mesmas conversas. Conta diferente = contato novo. O código da família continua sendo pedido aqui em cima.</small>'+
-  (modo==="app"?'<label>Código de retorno do Google (só se o app não voltou sozinho)<br><input id="fam-troca"></label><button id="fam-troca-usar">Usar código de retorno</button>':"")+
+  '<label>Código de retorno do Google (só se não voltou sozinho)<br><input id="fam-troca"></label><button id="fam-troca-usar">Usar código de retorno</button>'+
   '<p id="fam-erro"></p></div>'+
   '<div id="fam-chat" style="display:none">'+
   '<div id="fam-lista-tela"><div class="fam-topo"><img src="'+LOGO_VOXCALL+'" alt="" style="width:34px;height:34px;vertical-align:middle;margin-right:8px"><b>Voxcall</b></div>'+
