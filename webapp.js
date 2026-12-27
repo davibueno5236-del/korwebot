@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.269", WEB_VERSION_CODE = 270;
+  var WEB_VERSION = "1.0.270", WEB_VERSION_CODE = 271;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -1250,10 +1250,12 @@
     if(sec<=0)return 0;
     var stopWhenDue=function(){
       techEntryDurationTimer=null;
-      // 1.0.269: pausada pela gravação, o tempo dela não corre —
-      // espera ele enviar/responder em vez de fechar o player e a
-      // música nunca voltar.
-      if(typeof techRec!=="undefined"&&techRec.active){
+      // 1.0.269/1.0.270: fora da conta do dono, pausada pela
+      // gravação, o tempo dela não corre. Na conta dele a música
+      // continua tocando durante a fala, então os segundos
+      // escolhidos contam normalmente.
+      if(typeof techRec!=="undefined"&&techRec.active&&
+         !(typeof ownerRecOnly==="function"&&ownerRecOnly())){
         techEntryDurationTimer=setTimeout(stopWhenDue,1000);return;
       }
       if(ytPlayer&&ytPlayer.entrance)closeYoutubePlayer(true);
@@ -14130,8 +14132,9 @@
       toast("Reconhecimento de voz não disponível neste navegador. Tente o Chrome/Edge ou o app Android.");
       return;
     }
-    // Gravar interrompe fala/entrada, como falar por cima; a música
-    // pausa para não transcrever a letra e volta depois do envio.
+    // Gravar interrompe fala/entrada, como falar por cima. Na conta
+    // do dono (1.0.270, pedido dele), a música NÃO pausa: continua
+    // tocando enquanto ele fala. Fora dela, pausa como antes.
     techVoiceGen++;
     try{stopAbort(currentVoiceAbort);}catch(e){}
     // 1.0.269: gravar durante a música/animação de entrada limpa
@@ -14157,10 +14160,15 @@
     techWrittenShow();
     if(typeof liveCaptionClear==="function")liveCaptionClear();
     techVoiceBusy=true;pauseWakeListener();
-    // 1.0.269: estado real do áudio, não só a bandeira do evento
-    // "playing" — espaço logo depois de a música começar também
-    // pausa, e ela volta depois do envio.
-    techRec.musicWasPlaying=!!((typeof ytPlayer!=="undefined"&&ytPlayer&&ytPlayer.playing)||
+    // 1.0.270 (pedido do Davi): na conta dele, apertar espaço com
+    // a música tocando (de entrada ou normal, MP3 ou YouTube) NÃO
+    // para a música — ela continua tocando enquanto ele fala, sem
+    // efeito sonoro repetido, e o Enter envia/responde como antes.
+    // Fora da conta dele, como antes: pausa pelo estado real do
+    // áudio e volta depois do envio.
+    var ownerMusicKeepsPlaying=(typeof ownerRecOnly==="function"&&ownerRecOnly());
+    techRec.musicWasPlaying=!ownerMusicKeepsPlaying&&
+      !!((typeof ytPlayer!=="undefined"&&ytPlayer&&ytPlayer.playing)||
       (entryMp3Player&&entryMp3Player.audio&&
        !entryMp3Player.audio.paused&&!entryMp3Player.audio.ended));
     if(techRec.musicWasPlaying){try{ytCommand("pauseVideo");}catch(e){}
