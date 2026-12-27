@@ -9984,8 +9984,15 @@
       add(w.replace(/c/g,"k"));add(w.replace(/c/g,"s"));add(w.replace(/ph/g,"f"));
       add(w.replace(/(.)\1+/g,"$1"));add(w.replace(/e$/,""));add(w+"e");
       add(w.replace(/ck$/,"ki"));add(w.replace(/k$/,"que"));add(w.replace(/que$/,"k"));
+      // 1.0.238: o reconhecimento pt-BR transcreve o som "k"
+      // final também como "qui" ("Víck" vira "Viqui") — sem
+      // isso ela não ouvia o próprio nome e não respondia.
+      add(w.replace(/ck/g,"qui"));add(w.replace(/k$/,"qui"));
+      add(w.replace(/c$/,"qui"));add(w.replace(/que$/,"qui"));
       if(w==="holly"){["holi","oli","roli","holy","holli","holie","olly","holle","ho li","o li"].forEach(add);}
-      if(w==="vick"){["vic","vik","vique","viki","vicky","viquei"].forEach(add);}
+      if(w==="vick"||w==="vic"||w==="viqui"||w==="vique"||w==="viki"||w==="vicky"){
+        ["vick","vic","vik","vique","viqui","viki","vicky","vicki",
+         "vickie","vickey","viquei","vi que","vi qui"].forEach(add);}
       if(w==="alex"){["aleks","alequis","alexi","aleque","a lex","alexa","alexia","a leque"].forEach(add);}
       // 1.0.207: J.A.I.R.O.N. (fala-se Jairon) — deformações
       // prováveis do reconhecimento pt-BR. Sem "ja irao"/"ja iram"
@@ -12919,7 +12926,7 @@
     ownerVoiceTextOpen();
     var gen=++techVoiceGen;
     stopSpeaking();setTechState("listening","Ouvindo…");
-    var spec=null,specTimer=null,lastPartial="",specRestarts=0;
+    var spec=null,specTimer=null,lastPartial="",specRestarts=0,greetTimer=null;
     techActiveRec=listenOnce(function(heard){
       voiceTimeMark("heard");
       if(typeof spaceReleaseClear==="function")spaceReleaseClear();
@@ -12958,6 +12965,15 @@
         spaceReleaseArm(function(){
           if(gen===techVoiceGen&&techActiveRec)techActiveRec.stop();
         });
+      // 1.0.238: só o nome, estável, saúda sem esperar espaço.
+      if(greetTimer){clearTimeout(greetTimer);greetTimer=null;}
+      if(typeof wakeIsGreetOnly==="function"&&wakeIsGreetOnly(partial)){
+        greetTimer=setTimeout(function(){
+          greetTimer=null;
+          if(gen===techVoiceGen&&techActiveRec&&lastPartial===partial)
+            techActiveRec.release();
+        },600);
+      }
       if(specTimer)clearTimeout(specTimer);
       specTimer=setTimeout(function(){
         if(gen!==techVoiceGen||lastPartial!==partial||techEntrySeq.active||techAnyCaptureOff())return;
@@ -16573,7 +16589,11 @@
       var t=String(heard||"").trim();
       if(deliver&&t)onText(t);
     }
+    // 1.0.238: release() entrega o ouvido mesmo no modo espaço
+    // (nome sozinho estável saúda sem esperar espaço); stop()
+    // continua encerrando a gravação aguardando o espaço.
     var handle={stop:function(){finish(true);},
+      release:function(){spaceReleased=true;finish(true);},
       abort:function(){finish(false);}};
     function armSilence(ms){
       if(silenceTimer)clearTimeout(silenceTimer);
@@ -18117,7 +18137,9 @@
     [["voice-wake-toggle","voice-wake-status"],["vs-wake-toggle","vs-wake-status"]].forEach(function(ids){
       var btn=document.getElementById(ids[0]),st=document.getElementById(ids[1]);
       if(btn)btn.textContent=on?"Sistema de escuta ativado — desativar":"Ativar sistema de escuta (24h)";
-      if(st)st.textContent=aiNameSigla()+(on?("Escuta ativada 24h com o site aberto: ela transcreve e entende enquanto você fala e responde após meio segundo de pausa. Diga “"+(name||"KorweBot")+"” para abrir a escuta na hora, fale o nome antes ou depois da frase. Desativar para de escutar e de falar na hora. Mantenha esta aba aberta e permita o microfone."):"Sistema de escuta desativado: ela não escuta nada. Ative para escutar 24h com a aba aberta.");
+      if(st)st.textContent=aiNameSigla()+(!wakeNameNow()
+        ?"Sem nome de chamada escolhido: ela não acorda por nome nenhum. Escreva o nome (ex.: Víck) no campo Nome de chamada, salve, e ela passa a ouvir esse nome."
+        :(on?("Escuta ativada 24h com o site aberto: ela transcreve e entende enquanto você fala e responde após meio segundo de pausa. Ouvindo o nome “"+name+"”: diga só o nome para ela responder e abrir a escuta, ou fale o nome antes ou depois da frase. Desativar para de escutar e de falar na hora. Mantenha esta aba aberta e permita o microfone."):"Sistema de escuta desativado: ela não escuta nada. Ative para escutar 24h com a aba aberta."));
     });
     if(typeof syncEvVoiceButton==="function")syncEvVoiceButton();
     syncListenIndicator();
@@ -18273,6 +18295,14 @@
     }
     return null;
   }
+  // 1.0.238: frase é SÓ o nome de chamada (com variações de
+  // transcrição)? Dentro da conversa ativa, nome sozinho saúda
+  // sem esperar espaço/pausa longa — chamar pelo nome sempre
+  // responde "Disponha, chefe." e abre a escuta.
+  function wakeIsGreetOnly(text){
+    try{var ex=wakeExtract(text,wakeTargetNow());return !!(ex&&ex.greet);}
+    catch(e){return false;}
+  }
   // Reserva da escuta do nome (1.0.169): o SpeechRecognition do
   // Edge/Chrome depende do serviço de voz do navegador e pode dar
   // erro "network" mesmo com a internet da pessoa funcionando.
@@ -18421,7 +18451,7 @@
     });
   }
 
-  var wakeUtt={text:"",timer:null,spec:null,specTimer:null,specRestarts:0,lastPartial:"",greetTimer:null,greetText:"",greetCount:0,finalSeen:false};
+  var wakeUtt={text:"",timer:null,spec:null,specTimer:null,specRestarts:0,lastPartial:"",greetTimer:null,greetStableTimer:null,greetText:"",greetCount:0,finalSeen:false};
   function wakeSpecCancel(){
     if(typeof spaceReleaseClear==="function")spaceReleaseClear();
     if(wakeUtt.greetTimer){clearTimeout(wakeUtt.greetTimer);wakeUtt.greetTimer=null;wakeUtt.greetText="";wakeUtt.greetCount=0;wakeUtt.finalSeen=false;}
@@ -18483,22 +18513,37 @@
         if(typeof voiceTimeMark==="function")voiceTimeMark("wake");}
       else wakeUtt.greetCount++;
       var greetConfirmed=!!isFinal||wakeUtt.greetCount>=2;
+      var fireGreet=function(){
+        wakeUtt.greetTimer=null;
+        if(wakeUtt.greetStableTimer){clearTimeout(wakeUtt.greetStableTimer);wakeUtt.greetStableTimer=null;}
+        var fx=wakeExtract(wakeUtt.text,target);
+        if(!fx||!fx.greet||!listenSystemOn())return;
+        var heardText=wakeUtt.text||text;
+        wakeUtt.text="";wakeUtt.lastPartial="";wakeUtt.greetText="";wakeUtt.greetCount=0;wakeUtt.finalSeen=false;
+        if(wakeUtt.timer){clearTimeout(wakeUtt.timer);wakeUtt.timer=null;}
+        if(wakeUtt.spec){try{wakeUtt.spec.cancel();}catch(e){}wakeUtt.spec=null;}
+        if(typeof flowLiveFinish==="function")flowLiveFinish(heardText,"wake");
+        wakeLastTriggerText=heardText;
+        activateWake("");
+      };
       if(greetConfirmed&&!wakeUtt.greetTimer){
-        wakeUtt.greetTimer=setTimeout(function(){
-          wakeUtt.greetTimer=null;
-          var fx=wakeExtract(wakeUtt.text,target);
-          if(!fx||!fx.greet||!listenSystemOn())return;
-          var heardText=wakeUtt.text||text;
-          wakeUtt.text="";wakeUtt.lastPartial="";wakeUtt.greetText="";wakeUtt.greetCount=0;wakeUtt.finalSeen=false;
-          if(wakeUtt.timer){clearTimeout(wakeUtt.timer);wakeUtt.timer=null;}
-          if(wakeUtt.spec){try{wakeUtt.spec.cancel();}catch(e){}wakeUtt.spec=null;}
-          if(typeof flowLiveFinish==="function")flowLiveFinish(heardText,"wake");
-          wakeLastTriggerText=heardText;
-          activateWake("");
-        },isFinal?0:120);
+        wakeUtt.greetTimer=setTimeout(fireGreet,isFinal?0:120);
+      }else if(!greetConfirmed){
+        // 1.0.238: nome curto dito uma vez pode gerar UM parcial
+        // só e nenhum final (a sessão encerra no silêncio) — a
+        // confirmação estrita descartava a chamada e ela não
+        // respondia. Parcial só com o nome, estável por 800ms
+        // sem virar pergunta, é chamada de verdade: saúda.
+        if(wakeUtt.greetStableTimer)clearTimeout(wakeUtt.greetStableTimer);
+        wakeUtt.greetStableTimer=setTimeout(function(){
+          wakeUtt.greetStableTimer=null;
+          if(!wakeUtt.greetTimer)fireGreet();
+        },800);
       }
-    }else if(wakeUtt.greetTimer){
-      clearTimeout(wakeUtt.greetTimer);wakeUtt.greetTimer=null;wakeUtt.greetText="";wakeUtt.greetCount=0;
+    }else if(wakeUtt.greetTimer||wakeUtt.greetStableTimer){
+      if(wakeUtt.greetTimer)clearTimeout(wakeUtt.greetTimer);
+      if(wakeUtt.greetStableTimer)clearTimeout(wakeUtt.greetStableTimer);
+      wakeUtt.greetTimer=null;wakeUtt.greetStableTimer=null;wakeUtt.greetText="";wakeUtt.greetCount=0;
     }
     if(ex&&ex.greet){
       // Nome sozinho nunca especula nem reaproveita parcial: a
@@ -18532,11 +18577,11 @@
         return;}
       if(fx.greet){
         if(spec)spec.cancel();
-        // Sem confirmação (final ou parcial repetido), silêncio:
-        // parcial isolado não acorda falando do nome do nada.
-        if(wakeUtt.finalSeen||wakeUtt.greetCount>=2){
-          wakeLastTriggerText=finalText;activateWake("");
-        }
+        // 1.0.238: chegou aqui depois da pausa/espaço com só o
+        // nome na frase — é chamada, mesmo com um parcial só
+        // (nome curto nem sempre gera final nem parcial repetido).
+        if(wakeUtt.greetStableTimer){clearTimeout(wakeUtt.greetStableTimer);wakeUtt.greetStableTimer=null;}
+        wakeLastTriggerText=finalText;activateWake("");
         wakeUtt.greetText="";wakeUtt.greetCount=0;wakeUtt.finalSeen=false;
         return;}
       wakeLastTriggerText=finalText;
@@ -21314,7 +21359,7 @@
         var gen=++voiceGen;
         flowEntries=[];flowPrevWords=[];
         stopSpeaking();setState("listening","Ouvindo… fale sua pergunta");
-        var spec=null,specTimer=null,lastPartial="",specRestarts=0;
+        var spec=null,specTimer=null,lastPartial="",specRestarts=0,greetTimer=null;
         activeRec=listenOnce(function(heard){
           voiceTimeMark("heard");
           if(typeof spaceReleaseClear==="function")spaceReleaseClear();
@@ -21348,6 +21393,15 @@
             spaceReleaseArm(function(){
               if(gen===voiceGen&&activeRec)activeRec.stop();
             });
+          // 1.0.238: só o nome, estável, saúda sem esperar espaço.
+          if(greetTimer){clearTimeout(greetTimer);greetTimer=null;}
+          if(typeof wakeIsGreetOnly==="function"&&wakeIsGreetOnly(partial)){
+            greetTimer=setTimeout(function(){
+              greetTimer=null;
+              if(gen===voiceGen&&activeRec&&lastPartial===partial)
+                activeRec.release();
+            },600);
+          }
           if(specTimer)clearTimeout(specTimer);
           specTimer=setTimeout(function(){
             if(gen!==voiceGen||lastPartial!==partial)return;
@@ -21381,6 +21435,10 @@
       };
       body.querySelector("#voice-wake-toggle").onclick=toggleWakeListener;
       updateWakeUI();
+      // 1.0.238: painel aberto e parado = captador do nome de
+      // guarda, para dizer o nome responder sem tocar na bola.
+      if(pendingWakeQuestion===null&&typeof resumeWakeListener==="function")
+        resumeWakeListener();
       if(pendingWakeQuestion!==null){
         var wakeQ=pendingWakeQuestion;pendingWakeQuestion=null;
         setTimeout(function(){

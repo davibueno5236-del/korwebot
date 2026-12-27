@@ -1,9 +1,9 @@
 {
   "downloadUrl": "downloads/KorweBot1232.apk",
-  "latestVersion": "1.0.237",
-  "latestVersionCode": "238",
-  "notes": "KorweBot 1.0.237: a Thalita não soa mais igual à Francisca — a Microsoft retirou a Thalita do serviço de vozes do Edge e ela caía calada na Francisca; agora, ao escolher a Thalita, o site fala com o timbre substituto Ava, audivelmente diferente, e avisa na tela. A Francisca continua sendo a Francisca, nenhuma voz foi removida da lista e voz que falhar avisa qual falhou.",
-  "updatedAt": "2026-12-26T22:56:00-03:00",
+  "latestVersion": "1.0.238",
+  "latestVersionCode": "239",
+  "notes": "KorweBot 1.0.238: ela volta a ouvir o nome de chamada — o reconhecimento transcrevia \"Víck\" como \"Viqui\" e ela não reconhecia o próprio nome; agora as variações reais (Víck, Vick, Vic, Viqui, Vique) acordam, nome sozinho responde \"Disponha, chefe.\" e abre a escuta mesmo com um parcial só e dentro do painel de conversa por voz, sem esperar espaço. O painel mostra qual nome está ouvindo.",
+  "updatedAt": "2026-12-26T23:10:00-03:00",
   "webUrl": "app.html",
-  "versionCode": 238
+  "versionCode": 239
 }
