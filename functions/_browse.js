@@ -164,6 +164,22 @@ async function resolvePublicAddresses(url, deadline) {
   return answers.filter((a) => net.isIP(a)).map((a) => ({ address: a, family: net.isIPv6(a) ? 6 : 4 }));
 }
 
+// 1.0.290 (bug do Davi): decodeBody era chamado mas não existia
+// neste arquivo — toda leitura de página quebrava com erro interno,
+// a busca pública voltava sempre vazia e a Tela do Agente mostrava
+// "Não consegui ler páginas agora" mesmo com resultado achável.
+// Decodifica respeitando o charset declarado; sem charset, UTF-8
+// com reserva para windows-1252 (páginas antigas em português).
+function decodeBody(bytes, contentType) {
+  const m = /charset=([^;]+)/i.exec(String(contentType || ""));
+  const charset = m ? m[1].trim().replace(/^["']|["']$/g, "") : "";
+  if (charset) {
+    try { return new TextDecoder(charset).decode(bytes); } catch { /* charset inválido: cai no padrão */ }
+  }
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch { return new TextDecoder("windows-1252").decode(bytes); }
+}
+
 async function requestOnce(url, addresses, deadline) {
   const remaining = deadline - Date.now();
   if (remaining <= 0) throw new BrowseError("timeout", "A leitura da página demorou demais e foi interrompida.", 504);
