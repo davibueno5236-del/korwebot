@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.251", WEB_VERSION_CODE = 252;
+  var WEB_VERSION = "1.0.252", WEB_VERSION_CODE = 253;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -2839,7 +2839,7 @@
   function defaultProfile(){
     var keys={},models={};Object.keys(PROVIDERS).forEach(function(p){keys[p]="";models[p]=PROVIDERS[p].model;});
     return{settings:{displayName:"",displayNameExplicit:false,nameFix1075:false,usageMode:"server",serverModel:"gemini-3.5-flash-lite",deviceId:secureId(),serverRemaining:null,serverPlan:"free",serverLimit:20,provider:"claude",keys:keys,models:models,theme:"dark",techMode:false,techLite:false,clapOpenTech:true,clapMicAsked:false,techEntryMusic:null,techEntryMusicEnabled:true,techEntryMusicVolume:100,techEntryMusicVolumeExplicit:false,techEntryMusicSource:"youtube",techEntryMp3:null,techEntryMp3Volume:100,techEntryMp3StartSec:0,techEntryDelaySec:0,techEntryPhrase:true,techEntryCount:0,techEntryCheck:true,autoLanguage:true,detectedSpeechLang:"",whatsappSend:false,whatsappAlertsEnabled:false,whatsappAlertsRead:false,ownerVisualMode:"panels",ownerScreenBgOnEntry:true,techSfx:true,techSfxVolume:85,techLayout:{},techLayoutLocked:true,language:"system",languageExplicit:false,
-      voiceProvider:"ElevenLabs",voiceKeys:{ElevenLabs:"",Cartesia:"",KorweVoz:"",OpenRouterClonada:""},voices:[],activeVoiceId:"",wakeName:"",wakeListenerEnabled:true,listenEnabled:true,browserVoiceURI:"",browserVoiceName:"",browserVoiceLang:"",browserVoiceManual:false,browserVoiceRate:1.3,voiceVolume:100,micSensitivity:200,speakerOnly:false,speakerThreshold:72,speakerProfile:null,voiceEcho:true,voiceEchoLevel:35,importedVoice:false,importedVoiceName:"",importedVoiceLocal:true,ownerAutoAnswersEnabled:true,ownerAutoAnswers:[],ownerAutoAnswerCounts:{},ownerAutoStats:{bank:0,reserve:0},clonedVoiceId:"",clonedVoiceName:"",clonedVoiceSource:"api",trainedVoiceName:"",voiceSource:"browser",favoriteBrowserVoices:[],favoriteSavedVoiceIds:[],browserVoiceRateSet:false,browserVoiceAutoMigrated:false,
+      voiceProvider:"ElevenLabs",voiceKeys:{ElevenLabs:"",Cartesia:"",KorweVoz:"",OpenRouterClonada:""},voices:[],activeVoiceId:"",wakeName:"",wakeListenerEnabled:true,listenEnabled:true,browserVoiceURI:"",browserVoiceName:"",browserVoiceLang:"",browserVoiceManual:false,browserVoiceRate:1.3,voiceVolume:100,micSensitivity:200,speakerOnly:false,speakerThreshold:72,speakerProfile:null,voiceEcho:true,voiceEchoLevel:35,importedVoice:false,importedVoiceName:"",importedVoiceLocal:true,ownerAutoAnswersEnabled:true,ownerAutoAnswers:[],ownerAutoAnswerCounts:{},ownerAutoStats:{bank:0,reserve:0},clonedVoiceId:"",clonedVoiceName:"",clonedVoiceSource:"api",trainedVoiceName:"",voiceSource:"browser",aiPersona:"vick",favoriteBrowserVoices:[],favoriteSavedVoiceIds:[],browserVoiceRateSet:false,browserVoiceAutoMigrated:false,
       locationEnabled:false,gmailEmail:"",gmailToken:"",gmailAppEmail:""},
       conversations:[],activeId:null,mode:"chat",memories:[],files:[],events:[],scheduledEvents:[],savedLinks:[],youtubeMusics:[],whatsappContacts:[]};
   }
@@ -2873,10 +2873,11 @@
     p.settings.browserVoiceLang=String(p.settings.browserVoiceLang||"");
     // 1.0.197: fonte de voz ÚNICA — trocar de voz desliga as
     // outras rotas (importada/provedor/navegador) na hora.
-    if(["browser","imported","provider","cloned","trained"].indexOf(p.settings.voiceSource)<0)
+    if(["browser","imported","provider","cloned","trained","conselheira"].indexOf(p.settings.voiceSource)<0)
       p.settings.voiceSource=p.settings.importedVoice?"imported":
         (p.settings.activeVoiceId?"provider":"browser");
     if(p.settings.voiceSource!=="imported")p.settings.importedVoice=false;
+    if(p.settings.aiPersona!=="conselheira")p.settings.aiPersona="vick";
     p.settings.browserVoiceManual=p.settings.browserVoiceManual===true||
       !!p.settings.browserVoiceURI||!!p.settings.browserVoiceName;
     p.settings.browserVoiceRate=isFinite(parseFloat(p.settings.browserVoiceRate))?Math.max(0.5,Math.min(3,parseFloat(p.settings.browserVoiceRate))):1.3;
@@ -5743,7 +5744,7 @@
   // ícones circulares no topo, anel central LIMPO (sem texto de
   // escuta/nome no meio), medidor à esquerda, lista útil à
   // direita e anéis menores embaixo, com dados reais do dia a dia.
-  // 1.0.251: tela aprovada pelo Davi em imagem (00:10) — grade
+  // 1.0.252: tela aprovada pelo Davi em imagem (00:10) — grade
   // densa igual à imagem, animações em tudo e só informações reais
   // do dia a dia dele. O esqueleto é montado uma vez e depois só
   // os valores mudam, para nenhuma animação reiniciar na atualização.
@@ -21378,6 +21379,21 @@
   }
   var clonedFallbackToastAt=0;
   function browserSpeak(text,queued,opts){
+    if(conselheiraVoiceOn()&&!(opts&&opts.__importedFallback)){
+      return conselheiraSpeak(text,queued,opts).catch(function(err){
+        if(!conselheiraVoiceOn())return;
+        var motivo=(err&&err.message)?String(err.message):"erro desconhecido";
+        conselheiraSetStatus("Conselheira indisponível: "+motivo+
+          " Sua escolha continua salva.");
+        if(Date.now()-conselheiraFallbackToastAt>30000){
+          conselheiraFallbackToastAt=Date.now();
+          toast("Conselheira indisponível agora: "+motivo+
+            " Usando a voz do navegador como reserva.");
+        }
+        return browserSpeakNative(text,queued,
+          Object.assign({},opts||{},{__importedFallback:true}));
+      });
+    }
     if(trainedVoiceOn()&&!(opts&&opts.__importedFallback)){
       return trainedSpeak(text,queued,opts).catch(function(err){
         if(!trainedVoiceOn())return;
@@ -21888,6 +21904,265 @@
     return chain.then(function(r){ytDuck(false);globalSpeakEnd();return r;},
       function(err){ytDuck(false);globalSpeakEnd();throw err;});
   }
+  // ---------- Conselheira: voz da Dora neste PC (1.0.252) ----------
+  // Segunda IA do dono (não substitui a Víck): Kokoro pf_dora
+  // (Apache-2.0) rodando no navegador via ONNX Runtime Web +
+  // espeak-ng pt-BR, com o acabamento aprovado pelo Davi na
+  // amostra dora-mais-fina.mp3: velocidade 1,30, pitch líquido
+  // 0,97 x 1,04 (um pouquinho mais fino, sem robótico), grave
+  // reforçado (120/300 Hz), compressor/limitador, volume
+  // normalizado e eco leve de sala grande e quase vazia
+  // (70/130 ms, decaimentos 0,14/0,08 — oficina do Tony, sem
+  // exagerar). Só na conta do dono. O modelo leve (89 MB) só
+  // baixa quando a Conselheira é escolhida, com aviso e
+  // progresso, e fica em cache neste navegador para não baixar
+  // de novo. Público/Juliana inalterados; nenhuma voz removida.
+  var CONSELHEIRA_MODEL_URL="https://huggingface.co/onnx-community/"+
+    "Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model_quantized.onnx";
+  var CONSELHEIRA_VOICE_URL="https://huggingface.co/onnx-community/"+
+    "Kokoro-82M-v1.0-ONNX/resolve/main/voices/pf_dora.bin";
+  var CONSELHEIRA_VOCAB={";":1,":":2,",":3,".":4,"!":5,"?":6,"—":9,
+    "…":10,"\"":11,"(":12,")":13,"“":14,"”":15," ":16,"̃":17,
+    "ʣ":18,"ʥ":19,"ʦ":20,"ʨ":21,"ᵝ":22,"ꭧ":23,"A":24,"I":25,
+    "O":31,"Q":33,"S":35,"T":36,"W":39,"Y":41,"ᵊ":42,"a":43,
+    "b":44,"c":45,"d":46,"e":47,"f":48,"h":50,"i":51,"j":52,
+    "k":53,"l":54,"m":55,"n":56,"o":57,"p":58,"q":59,"r":60,
+    "s":61,"t":62,"u":63,"v":64,"w":65,"x":66,"y":67,"z":68,
+    "ɑ":69,"ɐ":70,"ɒ":71,"æ":72,"β":75,"ɔ":76,"ɕ":77,"ç":78,
+    "ɖ":80,"ð":81,"ʤ":82,"ə":83,"ɚ":85,"ɛ":86,"ɜ":87,"ɟ":90,
+    "ɡ":92,"ɥ":99,"ɨ":101,"ɪ":102,"ʝ":103,"ɯ":110,"ɰ":111,
+    "ŋ":112,"ɳ":113,"ɲ":114,"ɴ":115,"ø":116,"ɸ":118,"θ":119,
+    "œ":120,"ɹ":123,"ɾ":125,"ɻ":126,"ʁ":128,"ɽ":129,"ʂ":130,
+    "ʃ":131,"ʈ":132,"ʧ":133,"ʊ":135,"ʋ":136,"ʌ":138,"ɣ":139,
+    "ɤ":140,"χ":142,"ʎ":143,"ʒ":147,"ʔ":148,"ˈ":156,"ˌ":157,
+    "ː":158,"ʰ":162,"ʲ":164,"↓":169,"→":171,"↗":172,"↘":173,
+    "ᵻ":177};
+  var conselheiraStatusText="",conselheiraStatusListeners=[];
+  var conselheiraSession=null,conselheiraSessionPromise=null,
+      conselheiraFallbackToastAt=0,conselheiraLastPerf="";
+  var conselheiraAudioCache=new Map();
+  function conselheiraSetStatus(t){
+    conselheiraStatusText=t||"";
+    conselheiraStatusListeners.slice().forEach(function(fn){
+      try{fn(conselheiraStatusText);}catch(e){}});
+  }
+  function conselheiraVoiceOn(){
+    var p=profile();
+    return !!(p&&p.settings.voiceSource==="conselheira"&&
+      typeof isDaviAccount==="function"&&isDaviAccount());
+  }
+  function conselheiraFetchCached(url,label){
+    function download(){
+      return fetch(url).then(function(res){
+        if(!res.ok)throw new Error("download de "+label+
+          " recusado (HTTP "+res.status+")");
+        var total=Number(res.headers.get("x-linked-size"))||
+          Number(res.headers.get("content-length"))||0;
+        if(!res.body||!res.body.getReader)return res.arrayBuffer();
+        var reader=res.body.getReader(),chunks=[],got=0,lastPct=-1;
+        function step(){
+          return reader.read().then(function(r){
+            if(r.done){
+              var out=new Uint8Array(got),off=0;
+              chunks.forEach(function(c){out.set(c,off);off+=c.length;});
+              return out.buffer;
+            }
+            chunks.push(r.value);got+=r.value.length;
+            if(total>0){
+              var pct=Math.floor(got/total*100);
+              if(pct!==lastPct&&pct%5===0){lastPct=pct;
+                conselheiraSetStatus("Baixando "+label+": "+pct+
+                  "% de "+(total/1024/1024).toFixed(0).replace(".",",")+
+                  " MB (só na primeira vez; depois fica em cache "+
+                  "neste navegador)…");}
+            }
+            return step();
+          });
+        }
+        return step();
+      });
+    }
+    if(typeof caches==="undefined")return download();
+    return caches.open("korwebot-conselheira-v1").then(function(cache){
+      return cache.match(url).then(function(hit){
+        if(hit)return hit.arrayBuffer();
+        return download().then(function(buf){
+          return cache.put(url,new Response(buf.slice(0))).then(
+            function(){return buf;},function(){return buf;});
+        });
+      });
+    }).catch(function(){return download();});
+  }
+  function conselheiraEnsureSession(){
+    if(conselheiraSession)return Promise.resolve(conselheiraSession);
+    if(conselheiraSessionPromise)return conselheiraSessionPromise;
+    conselheiraSetStatus("Preparando a Conselheira neste PC: "+
+      "baixando o modelo leve da Dora (89 MB, só porque você "+
+      "escolheu; depois fica em cache)…");
+    conselheiraSessionPromise=Promise.all([
+      trainedLoadRuntime(),
+      conselheiraFetchCached(CONSELHEIRA_MODEL_URL,"o modelo da Dora"),
+      conselheiraFetchCached(CONSELHEIRA_VOICE_URL,"a voz da Dora")
+    ]).then(function(parts){
+      var runtime=parts[0];
+      conselheiraSetStatus("Modelo baixado. Abrindo a Conselheira…");
+      return runtime.ort.InferenceSession.create(
+        new Uint8Array(parts[1]),
+        {executionProviders:["wasm"],graphOptimizationLevel:"all"})
+      .then(function(session){
+        conselheiraSession={ort:runtime.ort,ESpeakNg:runtime.ESpeakNg,
+          session:session,style:new Float32Array(parts[2])};
+        if(conselheiraSession.style.length<256)
+          throw new Error("arquivo da voz da Dora veio incompleto");
+        return conselheiraSession;
+      });
+    }).catch(function(err){
+      conselheiraSessionPromise=null;throw err;});
+    return conselheiraSessionPromise;
+  }
+  function conselheiraFinish(samples,rate){
+    // Acabamento aprovado (amostra dora-mais-fina.mp3), sem
+    // robótico: pitch líquido 0,97 x 1,04 por reamostragem,
+    // grave 120 Hz +6 dB / 300 Hz +4 dB (biquads), eco leve de
+    // sala grande 70/130 ms (0,14/0,08), normalização e
+    // limitador suave.
+    var pitch=0.97*1.04;
+    var n=Math.max(1,Math.floor(samples.length/pitch));
+    var x=new Float32Array(n);
+    for(var i=0;i<n;i++){
+      var pos=i*pitch,i0=Math.floor(pos),frac=pos-i0;
+      var a=samples[Math.min(i0,samples.length-1)]||0;
+      var b=samples[Math.min(i0+1,samples.length-1)]||0;
+      x[i]=a+(b-a)*frac;
+    }
+    function biquad(x,f0,gainDb,type){
+      var A=Math.pow(10,gainDb/40),w=2*Math.PI*f0/rate,
+          cw=Math.cos(w),sw=Math.sin(w),alpha=sw/(2*0.9);
+      var b0,b1,b2,a0,a1,a2;
+      if(type==="lowshelf"){
+        var sq=2*Math.sqrt(A)*alpha;
+        b0=A*((A+1)-(A-1)*cw+sq);b1=2*A*((A-1)-(A+1)*cw);
+        b2=A*((A+1)-(A-1)*cw-sq);a0=(A+1)+(A-1)*cw+sq;
+        a1=-2*((A-1)+(A+1)*cw);a2=(A+1)+(A-1)*cw-sq;
+      }else{
+        b0=1+alpha*A;b1=-2*cw;b2=1-alpha*A;
+        a0=1+alpha/A;a1=-2*cw;a2=1-alpha/A;
+      }
+      var y=new Float32Array(x.length),x1=0,x2=0,y1=0,y2=0;
+      for(var i=0;i<x.length;i++){
+        var v=(b0*x[i]+b1*x1+b2*x2-a1*y1-a2*y2)/a0;
+        x2=x1;x1=x[i];y2=y1;y1=v;y[i]=v;
+      }
+      return y;
+    }
+    x=biquad(x,120,6,"lowshelf");
+    x=biquad(x,300,4,"peaking");
+    var d1=Math.round(rate*0.070),d2=Math.round(rate*0.130);
+    var y=new Float32Array(x.length+d2);
+    for(var j=0;j<x.length;j++){
+      y[j]+=x[j]*0.8;
+      y[j+d1]+=x[j]*0.8*0.14;
+      y[j+d2]+=x[j]*0.8*0.08;
+    }
+    var sum=0;for(var k=0;k<y.length;k++)sum+=y[k]*y[k];
+    var rms=Math.sqrt(sum/Math.max(1,y.length))||1;
+    var gain=Math.min(4,0.20/rms);
+    for(var m=0;m<y.length;m++){
+      var v=y[m]*gain;
+      y[m]=v/Math.sqrt(1+v*v/0.79);
+    }
+    return y;
+  }
+  function conselheiraSynthesizeChunk(chunk){
+    var key=normalizePhraseClient(chunk)+"|"+
+      speechRateSetting().toFixed(2);
+    if(conselheiraAudioCache.has(key))
+      return Promise.resolve(conselheiraAudioCache.get(key));
+    return conselheiraEnsureSession().then(function(env){
+      var spoken=spokenPronunciation(chunk,"",BROWSER_SPEECH_LANG);
+      return trainedPhonemize(env.ESpeakNg,spoken,"pt-br")
+        .then(function(phonemes){
+          var punct=(String(chunk).match(/[.!?,;:]\\s*$/)||[""])[0].trim();
+          var ph=String(phonemes||"").replace(/[\\u200c\\u200d]/g,"")
+            .replace(/\\s+/g," ").trim();
+          if(punct&&CONSELHEIRA_VOCAB[punct]&&ph.slice(-1)!==punct)
+            ph+=punct;
+          var ids=[];
+          Array.from(ph).forEach(function(ch){
+            var id=CONSELHEIRA_VOCAB[ch];
+            if(id)ids.push(id);
+          });
+          if(ids.length<2)
+            throw new Error("não consegui fonemizar esse trecho em pt-BR");
+          if(ids.length>500)ids=ids.slice(0,500);
+          var tokens=[0].concat(ids,[0]);
+          var row=Math.min(509,Math.max(0,ids.length-1));
+          var style=env.style.slice(row*256,row*256+256);
+          if(style.length<256){
+            var padded=new Float32Array(256);padded.set(style);
+            style=padded;
+          }
+          var ort=env.ort;
+          // 1,30 aprovado, já descontando o pitch líquido do
+          // acabamento; a velocidade escolhida nas configurações
+          // multiplica por cima (1,30 = o aprovado).
+          var speed=Math.max(0.4,Math.min(2.2,
+            (1.3/(0.97*1.04))*(speechRateSetting()/1.3)));
+          var feeds={
+            tokens:new ort.Tensor("int64",
+              BigInt64Array.from(tokens.map(function(v){
+                return BigInt(v);})),[1,tokens.length]),
+            style:new ort.Tensor("float32",style,[1,256]),
+            speed:new ort.Tensor("float32",
+              Float32Array.from([speed]),[1])
+          };
+          return env.session.run(feeds).then(function(out){
+            var first=out.audio||out[Object.keys(out)[0]];
+            var data=first&&first.data;
+            if(!data||!data.length)
+              throw new Error("o modelo da Dora não gerou áudio");
+            var finished=conselheiraFinish(
+              Float32Array.from(data),24000);
+            var blob=localCloneWav(finished,24000);
+            if(conselheiraAudioCache.size>60)
+              conselheiraAudioCache.clear();
+            conselheiraAudioCache.set(key,blob);
+            return blob;
+          });
+        });
+    });
+  }
+  function conselheiraSpeak(text,queued,opts){
+    var mySeq=voiceSpeakSeq;
+    var chunks=importedChunks(text);
+    if(!chunks.length)return Promise.resolve();
+    noteSpoken(String(text).replace(/[#*`>]/g,"").slice(0,1200));
+    try{techWrittenAppend(String(text).replace(/[#*`>]/g,""));}catch(e){}
+    globalSpeakBegin();ytDuck(true);
+    var started=Date.now(),first=true,chain=Promise.resolve();
+    chunks.forEach(function(chunk){
+      chain=chain.then(function(){
+        if(mySeq!==voiceSpeakSeq||!conselheiraVoiceOn())return;
+        return conselheiraSynthesizeChunk(chunk).then(function(blob){
+          if(first){
+            first=false;
+            conselheiraLastPerf="Conselheira pronta: primeiro áudio "+
+              "em "+((Date.now()-started)/1000).toFixed(1)
+                .replace(".",",")+"s neste PC (modelo em cache "+
+              "depois da primeira vez; frases repetidas vêm do "+
+              "cache).";
+            conselheiraSetStatus(conselheiraLastPerf);
+          }
+          if(mySeq!==voiceSpeakSeq||!conselheiraVoiceOn())return;
+          // Eco já vai no acabamento (sala grande 70/130 ms);
+          // sem eco extra do tocador, para não exagerar.
+          return playVoiceBlob(blob,{playbackRate:1});
+        });
+      });
+    });
+    return chain.then(function(r){ytDuck(false);globalSpeakEnd();return r;},
+      function(err){ytDuck(false);globalSpeakEnd();throw err;});
+  }
   function stripProntoFinal(text){
     return String(text||"").replace(/(^|[.!?…]\s*)pronto[.!]?\s*$/i,"$1").trim();
   }
@@ -21922,7 +22197,7 @@
     var p=profile();
     // Voz importada escolhida manda na fala (1.0.188), sem trocar
     // a voz manual salva do navegador, que fica de reserva.
-    if(clonedVoiceOn()||p.settings.voiceSource==="cloned"||importedVoiceOn()||p.settings.voiceSource==="imported"||trainedVoiceOn()||p.settings.voiceSource==="trained")
+    if(clonedVoiceOn()||p.settings.voiceSource==="cloned"||importedVoiceOn()||p.settings.voiceSource==="imported"||trainedVoiceOn()||p.settings.voiceSource==="trained"||conselheiraVoiceOn()||p.settings.voiceSource==="conselheira")
       return browserSpeak(String(text).replace(/[#*`>]/g,"").slice(0,1500),false,opts);
     // Modo servidor: usa só reconhecimento e voz do próprio
     // aparelho/navegador. ElevenLabs/Cartesia funcionam somente no
@@ -23788,6 +24063,12 @@
         '<p class="hint">Leia em voz normal, de perto: 1) “Vick, que horas são?” 2) “Abre a biblioteca e mostra minhas músicas.” 3) “Hoje eu quero conversar com você.” Cada gravação dura uns 4 segundos.</p>'+
         '<div class="row"><button class="btn primary2" id="vs-speaker-enroll" type="button">Gravar minha voz (3 frases)</button>'+
         '<button class="btn" id="vs-speaker-delete" type="button">Apagar cadastro</button></div></div>'+
+        ((typeof evVisualAuthorized!=="undefined"&&evVisualAuthorized&&!(typeof julianaVisual!=="undefined"&&julianaVisual))?
+        '<div class="card"><h3>Escolher a IA</h3>'+
+        '<p class="hint">Duas IAs, sem uma substituir a outra. <strong>Víck</strong> fala com a voz da Thalita. <strong>Conselheira</strong> é a segunda IA, com a voz da Dora rodando <strong>só neste PC</strong>, ilimitada e sem crédito, com o acabamento que você aprovou: um pouquinho mais fina, sem robótico e com eco leve de sala grande. Na primeira vez que você ativar a Conselheira, o navegador baixa o modelo leve dela (<strong>89 MB</strong>) e guarda em cache neste navegador; nas próximas, não baixa de novo. Ao ativar cada uma, ela se apresenta com a voz dela.</p>'+
+        '<div class="row"><button class="btn primary2" id="vs-ai-vick" type="button">Ativar a Víck (voz da Thalita)</button>'+
+        '<button class="btn primary2" id="vs-ai-conselheira" type="button">Ativar a Conselheira (voz da Dora)</button></div>'+
+        '<p class="hint" id="vs-ai-status"></p></div>':"")+
         '<div class="card"><h3>Voz do aparelho/navegador</h3>'+
         '<p class="hint">É esta voz que fala no modo servidor gratuito. Todas as vozes de antes voltaram à lista, inclusive as mais de 120 de outros idiomas. Nas masculinas estrangeiras, como William, tentamos mudar para português brasileiro no idioma da fala e na pronúncia cirúrgica; honestidade: o navegador pode manter parte do sotaque próprio da voz. No Edge, a automática prioriza a Microsoft Francisca Natural em português brasileiro, quando disponível. A voz do Narrador do Windows não entra no navegador. A voz que você escolher fica salva e fixa ao sair e voltar ao site, fechar e reabrir o navegador e entrar no Modo Tecnologia; só volta para a automática se você escolher Automática aqui.</p>'+
         '<div class="field"><label for="vs-browser-voice">Voz</label><select id="vs-browser-voice"></select><p class="hint" id="vs-browser-voice-note"></p></div>'+
@@ -23890,7 +24171,7 @@
       }
       function useBrowserVoiceNow(chosen,announce){
         p=profile();stopSpeaking();
-        p.settings.importedVoice=false;p.settings.voiceSource="browser";
+        p.settings.importedVoice=false;p.settings.aiPersona="vick";p.settings.voiceSource="browser";
         p.settings.activeVoiceId="";
         rememberBrowserVoiceChoice(chosen||null);
         persist();drawBrowserVoices();drawVoices();drawFavorites();
@@ -23910,7 +24191,7 @@
       }
       function useProviderVoiceNow(v){
         p=profile();stopSpeaking();
-        p.settings.importedVoice=false;p.settings.voiceSource="provider";
+        p.settings.importedVoice=false;p.settings.aiPersona="vick";p.settings.voiceSource="provider";
         p.settings.activeVoiceId=v.id;p.settings.voiceProvider=v.provider;
         persist();drawKey();drawVoices();drawFavorites();drawBrowserVoices();
         try{drawImported();}catch(e){}
@@ -24121,6 +24402,88 @@
           });
       };
       elevenPrefill();
+
+
+      // 1.0.252: escolher a IA (só conta do dono) — Víck com a
+      // voz da Thalita ou Conselheira com a voz da Dora local.
+      // Ativar cada uma toca a demonstração com a voz dela.
+      var aiVickBtn=body.querySelector("#vs-ai-vick"),
+          aiConsBtn=body.querySelector("#vs-ai-conselheira"),
+          aiStatusEl=body.querySelector("#vs-ai-status");
+      function drawAiChoice(){
+        p=profile();
+        var cons=p.settings.aiPersona==="conselheira"&&
+          p.settings.voiceSource==="conselheira";
+        if(aiVickBtn)aiVickBtn.textContent=cons?
+          "Ativar a Víck (voz da Thalita)":
+          "Víck ativa (voz da Thalita) — ouvir demonstração";
+        if(aiConsBtn)aiConsBtn.textContent=cons?
+          "Conselheira ativa (voz da Dora) — ouvir demonstração":
+          "Ativar a Conselheira (voz da Dora)";
+        if(aiStatusEl&&!conselheiraStatusText)
+          aiStatusEl.textContent=cons?
+            "IA ativa agora: Conselheira, com a voz da Dora neste PC.":
+            "IA ativa agora: Víck, com a voz da Thalita.";
+      }
+      if(aiVickBtn||aiConsBtn){
+        conselheiraStatusListeners.push(function(t){
+          if(aiStatusEl&&t)aiStatusEl.textContent=t;});
+        drawAiChoice();
+      }
+      if(aiVickBtn)aiVickBtn.onclick=function(){
+        p=profile();stopSpeaking();
+        p.settings.aiPersona="vick";
+        var thalita=browserVoices().filter(function(v){
+          return isThalitaBrowserVoice(v);})[0]||null;
+        if(thalita){
+          p.settings.importedVoice=false;
+          p.settings.voiceSource="browser";
+          p.settings.activeVoiceId="";
+          rememberBrowserVoiceChoice(thalita);
+          persist();drawBrowserVoices();drawVoices();drawFavorites();
+          try{drawImported();}catch(e){}
+          if(typeof trainedSyncUi==="function")trainedSyncUi();
+          drawAiChoice();
+          toast("Víck ativa, com a voz da Thalita (timbre "+
+            "substituto Ava, porque a Microsoft retirou a Thalita).");
+          browserSpeak("Olá, chefe. Eu sou a Víck, com a voz da "+
+            "Thalita. Sistemas prontos. No que posso ser útil hoje?",
+            false,{allowRepeat:true,fast:true,
+              forceVoiceURI:thalita.voiceURI,
+              forceVoiceName:thalita.name});
+        }else{
+          p.settings.importedVoice=false;
+          p.settings.voiceSource="browser";
+          p.settings.activeVoiceId="";
+          persist();drawAiChoice();
+          toast("Víck ativa, mas a Thalita não está na lista de "+
+            "vozes deste navegador agora; a demonstração usa a "+
+            "voz do navegador escolhida abaixo, sem fingir.");
+          if(aiStatusEl)aiStatusEl.textContent=
+            "Thalita não encontrada neste navegador agora. "+
+            "No Edge ela aparece na lista de vozes abaixo.";
+          browserSpeak("Olá, chefe. Eu sou a Víck. Sistemas "+
+            "prontos. No que posso ser útil hoje?",false,
+            {allowRepeat:true,fast:true,__importedFallback:true});
+        }
+      };
+      if(aiConsBtn)aiConsBtn.onclick=function(){
+        p=profile();stopSpeaking();
+        p.settings.aiPersona="conselheira";
+        p.settings.importedVoice=false;
+        p.settings.voiceSource="conselheira";
+        p.settings.activeVoiceId="";
+        persist();drawBrowserVoices();drawVoices();drawFavorites();
+        try{drawImported();}catch(e){}
+        if(typeof trainedSyncUi==="function")trainedSyncUi();
+        drawAiChoice();
+        conselheiraSetStatus("Conselheira ativa. Preparando a "+
+          "demonstração com a voz da Dora neste PC…");
+        toast("Conselheira ativa, com a voz da Dora neste PC.");
+        browserSpeak("Olá, chefe. Eu sou a Conselheira, com a voz "+
+          "da Dora. Estou ouvindo você. No que posso ser útil hoje?",
+          false,{allowRepeat:true});
+      };
 
       // 1.0.233: voz treinada neste PC (só conta do dono; os
       // elementos só existem para ele). Nada carrega sem escolha.
