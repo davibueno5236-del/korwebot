@@ -204,7 +204,16 @@ async function runAgent(task, givenUrl, onStep) {
     step("Localizei o site: " + hostOf(shortcut.url) + "…");
   } else {
     step("Procurando na internet…");
-    let query = task.replace(/https?:\/\/\S+/gi, " ").replace(/\s+/g, " ").trim().slice(0, 220);
+    // 1.0.291: o verbo do pedido ("procura...", "manda o link")
+    // não entra na consulta — senão o buscador acha sites com a
+    // palavra "procura" em vez do assunto pedido.
+    let query = task.replace(/https?:\/\/\S+/gi, " ").replace(/\s+/g, " ").trim()
+      .replace(/^(quinta[- ]feira|vick|korwebot)[, ]+/i, "")
+      .replace(/^(por favor[, ]+)?(procura|pesquisa|busca|acha|encontra|localiza|descobre|me mostra|mostra|manda|mande|passa|passe)\s+(pra mim\s+|para mim\s+)?/i, "")
+      .replace(/\s+(e\s+)?(manda|mande|passa|passe|mostra|mostre)(\s+pra mim|\s+para mim)?\s+(o\s+)?(link|url).*$/i, "")
+      .replace(/\s+na internet\s*$/i, "")
+      .trim().slice(0, 220);
+    if (!query) query = task.replace(/\s+/g, " ").trim().slice(0, 220);
     if (wantsOfficial && !/oficial/i.test(query)) query += " site oficial";
     if (shortcut) query = query.replace(/\byoutube\b/i, "youtube video");
     const results = await searchPublicWeb(query, { timeoutMs: 10000, maxResults: 40 }).catch(() => []);
