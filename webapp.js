@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.260", WEB_VERSION_CODE = 261;
+  var WEB_VERSION = "1.0.261", WEB_VERSION_CODE = 262;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -12793,18 +12793,18 @@
     if(techWritten.hideTimer){clearTimeout(techWritten.hideTimer);techWritten.hideTimer=null;}
     techWrittenShow();
     flowLiveRender();
-    // Legenda grande palavra por palavra (1.0.260), só conta dele.
-    if(context!=="typed")
-      liveCaptionFeed(text,flowLive.stable,!!isFinal);
+    // 1.0.261 (correção do Davi): o texto que ele fala aparece
+    // ENQUANTO ele fala no painelzinho de texto de antes
+    // (tech-written-panel / tech-heard-live), palavra por palavra
+    // — não numa legenda separada que só surgia depois. A legenda
+    // grande continua só no chat normal (ditado/gravação).
   }
   function flowLiveFinish(text,context){
     if(text)flowLiveFeed(text,true,context||flowLive.context||"talk");
     flowLive.done=true;flowLive.stable=flowLive.entries.length;
     flowLive.lastRenderKey="";flowLiveRender();
-    if(text&&context!=="typed"){
-      liveCaptionFeed(text,flowLive.entries.length,true);
-      liveCaptionHideSoon(2600);
-    }
+    // 1.0.261: frase final fica no painelzinho de texto (acima),
+    // sem legenda separada por cima dele.
   }
   function flowLiveHideSoon(ms){
     if(flowLive.hideTimer)clearTimeout(flowLive.hideTimer);
@@ -12922,7 +12922,7 @@
   }
   var techWritten={active:false,gen:0,timer:null,hideTimer:null,queue:[],
     fullText:"",revealed:[],lastAppend:"",lastAppendAt:0,finished:false,
-    waitingStart:false,waitTimer:null,chunkSeq:0,boundaryChunk:0,source:""};
+    waitingStart:false,waitTimer:null,chunkSeq:0,boundaryChunk:0,source:"",pendingHideTimer:null};
   // 1.0.222: etiqueta de origem no rodapé do painel de resposta.
   // "trained-bank" mostra o selo do banco automático local junto
   // da resposta (e na janela separada, via snapshot); qualquer
@@ -12938,6 +12938,14 @@
   }
   function techWrittenShow(){
     var panel=techWrittenPanel();if(!panel)return;
+    // 1.0.261: mostrar cancela o esconder pendente — antes o
+    // temporizador de 260ms do techWrittenHide() escondia o
+    // painelzinho logo depois de a gravação abrir, e ele só
+    // voltava quando a transcrição final chegava ("texto aparece
+    // depois, não enquanto eu falo").
+    if(techWritten.pendingHideTimer){
+      clearTimeout(techWritten.pendingHideTimer);
+      techWritten.pendingHideTimer=null;}
     if(ownerVoiceTextBlocked()){
       panel.classList.remove("on");panel.hidden=true;
       if(typeof postTextState==="function")postTextState();
@@ -12951,7 +12959,17 @@
     var panel=techWrittenPanel();if(!panel)return;
     panel.classList.remove("on");
     if(typeof postTextState==="function")postTextState();
-    setTimeout(function(){if(!techWritten.active)panel.hidden=true;},260);
+    if(techWritten.pendingHideTimer)
+      clearTimeout(techWritten.pendingHideTimer);
+    techWritten.pendingHideTimer=setTimeout(function(){
+      techWritten.pendingHideTimer=null;
+      // Nunca esconde no meio da gravação dele nem com o painel
+      // aberto pela conversa: o texto ao vivo mora aqui.
+      if(techWritten.active)return;
+      if(typeof techRec!=="undefined"&&techRec.active)return;
+      if(typeof ownerVoiceTextGate!=="undefined"&&ownerVoiceTextGate.open)return;
+      panel.hidden=true;
+    },260);
   }
   function techWrittenReset(){
     if(techWritten.timer){clearTimeout(techWritten.timer);techWritten.timer=null;}
@@ -13480,7 +13498,73 @@
   var techRec={active:false,rec:null,finalText:"",interim:"",startedAt:0,
     timer:null,stream:null,audioCtx:null,raf:0,musicWasPlaying:false,
     errors:0,gen:0,mediaRec:null,chunks:[],peak:0,
-    spec:null,specTimer:null,specRestarts:0,lastPartial:""};
+    spec:null,specTimer:null,specRestarts:0,lastPartial:"",
+    liveTimer:null,liveBusy:false,liveSeq:0,liveText:"",
+    liveCalls:0,lastSrAt:0,lastSrWords:0};
+  // 1.0.261: melhor parcial até agora (navegador x servidor) —
+  // nunca volta para uma frase mais curta que a já mostrada.
+  function techRecBestPartial(current,candidate){
+    var a=String(current||"").trim(),b=String(candidate||"").trim();
+    if(!b)return a;
+    if(!a)return b;
+    return flowWords(b).length>=flowWords(a).length?b:a;
+  }
+  // Parcial do servidor só quando o navegador está segurando a
+  // parcial (Edge entrega só o final em muita gravação): sem
+  // parcial nova do navegador há >1,2s, com som captado e teto
+  // de chamadas por gravação — nunca uma chamada por palavra.
+  function techRecLiveShouldPoll(st){
+    if(!st||!st.active||st.closing||st.busy)return false;
+    if(!st.owner)return false;
+    if(st.calls>=40)return false;
+    if(st.elapsedMs<900)return false;
+    if(st.peak<=0.01||st.chunkBytes<4000)return false;
+    if(st.srAgeMs<1200&&st.srWords>0)return false;
+    return true;
+  }
+  function techRecLiveStop(){
+    if(techRec.liveTimer){clearInterval(techRec.liveTimer);
+      techRec.liveTimer=null;}
+    techRec.liveSeq++;techRec.liveBusy=false;
+  }
+  function techRecLivePoll(gen){
+    var bytes=0;
+    techRec.chunks.forEach(function(c){bytes+=c.size||0;});
+    var st={active:techRec.active,closing:!!techRec.closing,
+      busy:techRec.liveBusy,owner:typeof ownerRecOnly==="function"&&ownerRecOnly(),
+      calls:techRec.liveCalls,elapsedMs:Date.now()-techRec.startedAt,
+      peak:techRec.peak,chunkBytes:bytes,
+      srAgeMs:Date.now()-(techRec.lastSrAt||techRec.startedAt),
+      srWords:techRec.lastSrWords||0};
+    if(!techRecLiveShouldPoll(st))return;
+    if(!techRec.mediaRec||!techRec.chunks.length)return;
+    techRec.liveBusy=true;techRec.liveCalls++;
+    var seq=++techRec.liveSeq;
+    var blob=new Blob(techRec.chunks.slice(),
+      {type:String(techRec.mediaRec.mimeType||"audio/webm").split(";")[0]});
+    serverTranscribeBlob(blob,wakeNameNow(),{once:true}).then(function(r){
+      techRec.liveBusy=false;
+      if(seq!==techRec.liveSeq||gen!==techRec.gen||!techRec.active)return;
+      if(!r||!r.text)return;
+      var best=techRecBestPartial(
+        techRecBestPartial(techRec.liveText,
+          (techRec.finalText+" "+techRec.interim).trim()),r.text);
+      if(best===techRec.liveText)return;
+      techRec.liveText=best;
+      // Palavra por palavra no painelzinho, enquanto ele fala.
+      flowLiveFeed(best,false,"rec",
+        Math.max(0,flowWords(best).length-2));
+      techRecSpecArm(gen);
+    }).catch(function(){techRec.liveBusy=false;});
+  }
+  function techRecLiveStart(gen){
+    techRecLiveStop();
+    if(typeof ownerRecOnly!=="function"||!ownerRecOnly())return;
+    techRec.liveTimer=setInterval(function(){
+      if(gen!==techRec.gen||!techRec.active){techRecLiveStop();return;}
+      techRecLivePoll(gen);
+    },700);
+  }
   // 1.0.259 (pedido do Davi): na gravação espaço/Enter, pergunta
   // fora do banco também processa ENQUANTO ele fala. Com a
   // transcrição parcial estável (pausa de 500ms), a requisição ao
@@ -13515,8 +13599,8 @@
     // Só na conta dele (esquema espaço/Enter); público/Juliana
     // seguem como estavam, sem gastar chamada especulativa.
     if(typeof ownerRecOnly!=="function"||!ownerRecOnly())return;
-    var partial=(techRec.finalText+" "+techRec.interim)
-      .replace(/\s+/g," ").trim();
+    var partial=techRecBestPartial(techRec.liveText,
+      (techRec.finalText+" "+techRec.interim).replace(/\s+/g," ").trim());
     techRec.lastPartial=partial;
     if(techRec.specTimer)clearTimeout(techRec.specTimer);
     techRec.specTimer=setTimeout(function(){
@@ -13646,10 +13730,19 @@
         }else interim+=r[0].transcript;
       }
       techRec.interim=interim.trim();
+      var srText=(techRec.finalText+" "+techRec.interim).trim();
+      if(srText){
+        techRec.lastSrAt=Date.now();
+        techRec.lastSrWords=flowWords(srText).length;
+      }
       // Voz em fluxo também na gravação longa: palavras surgindo
-      // enquanto fala, firmes as já confirmadas.
-      flowLiveFeed((techRec.finalText+" "+techRec.interim).trim(),false,"rec",
-        flowWords(techRec.finalText).length);
+      // enquanto fala, firmes as já confirmadas — no painelzinho
+      // de texto, sem voltar para frase mais curta que a do
+      // servidor já mostrada.
+      var shown=techRecBestPartial(techRec.liveText,srText);
+      if(shown)flowLiveFeed(shown,false,"rec",
+        Math.min(flowWords(techRec.finalText).length,
+          flowWords(shown).length));
       techRecSpecArm(gen);
     };
     rec.onerror=function(ev){
@@ -13683,6 +13776,7 @@
     catch(e){setTimeout(function(){techRecStartSession(gen);},350);}
   }
   function techRecFail(msg){
+    techRecLiveStop();
     techRecSpecCancel();
     if(typeof liveCaptionClear==="function")liveCaptionClear();
     var wasActive=techRec.active;
@@ -13721,9 +13815,20 @@
     if(techEntrySeq.active)cancelTechEntrySequence({keepMusic:true});
     stopSpeaking();
     try{stopTechBarge(true);}catch(e){}
-    techWrittenStop();techWrittenHide();
+    techWrittenStop();
     ownerVoiceTextOpen();
-    liveCaptionClear();liveCaptionShow();
+    // 1.0.261: painelzinho de texto aberto desde o começo da
+    // gravação, com "Ouvindo…" — as palavras surgem nele
+    // enquanto ele fala (antes ele era escondido 260ms depois
+    // de abrir e o texto só aparecia no fim).
+    flowLiveReset();
+    var heardBox=$("tech-heard-live"),heardTxt=$("tech-heard-text");
+    if(heardBox&&heardTxt){
+      heardTxt.innerHTML='<span class="tw-heard-word interim">Ouvindo… pode falar</span>';
+      heardBox.hidden=false;
+    }
+    techWrittenShow();
+    if(typeof liveCaptionClear==="function")liveCaptionClear();
     techVoiceBusy=true;pauseWakeListener();
     techRec.musicWasPlaying=!!((typeof ytPlayer!=="undefined"&&ytPlayer&&ytPlayer.playing)||
       (entryMp3Player&&entryMp3Player.playing));
@@ -13731,6 +13836,8 @@
       if(entryMp3Player)entryMp3Player.audio.pause();}
     techRecSpecCancel();
     techRec.active=true;techRec.finalText="";techRec.interim="";
+    techRec.liveText="";techRec.liveCalls=0;techRec.lastSrAt=0;
+    techRec.lastSrWords=0;
     techRec.closing=false;techRec.closingTimer=null;
     techRec.errors=0;techRec.startedAt=Date.now();
     var gen=++techRec.gen;
@@ -13740,6 +13847,7 @@
     try{techSfxHover("mic-record");}catch(e){}
     techRecLevelStart();
     techRecStartSession(gen);
+    techRecLiveStart(gen);
   }
   function stopTechRecording(send,silent){
     if(!techRec.active)return;
@@ -13761,9 +13869,11 @@
     if(techRec.closingTimer){clearTimeout(techRec.closingTimer);
       techRec.closingTimer=null;}
     techRec.active=false;techRec.gen++;
+    techRecLiveStop();
     if(techRec.specTimer){clearTimeout(techRec.specTimer);
       techRec.specTimer=null;}
-    var text=(techRec.finalText+" "+techRec.interim).replace(/\s+/g," ").trim();
+    var text=techRecBestPartial(techRec.liveText,
+      (techRec.finalText+" "+techRec.interim).replace(/\s+/g," ").trim());
     if(techRec.rec){
       try{techRec.rec.onresult=techRec.rec.onerror=techRec.rec.onend=null;}catch(e){}
       try{techRec.rec.stop();}catch(e){try{techRec.rec.abort();}catch(e2){}}
@@ -13819,7 +13929,7 @@
     if(!send||!text){
       techRecSpecCancel();
       // 1.0.119: cancelar/parar a escuta também para a fala.
-      if(!send){stopSpeaking();flowLiveReset();techWrittenHide();}
+      if(!send){stopSpeaking();flowLiveReset();ownerVoiceTextClose();techWrittenHide();}
       techVoiceBusy=false;resumeWakeListener();
       setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");
       if(send&&!text)toast("Não captei som nessa gravação (o nível do microfone ficou zerado). Confira o microfone escolhido no Windows e grave de novo.");
@@ -17379,7 +17489,7 @@
       }).catch(reject);
     });
   }
-  function serverTranscribeBlob(blob,hint){
+  function serverTranscribeBlob(blob,hint,opts){
     return new Promise(function(resolve){
       var reader=new FileReader();
       reader.onload=function(){
@@ -17410,12 +17520,12 @@
               return;
             }
             var diag=(j&&j.diag)?j.diag.join(", "):("http-"+out.status);
-            if(attempt<2&&out.status!==429){setTimeout(go,800);return;}
+            if(attempt<((opts&&opts.once)?1:2)&&out.status!==429){setTimeout(go,800);return;}
             resolve({error:"servidor",diag:diag});
           })
           .catch(function(err){
             if(timer)clearTimeout(timer);
-            if(attempt<2){setTimeout(go,800);return;}
+            if(attempt<((opts&&opts.once)?1:2)){setTimeout(go,800);return;}
             resolve({error:"rede",diag:(err&&err.name==="AbortError")
               ?"tempo esgotado esperando o servidor":"sem conexão com o servidor"});
           });
