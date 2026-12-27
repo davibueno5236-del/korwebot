@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#090510">
 <link rel="icon" type="image/png" href="assets/logo_mark.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=1.0.286">
+<link rel="stylesheet" href="app.css?v=1.0.296">
 <link rel="canonical" href="https://korwebot.pages.dev/app.html">
 </head>
 <body>
@@ -565,8 +565,21 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
           <span class="ev-camera-live" id="ev-camera-live" hidden>● CÂMERA LIGADA · sem gravar vídeo</span>
           <button class="ev-mini" type="button" data-ev-window="ev-camera" aria-label="Abrir câmera em janela separada">⧉</button><button class="ev-mini" type="button" id="ev-camera-close" aria-label="Fechar painel da câmera">✕</button></div>
         <div class="ev-camera-body">
+          <div class="ev-camera-stage">
           <video id="ev-camera-video" muted playsinline aria-label="Imagem ao vivo da webcam"></video>
           <img id="ev-camera-notebook-img" alt="Imagem da câmera do notebook" hidden style="width:100%;border-radius:8px">
+          <div class="ev-face-guide" id="ev-face-guide" hidden aria-hidden="true">
+            <svg viewBox="0 0 400 300" preserveAspectRatio="none">
+              <ellipse class="fg-oval" cx="200" cy="142" rx="82" ry="108"></ellipse>
+              <circle class="fg-eye" cx="168" cy="122" r="5"></circle>
+              <circle class="fg-eye" cx="232" cy="122" r="5"></circle>
+              <path class="fg-nose" d="M200 132 L192 168 L208 168"></path>
+              <path class="fg-mouth" d="M172 202 Q200 216 228 202"></path>
+              <text class="fg-arrow" id="ev-face-arrow" x="200" y="52">●</text>
+            </svg>
+            <div class="ev-face-guide-label" id="ev-face-guide-label">Alinhe o rosto no desenho</div>
+          </div>
+          </div>
           <label class="ev-camera-label" for="ev-camera-select">Webcam do notebook</label>
           <select id="ev-camera-select" aria-label="Escolher webcam"><option value="">Webcam do notebook (automática)</option></select>
           <div class="ev-camera-actions">
@@ -574,6 +587,14 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
             <button type="button" id="ev-camera-ask">O que você está vendo?</button>
             <button type="button" id="ev-camera-notebook">Câmera do notebook</button>
           </div>
+          <div class="ev-camera-actions">
+            <button type="button" id="ev-face-enroll">Cadastrar meu rosto</button>
+            <button type="button" id="ev-face-identify">Sou eu? Identificar</button>
+            <button type="button" id="ev-face-capture" hidden>Capturar agora</button>
+            <button type="button" id="ev-face-cancel" hidden>Cancelar cadastro</button>
+            <button type="button" id="ev-face-delete" hidden>Apagar cadastro do rosto</button>
+          </div>
+          <p class="ev-face-status" id="ev-face-status" role="status">Reconhecimento facial só seu: o cadastro guiado mostra um desenho para alinhar o rosto de frente, dos lados, para cima e para baixo. Fica guardado só neste navegador, sem foto enviada para fora.</p>
           <p class="ev-camera-status" id="ev-camera-notebook-code" hidden></p>
           <p class="ev-camera-status" id="ev-camera-status" role="status">Desligada. Toque em Ligar câmera e permita a webcam do notebook no navegador. Nada é gravado; com ela ligada, quadros espaçados são analisados para saber presença, postura e mudanças, com alguns segundos de atraso.</p>
           <p class="ev-camera-desc" id="ev-camera-desc" aria-live="polite"></p>
@@ -927,7 +948,7 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
 <script src="no-visit.js" defer></script>
 <script src="feedback.js" defer></script>
 <script src="cloud.js?v=1.0.265" defer></script>
-<script src="webapp.js?v=1.0.295" defer></script>
+<script src="webapp.js?v=1.0.296" defer></script>
 <script src="app-installed.js" defer></script>
 <script src="rating.js" defer></script>
 <script src="familia-davi.js?v=1.0.265" defer></script>

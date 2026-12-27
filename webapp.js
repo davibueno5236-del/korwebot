@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.295", WEB_VERSION_CODE = 296;
+  var WEB_VERSION = "1.0.296", WEB_VERSION_CODE = 297;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -2778,8 +2778,11 @@
   // integrada do notebook como padrão; o navegador pede permissão.
   // Sem gravar vídeo: prévia ao vivo + quadros JPEG espaçados para
   // análise no servidor só ao perguntar ou em mudança grande, com
-  // intervalo mínimo para não falar sem parar. Sem reconhecimento
-  // facial/identidade: pessoa presente é só "uma pessoa".
+  // intervalo mínimo para não falar sem parar. Reconhecimento
+  // facial (1.0.296, ordem dele): só na conta dele, cadastro
+  // guiado por ângulos com desenho na tela, guardado só neste
+  // navegador (sem foto enviada); fora do cadastro, pessoa
+  // presente continua sendo só "uma pessoa".
   var camStream=null,camTimer=null,camLastHash=null,camLastDesc="",
       camAnalyzing=false,camLastAutoAt=0,camStarting=false,
       camState={presence:"desconhecida",posture:"desconhecida",scene:"",event:"nenhum",at:0},
@@ -2935,6 +2938,41 @@
       if(!window.__korweCamUnload){window.__korweCamUnload=true;
       window.addEventListener("pagehide",function(){camStop(false);});
       window.addEventListener("beforeunload",function(){camStop(false);});}
+    var faceEnrollBtn=$("ev-face-enroll");
+    if(faceEnrollBtn&&!faceEnrollBtn.getAttribute("data-wired")){
+      faceEnrollBtn.setAttribute("data-wired","1");
+      faceEnrollBtn.addEventListener("click",function(){
+        faceEnrollStart().then(function(msg){toast(msg);});});
+    }
+    var faceIdBtn=$("ev-face-identify");
+    if(faceIdBtn&&!faceIdBtn.getAttribute("data-wired")){
+      faceIdBtn.setAttribute("data-wired","1");
+      faceIdBtn.addEventListener("click",function(){
+        faceIdentify(true).then(function(msg){toast(msg);});});
+    }
+    var faceCapBtn=$("ev-face-capture");
+    if(faceCapBtn&&!faceCapBtn.getAttribute("data-wired")){
+      faceCapBtn.setAttribute("data-wired","1");
+      faceCapBtn.addEventListener("click",function(){
+        if(!faceEnroll)return;
+        faceDetect().then(function(found){
+          if(found)faceEnrollCapture(found,true);
+          else faceSetStatus("Não estou vendo seu rosto para capturar. Chegue mais perto da câmera, com luz no rosto.");
+        }).catch(function(){faceSetStatus("Não consegui capturar agora. Tente de novo em instantes.");});
+      });
+    }
+    var faceCancelBtn=$("ev-face-cancel");
+    if(faceCancelBtn&&!faceCancelBtn.getAttribute("data-wired")){
+      faceCancelBtn.setAttribute("data-wired","1");
+      faceCancelBtn.addEventListener("click",function(){
+        faceEnrollStop("Cadastro do rosto cancelado. Nada foi guardado.");});
+    }
+    var faceDelBtn=$("ev-face-delete");
+    if(faceDelBtn&&!faceDelBtn.getAttribute("data-wired")){
+      faceDelBtn.setAttribute("data-wired","1");
+      faceDelBtn.addEventListener("click",function(){toast(faceDelete());});
+    }
+    faceSetStatus();
     var sel=$("ev-camera-select");
       if(sel){
         var prev=sel.value;
@@ -3163,12 +3201,231 @@
     if(camStream){camStream.getTracks().forEach(function(t){t.onended=null;try{t.stop();}catch(e){}});camStream=null;}
     var v=$("ev-camera-video");if(v){try{v.pause();}catch(e){}v.srcObject=null;}
     camLastHash=null;camAnalyzing=false;camStarting=false;
+    try{if(faceEnroll)faceEnrollStop("Cadastro do rosto interrompido porque a câmera desligou. Nada foi guardado.");}catch(e){}
     camState={presence:"desconhecida",posture:"desconhecida",scene:"",event:"nenhum",at:Date.now()};
     camPublish("cam-state");
     camSetStatus("Desligada. Nada foi gravado.");
     if(was&&announce)speakText("Câmera desligada.");
     return was;
   }
+
+  // ---------- Reconhecimento facial só do dono (1.0.296) ----------
+  // Ordem do Davi: ela saber que é ele sentado na cadeira em
+  // frente à câmera. Cadastro guiado: desenho na tela para
+  // alinhar o rosto de frente, depois lado esquerdo, lado
+  // direito, cima e baixo; o desenho muda a cada ângulo e a
+  // captura acontece sozinha quando o ângulo bate (ou no botão
+  // "Capturar agora"). Tudo roda neste navegador (modelo leve
+  // baixado só ao cadastrar/identificar); nenhum rosto/foto sai
+  // daqui — o cadastro guarda só os números do rosto, neste
+  // navegador, e só a conta dele vê/usa/apaga.
+  var FACE_STORE_KEY="korwe-face-owner-v1";
+  var FACE_LIB_URL="https://unpkg.com/@vladmandic/face-api@1.7.15/dist/face-api.esm.js";
+  var FACE_MODEL_URL="https://unpkg.com/@vladmandic/face-api@1.7.15/model";
+  var faceLib=null,faceLibLoading=null,faceEnroll=null,faceBusy=false;
+  var FACE_STEPS=[
+    {id:"frente",arrow:"●",label:"Passo 1 de 5 — olhe de frente para a câmera, rosto dentro do desenho.",
+     ok:function(m){return Math.abs(m.yaw)<0.16&&m.pitch>0.42&&m.pitch<0.78;}},
+    {id:"esquerda",arrow:"←",label:"Passo 2 de 5 — vire o rosto para o lado esquerdo da tela, como a seta.",
+     ok:function(m){return m.yaw<-0.20;}},
+    {id:"direita",arrow:"→",label:"Passo 3 de 5 — vire o rosto para o lado direito da tela, como a seta.",
+     ok:function(m){return m.yaw>0.20;}},
+    {id:"cima",arrow:"↑",label:"Passo 4 de 5 — levante o rosto, olhando um pouco para cima.",
+     ok:function(m){return Math.abs(m.yaw)<0.22&&m.pitch<0.47;}},
+    {id:"baixo",arrow:"↓",label:"Passo 5 de 5 — abaixe o rosto, olhando um pouco para baixo.",
+     ok:function(m){return Math.abs(m.yaw)<0.22&&m.pitch>0.72;}}
+  ];
+  function faceStored(){
+    try{var raw=localStorage.getItem(FACE_STORE_KEY);
+      var obj=raw?JSON.parse(raw):null;
+      return obj&&obj.descriptors?obj:null;}catch(e){return null;}
+  }
+  function faceSetStatus(msg){
+    var el=$("ev-face-status");if(el&&msg!=null)el.textContent=msg;
+    var del=$("ev-face-delete");if(del)del.hidden=!faceStored()||!!faceEnroll;
+    var cap=$("ev-face-capture");if(cap)cap.hidden=!faceEnroll;
+    var can=$("ev-face-cancel");if(can)can.hidden=!faceEnroll;
+    var enr=$("ev-face-enroll");if(enr)enr.textContent=faceStored()?"Recadastrar meu rosto":"Cadastrar meu rosto";
+  }
+  function faceGuideShow(step,aligned){
+    var g=$("ev-face-guide");if(!g)return;
+    if(!step){g.hidden=true;g.classList.remove("ok");return;}
+    g.hidden=false;g.classList.toggle("ok",!!aligned);
+    var a=$("ev-face-arrow");if(a)a.textContent=step.arrow;
+    var l=$("ev-face-guide-label");if(l)l.textContent=step.label+
+      (aligned?" Isso, segura aí…":"");
+  }
+  function faceLoadLib(){
+    if(faceLib)return Promise.resolve(faceLib);
+    if(faceLibLoading)return faceLibLoading;
+    faceSetStatus("Baixando o reconhecedor de rosto (só na primeira vez, fica no navegador)…");
+    faceLibLoading=import(FACE_LIB_URL).then(function(mod){
+      var api=mod&&mod.default?Object.assign({},mod,mod.default):mod;
+      return Promise.all([
+        api.nets.tinyFaceDetector.loadFromUri(FACE_MODEL_URL),
+        api.nets.faceLandmark68TinyNet.loadFromUri(FACE_MODEL_URL),
+        api.nets.faceRecognitionNet.loadFromUri(FACE_MODEL_URL)
+      ]).then(function(){faceLib=api;return api;});
+    }).catch(function(err){faceLibLoading=null;throw err;});
+    return faceLibLoading;
+  }
+  function faceAngleMetrics(det,srcW){
+    var pts=det.landmarks.positions;
+    var jawL=pts[0],jawR=pts[16],nose=pts[30];
+    var eyeL=pts[39],eyeR=pts[42],mouth=pts[62];
+    var centerX=(jawL.x+jawR.x)/2,width=Math.max(1,jawR.x-jawL.x);
+    var eyeY=(eyeL.y+eyeR.y)/2;
+    return{
+      yaw:(nose.x-centerX)/width,
+      pitch:(nose.y-eyeY)/Math.max(1,mouth.y-eyeY),
+      size:det.detection.box.width/Math.max(1,srcW),
+      center:det.detection.box.x+det.detection.box.width/2/Math.max(1,srcW)
+    };
+  }
+  function faceDetect(){
+    var src=camSource();
+    if(!src)return Promise.resolve(null);
+    return faceLoadLib().then(function(api){
+      return api.detectSingleFace(src.el,
+        new api.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:0.5}))
+        .withFaceLandmarks(true).withFaceDescriptor()
+        .then(function(det){
+          if(!det||!det.descriptor)return null;
+          return{det:det,metrics:faceAngleMetrics(det,src.w),
+            descriptor:Array.from(det.descriptor)};
+        });
+    });
+  }
+  function faceEnsureCamera(){
+    camShowPanel(true);
+    if(camOn()&&camSource())return Promise.resolve(true);
+    if(camNotebook.on)return Promise.resolve(!!camSource());
+    return camStart("").then(function(){return !!camSource();});
+  }
+  function faceEnrollStop(msg){
+    if(faceEnroll&&faceEnroll.timer)clearInterval(faceEnroll.timer);
+    faceEnroll=null;faceGuideShow(null,false);
+    if(msg)faceSetStatus(msg);else faceSetStatus();
+  }
+  function faceEnrollCapture(found,manual){
+    if(!faceEnroll||!found)return;
+    var step=FACE_STEPS[faceEnroll.step];
+    faceEnroll.descriptors[step.id]=found.descriptor;
+    faceEnroll.step++;faceEnroll.stable=0;
+    try{speakText(step.id==="frente"?"Frente guardada. Agora vire o rosto para o lado esquerdo da tela.":
+      step.id==="esquerda"?"Lado guardado. Agora o outro lado.":
+      step.id==="direita"?"Guardado. Agora olhe um pouco para cima.":
+      step.id==="cima"?"Guardado. Por último, olhe um pouco para baixo.":
+      "Cadastro pronto, chefe. Já sei reconhecer você na cadeira.");}catch(e){}
+    if(faceEnroll.step>=FACE_STEPS.length){
+      var record={v:1,createdAt:new Date().toISOString(),
+        descriptors:faceEnroll.descriptors};
+      try{localStorage.setItem(FACE_STORE_KEY,JSON.stringify(record));}catch(e){}
+      faceEnrollStop("Cadastro pronto: frente, os dois lados, cima e baixo guardados só neste navegador. Toque em “Sou eu? Identificar” ou pergunte “sou eu?” para ela conferir.");
+      return;
+    }
+    var next=FACE_STEPS[faceEnroll.step];
+    faceGuideShow(next,false);
+    faceSetStatus(next.label+" A captura é sozinha quando o ângulo bater; se demorar, toque em Capturar agora.");
+  }
+  function faceEnrollTick(){
+    if(!faceEnroll||faceBusy)return;
+    faceBusy=true;
+    faceDetect().then(function(found){
+      faceBusy=false;
+      if(!faceEnroll)return;
+      var step=FACE_STEPS[faceEnroll.step];
+      if(!found){
+        faceEnroll.stable=0;faceGuideShow(step,false);
+        faceSetStatus(step.label+" Não estou vendo seu rosto: chegue mais perto da câmera, com luz no rosto.");
+        return;
+      }
+      var m=found.metrics;
+      var aligned=step.ok(m)&&m.size>0.14&&m.size<0.85;
+      faceGuideShow(step,aligned);
+      if(aligned){
+        faceEnroll.stable++;
+        if(faceEnroll.stable>=3)faceEnrollCapture(found,false);
+      }else{
+        faceEnroll.stable=0;
+        faceSetStatus(step.label+(m.size<=0.14?" Chegue um pouco mais perto da câmera.":
+          m.size>=0.85?" Afaste um pouco da câmera.":""));
+      }
+    }).catch(function(){
+      faceBusy=false;
+      if(faceEnroll)faceSetStatus("Não consegui usar o reconhecedor de rosto agora (sem conexão para baixar o modelo?). Confira a internet e tente de novo; nada foi guardado.");
+    });
+  }
+  function faceEnrollStart(){
+    if(!camOwnerOk())return Promise.resolve("O reconhecimento facial só existe no seu Modo Tecnologia exclusivo, na sua conta.");
+    camShowPanel(true);
+    return faceEnsureCamera().then(function(on){
+      if(!on)return "Ligue a câmera primeiro, chefe, e permita a webcam no navegador. Aí eu guio o cadastro do seu rosto.";
+      return faceLoadLib().then(function(){
+        faceEnroll={step:0,stable:0,descriptors:{},timer:null};
+        var step=FACE_STEPS[0];
+        faceGuideShow(step,false);
+        faceSetStatus(step.label+" A captura é sozinha quando o ângulo bater.");
+        try{speakText("Cadastro do seu rosto, chefe. Olhe de frente para a câmera, rosto dentro do desenho.");}catch(e){}
+        faceEnroll.timer=setInterval(faceEnrollTick,450);
+        faceEnrollTick();
+        return "Cadastro guiado aberto no painel Câmera, chefe: siga o desenho na tela, ângulo por ângulo.";
+      }).catch(function(){
+        faceSetStatus("Não consegui baixar o reconhecedor de rosto agora. Confira a internet e tente de novo; nada foi guardado.");
+        return "Não consegui baixar o reconhecedor de rosto agora, chefe. Confira a internet e tente de novo.";
+      });
+    });
+  }
+  function faceDistance(a,b){
+    var sum=0;for(var i=0;i<a.length;i++){var d=a[i]-b[i];sum+=d*d;}
+    return Math.sqrt(sum);
+  }
+  function faceIdentify(speak){
+    if(!camOwnerOk())return Promise.resolve("O reconhecimento facial só existe no seu Modo Tecnologia exclusivo, na sua conta.");
+    var stored=faceStored();
+    if(!stored)return Promise.resolve("Você ainda não cadastrou seu rosto, chefe. Toque em Cadastrar meu rosto no painel Câmera que eu guio ângulo por ângulo.");
+    camShowPanel(true);
+    return faceEnsureCamera().then(function(on){
+      if(!on)return "Ligue a câmera primeiro, chefe, para eu ver quem está na cadeira.";
+      faceSetStatus("Olhando quem está na frente da câmera…");
+      var tries=0;
+      function attempt(){
+        tries++;
+        return faceDetect().then(function(found){
+          if(!found&&tries<5)
+            return new Promise(function(r){setTimeout(r,400);}).then(attempt);
+          if(!found){
+            var none="Não estou vendo rosto na frente da câmera agora, chefe.";
+            faceSetStatus(none);if(speak)try{speakText(none);}catch(e){}
+            return none;
+          }
+          var best=Infinity,bestAngle="";
+          Object.keys(stored.descriptors).forEach(function(k){
+            var d=faceDistance(found.descriptor,stored.descriptors[k]);
+            if(d<best){best=d;bestAngle=k;}
+          });
+          var msg=best<=0.55
+            ?"É você, chefe. Reconheci seu rosto na cadeira (ângulo "+bestAngle+")."
+            :best<=0.65
+            ?"Parece você, chefe, mas não tenho certeza suficiente. Chegue de frente para a câmera e pergunte de novo."
+            :"Não reconheci esse rosto como o seu, chefe. Quem está na cadeira não bate com o seu cadastro.";
+          faceSetStatus(msg+" Nada foi gravado nem enviado.");
+          if(speak)try{speakText(msg);}catch(e){}
+          return msg;
+        });
+      }
+      return attempt().catch(function(){
+        var msg="Não consegui usar o reconhecedor de rosto agora, chefe. Confira a internet e tente de novo.";
+        faceSetStatus(msg);return msg;
+      });
+    });
+  }
+  function faceDelete(){
+    try{localStorage.removeItem(FACE_STORE_KEY);}catch(e){}
+    faceEnrollStop("Cadastro do rosto apagado deste navegador. Ela não reconhece mais ninguém até cadastrar de novo.");
+    return "Cadastro do rosto apagado, chefe.";
+  }
+
   function evCameraCommand(text){
     if(!camOwnerOk())return null;
     var n=norm(text).replace(/[.!?]+$/,"").trim();
@@ -3182,6 +3439,14 @@
     if(/\b(ligar|ligue|liga|abrir|abre|ativar|ative|usar|use)\b.{0,25}\b(camera|webcam)\b/.test(n)||
        /\b(veja|olhe|enxergue) (pela|na|com a) (camera|webcam)\b/.test(n))
       return camStart("");
+    if(/\b(cadastrar|cadastra|cadastre|registrar|registra)\b.{0,25}\b(rosto|face)\b/.test(n)||
+       /\breconhecimento facial\b/.test(n)&&/\b(cadastrar|ativar|ligar|comecar|iniciar)\b/.test(n))
+      return faceEnrollStart();
+    if(/\b(apagar|apaga|excluir|remover|remove)\b.{0,25}\b(cadastro|rosto)\b/.test(n))
+      return Promise.resolve(faceDelete());
+    if(/\bquem (esta|ta) (na frente|na cadeira|ai|na camera)\b/.test(n)||
+       /\b(sou eu|me reconhece|reconhece meu rosto|identifica meu rosto|e voce que esta ai|voce sabe quem sou eu)\b/.test(n))
+      return faceIdentify(true);
     var camQuestion=
       /\b(o que|oq|que) (voce |vc )?(esta|ta|consegue)? ?(vendo|ve|enxergando)\b/.test(n)||
       /\bo que (eu )?(estou|to) (mostrando|segurando|fazendo)\b/.test(n)||
@@ -5430,7 +5695,7 @@
       vickBridgeBtn.textContent="Conectar Víck Voz PC";
       vickBridgeBtn.style.cssText="position:fixed;left:14px;bottom:14px;z-index:99998;"+
         "font-size:16px;font-weight:700;padding:12px 16px;border-radius:12px;"+
-        "border:1px solid rgba(120,215,255,.65);background:rgba(8,38,72,.94);"+
+        "border:1px solid rgba(120,215,255,.65);background:rgba(8,44,62,.94);"+
         "color:#dff2ff;cursor:pointer;box-shadow:0 0 16px rgba(40,150,255,.35)";
       vickBridgeBtn.onclick=vickBridgePair;
       document.body.appendChild(vickBridgeBtn);
@@ -5449,7 +5714,7 @@
     panel.id="vick-bridge-code-panel";
     panel.style.cssText="position:fixed;left:50%;top:50%;"+
       "transform:translate(-50%,-50%);z-index:99999;"+
-      "background:rgba(6,30,58,.97);border:1px solid rgba(120,215,255,.7);"+
+      "background:rgba(6,36,52,.97);border:1px solid rgba(120,255,242,.7);"+
       "border-radius:16px;padding:22px 26px;text-align:center;"+
       "color:#dff2ff;box-shadow:0 0 32px rgba(40,150,255,.45);"+
       "font-family:inherit;max-width:min(92vw,420px)";
@@ -5841,19 +6106,19 @@
         "transform:translate(-50%,-50%);z-index:99999;width:min(520px,92vw);"+
         "background:rgba(6,30,58,.97);border:1px solid rgba(120,215,255,.7);"+
         "border-radius:14px;padding:18px;color:#dff2ff;"+
-        "box-shadow:0 0 24px rgba(40,150,255,.35);font-size:16px";
+        "box-shadow:0 0 24px rgba(40,255,220,.35);font-size:16px";
       siteUpdatePanel.innerHTML=
         '<div style="font-weight:700;font-size:18px;margin-bottom:8px">Pedir atualização do site</div>'+
         '<div style="opacity:.85;margin-bottom:10px">Escreva o que quer mudar no KorweBot. '+
         'O pedido vai direto pra Muse; quando ela publicar, o site avisa aqui para apertar F5.</div>'+
         '<textarea id="site-update-text" rows="4" style="width:100%;box-sizing:border-box;'+
-        'border-radius:10px;border:1px solid rgba(120,215,255,.5);background:rgba(0,0,0,.35);'+
+        'border-radius:10px;border:1px solid rgba(120,255,242,.5);background:rgba(0,0,0,.35);'+
         'color:#dff2ff;padding:10px;font-size:16px" '+
         'placeholder="Ex.: coloca um botão novo de músicas no Modo Tecnologia"></textarea>'+
         '<div style="display:flex;gap:10px;margin-top:12px">'+
         '<button type="button" id="site-update-send" style="flex:1;font-size:16px;font-weight:700;'+
-        'padding:12px;border-radius:12px;border:1px solid rgba(120,215,255,.65);'+
-        'background:rgba(20,90,160,.95);color:#fff;cursor:pointer">Enviar pedido pra Muse</button>'+
+        'padding:12px;border-radius:12px;border:1px solid rgba(120,255,242,.65);'+
+        'background:rgba(20,110,140,.95);color:#fff;cursor:pointer">Enviar pedido pra Muse</button>'+
         '<button type="button" id="site-update-close" style="font-size:16px;font-weight:700;'+
         'padding:12px 16px;border-radius:12px;border:1px solid rgba(120,215,255,.65);'+
         'background:rgba(8,38,72,.94);color:#dff2ff;cursor:pointer">Fechar</button></div>'+
@@ -6418,7 +6683,7 @@
     }
     return '<svg class="ev-approved-sphere" viewBox="0 0 200 200" aria-hidden="true" focusable="false">'+
       '<defs><radialGradient id="evSphereGlow"><stop offset="0%" stop-color="#d9fbff" stop-opacity=".95"/>'+
-      '<stop offset="42%" stop-color="#35d6ff" stop-opacity=".55"/><stop offset="100%" stop-color="#0077ff" stop-opacity="0"/></radialGradient></defs>'+
+      '<stop offset="42%" stop-color="#35fff2" stop-opacity=".55"/><stop offset="100%" stop-color="#00a8ff" stop-opacity="0"/></radialGradient></defs>'+
       '<circle class="ev-sphere-halo" cx="100" cy="100" r="82"/>'+
       '<g class="ev-sphere-spin"><ellipse class="ev-sphere-orbit" cx="100" cy="100" rx="82" ry="30"/>'+
       '<ellipse class="ev-sphere-orbit o2" cx="100" cy="100" rx="82" ry="30"/>'+
@@ -6873,7 +7138,7 @@
     var w=Math.max(300,Math.round(r.width*dpr)),h=Math.max(50,Math.round(r.height*dpr));
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     var ctx=canvas.getContext("2d");if(!ctx)return;
-    ctx.clearRect(0,0,w,h);ctx.strokeStyle="rgba(0,190,255,.16)";ctx.lineWidth=1;
+    ctx.clearRect(0,0,w,h);ctx.strokeStyle="rgba(0,255,234,.16)";ctx.lineWidth=1;
     for(var gx=0;gx<w;gx+=18*dpr){ctx.beginPath();ctx.moveTo(gx,0);ctx.lineTo(gx,h);ctx.stroke();}
     ctx.beginPath();ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();
     var off=evWaveOffReason();
@@ -7429,7 +7694,7 @@
     var ctx=canvas.getContext("2d");if(!ctx)return;
     var w=canvas.width,h=canvas.height;
     ctx.fillStyle="#02101f";ctx.fillRect(0,0,w,h);
-    ctx.strokeStyle="#46d7ff";ctx.lineWidth=3;
+    ctx.strokeStyle="#46fff2";ctx.lineWidth=3;
     ctx.strokeRect(w*0.38,h*0.18,w*0.24,h*0.24);
     ctx.strokeRect(w*0.34,h*0.46,w*0.32,h*0.34);
     ctx.fillStyle="#063d24";ctx.beginPath();
@@ -7484,7 +7749,7 @@
     // anéis de mira girando devagar ao redor
     for(var k=0;k<2;k++){
       var rr=S*(1.55+k*0.30),a0=t*(k?-0.35:0.5)+k*1.7;
-      ctx.strokeStyle=k?"rgba(255,190,80,.35)":"rgba(70,215,255,.35)";
+      ctx.strokeStyle=k?"rgba(255,190,80,.35)":"rgba(70,255,242,.35)";
       ctx.lineWidth=1.2;ctx.beginPath();
       ctx.ellipse(cx,cy+bob,rr,rr*0.92,0,a0,a0+4.4);ctx.stroke();
     }
@@ -7839,7 +8104,7 @@
     for(var gi=-5;gi<=5;gi++)line([cx+gi*S*.30,gy],[cx+gi*S*.58,gy+S*.34],"rgba(50,150,220,.18)",1);
     for(var gj=0;gj<4;gj++)line([cx-S*1.55,gy+gj*S*.11],[cx+S*1.55,gy+gj*S*.11],"rgba(50,150,220,.16)",1);
     for(var ring=0;ring<3;ring++){
-      ctx.strokeStyle=ring===1?"rgba(255,190,80,.34)":"rgba(82,220,255,.30)";
+      ctx.strokeStyle=ring===1?"rgba(255,190,80,.34)":"rgba(82,255,238,.30)";
       ctx.lineWidth=1.2;ctx.beginPath();
       ctx.ellipse(cx,cy+bob,S*(1.42+ring*.24),S*(1.30+ring*.22),0,
         t*(ring%2?-.28:.38)+ring, t*(ring%2?-.28:.38)+ring+4.55);ctx.stroke();
@@ -16713,7 +16978,7 @@
   // pelo assunto da pergunta: núcleo sempre + trechos relevantes,
   // também na voz breve e nas chaves próprias. Trechos do dono só
   // na conta dele. Sem chamada extra, sem atraso de rede.
-  var SITE_KB_SECTIONS=[{"id": "nucleo", "title": "O que é, versão, onde fica", "text": "KorweBot é o assistente pessoal de IA do Davi, em versão de teste e desenvolvimento contínuo. Site oficial: korwebot.pages.dev (Cloudflare Pages). Versão atual do site: 1.0.295 (código 296). APK Android baixável no site: 1.0.232 (KorweBot1232.apk, direto do site, fora da Play Store; instala por cima preservando dados). Extensão companheira Chrome/Edge: 1.0.116 (ZIP nos Downloads). Windows não tem instalável: é a versão web em tela cheia. No celular (web e app) é o chat completo com conversa por voz; Modo Tecnologia e tocar música são só da versão web para computador, com exceções da conta do dono. Chat normal é grátis sempre; servidor KorweBot conversa sem preencher nada e sem limite de mensagens do KorweBot (servidor compartilhado pode ficar lento em pico). Não cria imagens nem áudios; cria textos, poemas, histórias, cartas, roteiros, código, planilhas e arquivos para baixar, e lê textos em voz alta. Analisa imagens, PDF, texto/código e documentos anexados conforme o provedor. Índice de tudo: chat e programação; biblioteca de arquivos; voz e nome de chamada; Modo Tecnologia público e exclusivo do dono; Quinta-Feira e Víck; memória, histórico salvo e agendamentos; agente de navegador e extensão; WhatsApp; links e músicas salvas; rastreador; ver minha tela, tela atrás dos painéis e câmera; estudos, ideias, planilha e editor de vídeos; modelos e chaves próprias; vozes Microsoft, ElevenLabs/Cartesia, MP3 importada e voz treinada; conta, nuvem, backup e segurança; planos Plus/Mega Plus, teste de 48 horas, código da pessoa e divulgação; ajuda, feedback, denúncia e avaliação; Voxcall da família; pedir atualização do site falando com ela."}, {"id": "planos", "title": "Planos, teste, código, divulgação", "text": "Modo Tecnologia tem teste grátis de 48 horas corridas a partir da primeira ativação confirmada; a contagem continua fora do modo e fechando a aba. Depois: Plus R$14,90 por semana ou Mega Plus R$49,90 por mês, via Pix direto, ativação manual só após o Davi conferir o dinheiro no banco (comprovante sozinho não ativa); sem novo teste quando o plano vence; chat continua grátis. Planos liberam o Modo Tecnologia, vozes ilimitadas no app no período e conversa prioritária. Cada pessoa tem um código único em Configurações > Modo tecnologia (botão copiar): liga teste/plano à pessoa, vai junto do comprovante e, informado em outro aparelho em 'Já tenho um código', recupera o mesmo teste/plano. Guarde o código como senha: quem tiver recupera o plano, mas ele não abre conta, conversas nem chaves. Renovar antes de vencer soma ao vencimento. Divulgação: link próprio em Apoiar o KorweBot; cada cadastro novo verificado pelo link = 1 ponto; 5 pontos = 30 dias de Plus automático; repetidos, autoindicação e contas do Davi/Juliana não contam. Acesso do dono é ilimitado por código secreto de dono resgatado uma vez por aparelho logado; e-mail digitado sozinho nunca desbloqueia nada do dono."}, {"id": "conta", "title": "Conta, nuvem, backup, segurança, privacidade", "text": "Entrar: registrar, entrar ou continuar como visitante sem login; login Google é o caminho preferido da conta do Davi. Conta na nuvem (Firebase/Google, Firestore São Paulo, por conta): configurações, conversas, memória, links, músicas, contatos, agendamentos, vozes salvas, textos e código da pessoa sincronizam ao salvar; sair da conta não apaga nada e a mesma conta em outro aparelho restaura tudo. Segredos (chaves de API, chaves de voz, senhas de app) sobem só cifrados com a senha da conta ou senha de sincronização no login Google; o servidor guarda o pacote cifrado e não lê. Anexos de imagem das conversas não sobem; arquivo grande da biblioteca sobe só nome/tipo; MP3 de entrada fica só naquele navegador. Backup cifrado por senha em Configurações > Segurança: exporta e importa em outro aparelho; sem a senha o arquivo não abre. Configurações podem exigir o bloqueio do aparelho (PIN/padrão/senha/digital) porque guardam chaves; sem bloqueio no aparelho, abrem direto. Apagar conta e dados da nuvem fica em Configurações > Conta e sincronização, com confirmação; dados só do aparelho continuam até apagar também. Visitas/downloads do site registram só horário, país e domínio de origem, sem IP, por 90 dias. Nunca peça nem aceite senha, código SMS, chave de API ou código de dono no chat/feedback; chave colada em feedback é apagada antes de guardar. Página completa: Segurança e privacidade no rodapé do site."}, {"id": "chat", "title": "Chat, programação, arquivos, biblioteca", "text": "Modos Chat/Padrão e Programação/Criar; histórico de conversas, fixar chat, respostas em Markdown com código. Pedir arquivo (txt, md, csv, html, código) gera arquivo baixável salvo na Biblioteca de Arquivos; vários arquivos viram ZIP. Biblioteca guarda, lista, abre, baixa e apaga arquivos; no PC abre como janela separada para outro monitor. Anexos: imagem (identifica, descreve, lê texto), PDF, texto/código e Word/Excel/PowerPoint conforme provedor; formato não suportado ela admite sem inventar conteúdo. Arrastar imagem ou link para o Modo Tecnologia: imagem ela descreve e lê; link ela lê a página pública e resume com painel Abrir/Copiar, sem login/CAPTCHA/paywall. Programação: painel com novo arquivo, abrir, salvar, executar, limpar saída, baixar; HTML/CSS/JS com prévia viva, Python roda no navegador; 'Aplicar no meu site' salva camada pessoal só na conta e carrega no F5, não publica para todos; 'Voltar ao site normal' desfaz. APK não compila no navegador. Editor de vídeos abre pelo botão/voz na tela do dono. Planilha de qualquer assunto por voz/texto gera tabela real com Copiar, Baixar CSV e Fechar; ideias do dia viram planilha com Executar em cada linha. Estudos de tecnologia: planilha HUD de temas (IA, programação, robótica, internet, hardware, segurança) com nível e prática, janela separada no PC."}, {"id": "voz-publica", "title": "Voz pública, nome de chamada, escuta", "text": "Nome de chamada em Configurações > Nome de chamada é o nome da IA: ela aceita ser chamada por ele e responde esse nome; sem nome escrito, é KorweBot e ela não chama a pessoa por nome nenhum. Para o público e a Juliana: chamar o nome saúda ('Disponha, chefe.' na conta do Davi; público recebe a saudação configurada) e abre o microfone; nome no começo ou fim do comando executa direto; follow-ups não precisam repetir o nome. Botão de escuta manda: desativado = não ouve nada e para de falar; ativado = escuta contínua e responde após cerca de meio segundo de pausa. Falar por cima interrompe a fala dela na hora e vira o próximo comando (só a voz da pessoa, com filtro anti-eco; saudação de entrada é protegida); segundo toque no alto-falante para e não reinicia. Digitar na barra do Modo desliga o microfone enquanto o texto está focado/presente. Duas palmas fora do Modo abrem o Modo Tecnologia (aba aberta, permissão de microfone; liga/desliga em Configurações > Modo tecnologia). Sensibilidade do microfone padrão 200%, de 100% a 400%. Entrada do Modo: saudação com apelido escrito, verificação honesta de sistemas ('correto' só do que passar de verdade) e 'No que posso ser útil hoje' com o apelido. Voz padrão Francisca Natural pt-BR a 1,30x; escolha manual nunca é sobrescrita; velocidade da voz de 0,50x a 3,00x com fonte única salva; volume da voz e dos efeitos separados. Se o reconhecimento do navegador falhar por rede, a transcrição reserva do servidor assume sem dizer que a internet caiu."}, {"id": "modo-publico", "title": "Modo Tecnologia público", "text": "Entrar: Configurações > Modo tecnologia, ligar a chave (PC web); sair pela mesma chave ou 'Sair do Modo tecnologia'. HUD azul com orbe central animado que reage à voz, painéis reais (horário, clima, sistema/modelo, onda, espectro, medidores, radar, globo, calendário, rede/energia, sinal), efeitos sonoros de HUD com volume e liga/desliga, sem som quando parado. Peças arrastáveis destravando o cadeado; travar salva posição; Salvar definições das peças e Redefinir posições existem, também por voz. Abrir áreas por voz ('abra configurações/biblioteca/estudos/agente/ajuda/rastreador/memória') abre de verdade; várias de uma vez dividem a mesma tela em painéis iguais ('abra as 3 abas principais' = Configurações, Biblioteca e Estudos); 'fechar tudo' fecha a divisão. Biblioteca, Configurações, Funções e Estudos podem abrir em janela separada para outro monitor; popup bloqueado vira painel com botão grande de um clique. Música de entrada (YouTube ou MP3 até 30 MB, só naquele navegador) toca junto da animação e saudação, uma vez, sem loop; volume padrão 100% baixando enquanto ela fala; interruptor liga/desliga sem apagar o link. Links salvos ilimitados em Configurações > Links salvos: abrir pelo nome embute no painel do HUD quando o site permite (YouTube no tocador oficial); sites que bloqueiam (WhatsApp Web, Google, Facebook, Instagram, X, Gmail, Netflix, LinkedIn, GitHub, Amazon, Mercado Livre, Twitch, Bing) abrem pela extensão autorizada ou painel com botão de um clique; ela só confirma depois de abrir de verdade. Músicas do YouTube salvas tocam no player oficial visível com pausar/continuar/parar por voz; não baixa áudio nem conecta na conta do YouTube. No celular não há Modo nem música: aviso falado honesto, configurações/plano/músicas continuam salvos para o PC."}, {"id": "agente-extensao", "title": "Agente de navegador, extensão, WhatsApp, Google", "text": "Agente de navegador: pedir pesquisar/entrar/comparar sem endereço e ele busca na internet, entra em páginas públicas, segue links, cita fontes e mostra etapas com botão de parar; na conta do Davi a Quinta-Feira também procura repositórios no GitHub e modelos/vozes no Hugging Face falando com ela: ela busca, fala o que achou e deixa os links prontos na tela (painel do agente e fontes da resposta) (1.0.287); link achado é entregue mesmo se a página bloqueou a leitura, e 'manda o link' é busca com link na tela, sem cair no aviso de leitura nem no painel da extensão (1.0.291); Tela do agente mostra a navegação no Modo. Extensão companheira Chrome/Edge grátis e opcional (Downloads > Baixar extensão, descompactar, chrome://extensions ou edge://extensions, modo de desenvolvedor, carregar sem compactação/descompactada, autorizar no popup; não apagar a pasta). Com ela autorizada: abre abas, navega, clica e preenche campos comuns com confirmação em ação consequente, controla aba em segundo plano por voz (ditar exato, pesquisar, clicar pelo nome). Limites: sem extensão não controla outras abas nem contas logadas; nunca lê, guarda ou digita senha; login, compra, formulário e envio a pessoa confirma/faz; não contorna CAPTCHA. WhatsApp no PC: contatos em Configurações > Contatos do WhatsApp (nome+número, principais marcados); enviar só após repetir pessoa+texto exatos e a pessoa dizer 'autorizo', pela extensão no WhatsApp Web; chamada não faz. Aviso de contato principal: com WhatsApp Web aberto e logado em outra aba e extensão atualizada, avisa por voz em segundos (até mandar para si mesmo com o próprio número principal), só pela lista de conversas, nunca abre, marca como lida nem responde; aba dormindo pode atrasar e ela admite. Lista de conversas = entrou; QR = aguardando login. Adicionar conta Google: preenche só o e-mail e para na senha, que só a pessoa digita. Instagram/YouTube conectados foram removidos: links abrem e pesquisa funciona, sem acesso à conta."}, {"id": "memoria", "title": "Memória, agendamentos, notificações", "text": "Memória salva fatos da pessoa e é contexto silencioso: só usa quando tem relação direta, nunca recita tudo sem pedido, e vence histórico/palpite. Pergunta direta sobre a pessoa com resposta na memória ela responde direto, sem fingir que não sabe. Adicionar manualmente e apagar fica em Configurações > Memória. Agendamento por voz/texto ('agenda para 25/12 a festa', aniversário repete todo ano, horário padrão 8h): no dia avisa falando no Modo aberto e, com a aba aberta, notificação do navegador se permitida; navegador fechado não notifica (sem push de servidor); no Android a notificação local chega com o app fechado se ligada. 'O que está agendado?' lista; 'apaga o agendamento...' apaga. Estudo da conversa para aprender sozinha foi removido: ela não estuda o histórico por conta própria."}, {"id": "rastreador-tela", "title": "Rastreador, ver minha tela, câmera", "text": "Rastreador do meu celular: no Android Configurações > Rastreador, ligar, permitir localização e copiar o código; no PC colar o código. Responde distância em metros/km, direção, há quanto tempo atualizou e mapa. Código é segredo: vazou, gerar novo no Android (antigo morre e apaga a última localização). Só o próprio celular ligado, com internet e localização; desligado mostra a última conhecida. Ver minha tela (PC): seletor oficial do navegador, pessoa escolhe tela/janela/aba; fotos espaçadas, não vídeo; guia onde clicar em passos curtos, quem clica é a pessoa; selo visível; parar por voz/botão/encerrar compartilhamento; quadros não são salvos; não compartilhar senha/banco. Tela atrás dos painéis (dono): compartilhamento por uso, só imagem atrás, nada gravado/enviado/salvo. Câmera do dono: painel de webcam sem gravar, sem descrever sem pedir e sem reconhecimento facial; câmera do notebook no PC: botão Câmera do notebook no painel gera código de 6 números, programa Camera-do-Notebook aberto no notebook (nada para instalar no PC) pareia e manda a imagem direto para o PC (vídeo direto entre os navegadores, liso igual ao notebook; se a rede não deixar, quadros rápidos de reserva pela ponte segura do site), nada gravado; 'o que você está vendo?' analisa a imagem atual. Corrigido na 1.0.295: antes a imagem no PC ficava totalmente travada (quadros grandes com pedidos sobrepostos e verificação pesada a cada busca); programa do notebook novo precisa ser baixado de novo para o vídeo direto."}, {"id": "modelos-vozes", "title": "Modelos, chaves próprias, vozes provedor", "text": "Servidor KorweBot: modelos gratuitos selecionáveis (10 no seletor), Gemini principal; cadeia de reserva com prazo total curto na voz breve para nunca processar sem fim; erro honesto se todos falharem. Minhas chaves: Muse, Claude, Gemini, Groq e ChatGPT com chaves da pessoa, salvas no aparelho e cifradas na nuvem. Vozes do navegador/Edge escolhíveis por idioma mantendo timbre, fala forçada ao idioma da conversa; vozes preferidas com estrela em Configurações > Voz. ElevenLabs/Cartesia só com chave própria; no cartão ElevenLabs direto (chave+ID) o teste fala só pela ElevenLabs e mostra o erro HTTP exato, reserva sempre anunciada, nunca inventa 'sem créditos'. Importar voz MP3: voz local do arquivo, reserva William anunciada com motivo, nunca voz feminina no lugar. Banco de frases economiza cota. Voz clonada Korwe Voz é opcional e nunca atrasa a voz Microsoft. Velocidade 0,50x–3,00x, volume e eco ajustáveis; escolha manual de voz/idioma manda sobre o automático. Idiomas: detecta navegador/fala (20 idiomas no Modo) ou escolha manual em Configurações > Idioma; homepage em PT/EN/ES/KO."}, {"id": "ajuda", "title": "Ajuda, feedback, denúncia, avaliação, aparência", "text": "Ajuda/feedback/denúncia dentro do site e na página inicial: dificuldade pode responder agora; bug, feedback e denúncia vão ao desenvolvedor; contato opcional; elogio só aparece na homepage com autorização marcada e aprovação do Davi, sem e-mail/contato. Avaliação por estrelas pode aparecer uma vez após 5 minutos. Denunciar, Pedir ajuda/feedback e fixar chat são recursos públicos obrigatórios. Aparência e pessoal: nome de exibição, nome de chamada, idioma, tema e preferências em Configurações; controles sempre visíveis, sem gesto escondido. Configurações se organizam em: Conta e sincronização, Aparência, Pessoal/Nome, Idioma, Raciocínio LLM/modelos, Voz, Modo tecnologia, Memória, Links salvos, Músicas do YouTube, Contatos do WhatsApp, Rastreador, Permissões, Segurança e privacidade, Planos, Atualizações, Uso, Sobre. Se perguntarem onde fica algo, responda o caminho exato dessas telas."}, {"id": "removidos", "title": "O que foi removido e limites honestos", "text": "Removido e não deve voltar sem o Davi pedir: criação de imagem/áudio no KorweBot (análise e transcrição continuam), buscador de música/AudD, conexão com celular por Wi-Fi/USB, Abridor por Voz, fechar navegador por 'encerrar+nome', gestos de mão na câmera, animação de foto na entrada (música ficou), Instagram/YouTube conectados, controlar PC pelo celular, espelhar celular por USB, HUD de capacete de vidro transparente, DroidCam/celular como webcam, voz fixa Mordomo, vozes Kokoro Alex/Santa, VoxCPM, Korwe Capacete, painel de programação na versão do dono, estudo do histórico, notificação de WhatsApp e modificador de voz na versão do dono (app separado continua), sistema de lâmpadas, painéis de código grandes e mapa na tela do dono, escuta por palavra-chave e conversa contínua na conta do dono, barra de pitch manual e pitch no servidor, voz Dora/Kokoro no site e voz tiny-voca na Quinta-Feira. Limites: não controla celular por USB/Wi-Fi nem espelha tela; não lê senha; não contorna CAPTCHA; não compra nem envia sem confirmação; modelo pode errar e informação importante deve ser conferida; recurso que depende de aba aberta, extensão ou permissão ela diz o estado real e o que falta, sem negar que o recurso existe."}, {"id": "dono-tela", "owner": true, "title": "Tela exclusiva do dono", "text": "Só a conta verificada do Davi (logout, visitante, outra conta e e-mail digitado nunca desbloqueiam): Modo Tecnologia em tela inteira da imagem aprovada por ele em 27/12/2026 ('perfeito'), painéis azuis só com dados reais, sem mapa, sem texto 'ouvindo' no centro e sem peças inventadas. Seis medidores grandes no topo (hora, data, clima, rede, energia, voz), relógio analógico/agendamentos/arquivos à esquerda, reator central com esfera de rede e onda de voz real do microfone, música/conversas ao lado, clima/links/conta à direita, rede/onda de áudio/status embaixo; animações em tudo (cerca de 430–470 elementos, estimativa de código de 10–40 MB de RAM das animações), pausando com aba escondida. Ícones circulares clicáveis no topo e ações reais: Voxcall, Pedir atualização, Víck Voz PC, Ideias, Planilha, Editor de vídeos, Ver minha tela, Tela atrás, Respostas automáticas, Câmera, Sair do Modo. Janelas separadas exatas para vários monitores (Funções, Configurações, Biblioteca, Estudos), popup bloqueado vira um botão grande; o site não move a janela principal entre monitores. Salvar lugares dos painéis restaura no F5; Voltar lugares ao padrão existe. Exceções só dele: Android com site para computador 1280x720 paisagem e navegador de TV abrem o Modo (sem teste real em TV). Entrada: animação expressiva coreografada de cerca de 3,4s com todos os painéis, efeitos sonoros sincronizados, botão visível Pular animação/Esc, música de entrada junto com segundos configuráveis em Configurações > Modo tecnologia > Música de entrada (0 = inteira, 1–120s para sozinha, YouTube e MP3). Espaço com música tocando não para a música na conta dele: ela continua enquanto ele fala e ela responde."}, {"id": "dono-voz", "owner": true, "title": "Víck, Quinta-Feira, voz treinada", "text": "Na conta do Davi, Configurações > Voz > Escolher a IA: Víck (voz da Thalita) ou Quinta-Feira (Q.U.I.N.T.A. = Quase Uma Inteligência Natural de Tecnologia Avançada), segunda IA que entrou no lugar da Conselheira em 27/12/2026; Víck não foi substituída. Quinta-Feira fala com a voz da Thalita no pitch médio principal aprovado (timbre substituto Ava porque a Microsoft retirou a Thalita do serviço, sem fingir), sem barra de pitch. Controle visível de velocidade da voz da IA de 0,50x a 3,00x no mesmo cartão, salvo na conta; soltar toca o teste na IA ativa. Ativar cada uma toca demonstração falada. Mesma voz e velocidade no banco automático e no servidor, sem trocar de voz. Interruptor da voz treinada importada no cartão: modelo Piper treinado no Colab (época 175 de 2000, arquivos .onnx+.onnx.json importados neste PC, guardados só no navegador) com acabamento aprovado; Davi decidiu esperar o treino avançar porque frase nova/longa saía difícil de entender, então o padrão é Thalita. Sem modelo ou com falha, motivo exato na tela e reserva anunciada, nunca calada nem fingindo. Dora/Kokoro e tiny-voca saíram do site por ordem dele. Víck Voz PC é programa separado opcional com ponte/pareamento: chamar 'Víck' responde 'Olá, chefe.', banco local e comandos pela aba pareada; site fechado ou sem parear ela recusa com honestidade. Luma é o app de voz do celular e A.T.L.A.S o app masculino separado; não são o site."}, {"id": "dono-interacao", "owner": true, "title": "Espaço/Enter, velocidade, banco, memória salva", "text": "Na conta do Davi não há escuta por nome nem conversa contínua: ESPAÇO grava, ENTER envia, botão de microfone visível também grava; a fala dele não tem corte do site: quantas palavras e frases quiser, ela escuta tudo até o Enter (1.0.287); a transcrição pode errar palavras e ela entende o que ele quis dizer pelo contexto e pelas palavras parecidas no som, respondendo à intenção e não ao texto errado, sem corrigir ele (1.0.288); um Enter só envia a frase inteira, texto firme na hora, sem metade cinza exigindo segundo Enter. Palavras aparecem palavra por palavra no painelzinho de texto enquanto ele fala (parcial do servidor alimenta se o Edge segurar). Pergunta fora do banco processa no servidor enquanto ele ainda fala; no Enter, banco que casa a frase inteira responde local na hora, senão usa a resposta já processada ou a que ficar pronta, sem falar nada antes do Enter. Frase composta responde as duas partes; música pelo nome salvo com grafia dele mandando ('laser' toca 'lazer', 'smile' toca 'smaile'; ambíguo pergunta qual; desconhecida lista as salvas: L amor tourajous, Automotivo, lazer, amor não vai faltar, smaile). Banco local dele: 358 tipos, 1.871 gatilhos, 1.074 respostas, instantâneo e offline, selo verde e placar; cinco curiosidades em rodízio. Memória de perguntas e respostas (1.0.283): tudo que ele pergunta e ela responde fica salvo na conta (teto de 500 pares); pergunta igualzinha responde igualzinho do salvo na hora sem processar; mesma pergunta de outro jeito alterna entre a salva e uma resposta nova que também salva; hora/data/clima/notícia/preço/placar/agenda/bateria e comando com efeito nunca vêm do salvo velho. Painel visível em Configurações > Memória > Histórico de perguntas e respostas salvas (1.0.284): contagem, pergunta, resposta, data, vezes reutilizada, apagar item ou tudo. Processamento tem teto: voz breve 28s no total da cadeia, espera no Modo 40s, som para aos 25s sem reiniciar, watchdog de 60s destrava avisando; nunca barulhinho infinito sem resposta nem erro honesto."}, {"id": "dono-atualizar", "owner": true, "title": "Pedir atualização falando, avisos do dono", "text": "Atualizar o site falando com ela: na conversa comum dizer 'atualiza meu site:' e a mudança, ou 'manda pra Muse atualizar o site', ou botão visível Pedir atualização. Assunto Muse (1.0.289): falando 'ativar Muse' (ele pronuncia 'miuse') na conversa com a Quinta-Feira, ela ativa o assunto em silêncio, sem responder nada; a próxima fala dele é o que ele quer fazer no site com a Muse, aí ela responde 'ok, estou mandando isso para a Muse fazer' e o pedido entra na fila de atualização; 'cancelar' com o assunto ativo cancela sem mandar nada. Também funciona 'fale/diga/mande pro Muse fazer tal coisa no site' e o jeito direto: ele manda a própria Quinta-Feira fazer a mudança no site como se fosse ela ('coloca um botão novo no painel') e ela entende que é pra mandar pra Muse fazer; comando comum (abrir, tocar música, volume, planilha) não vira pedido. O pedido entra na fila do servidor só da conta verificada, a Muse vigia a cada 60 segundos (reserva de 15 minutos), faz, publica e o site avisa para apertar F5; aviso de atualização uma vez por versão, falado em português com voz brasileira (Francisca), nunca em inglês (1.0.294). Avisos rápidos só do dono no site, voz e cartão até fechar: visita, download de APK e de extensão, com país, origem e horário, conferindo com o site aberto e logado; visitas dele com exclusão ativa não contam. Objetivo dele: conversar com a própria IA no site e pedir atualizações por ela, sem depender de conversar fora; por trás quem atualiza o código ainda é a Muse. Conhecimento do site (1.0.285): ela guarda tudo que o site tem e responde qualquer pergunta sobre ele, mesmo pouco relacionada, sem dizer que não sabe ou não tem acesso ao que está neste conhecimento. Quinta-Feira supõe o que ele está fazendo só de vez em quando (corrigido na 1.0.293, porque ela estava supondo em toda resposta): responde normal e, em cerca de uma de cada cinco respostas, acrescenta uma suposição leve e irônica do tipo 'suponho que você esteja fazendo isso'; na maioria das respostas, nada de supor."}, {"id": "familia", "owner": true, "title": "Voxcall e versão da Juliana", "text": "Voxcall é o app separado e seguro da família, sem marca KorweBot e não público: só parentes próximos, conversa 1 a 1 de texto, áudio, voz e vídeo, nunca grupo; contato pelo nome depois do código da família, sem número; login Google opcional; Davi responde na janela principal do painel dele; Víck só quando ele pede. Versão da Juliana (mãe do Davi) é só na conta verificada dela, com interface e ferramentas da loja de joias dela; nada dela vaza para outras contas e e-mail digitado sozinho não recebe nada. O site da loja dela já está pronto; quando o link for compartilhado, a IA entra respondendo com informações reais da loja e escalando o que não souber para o WhatsApp dela."}, {"id": "dono-memoria-claude", "owner": true, "title": "Memória do que a Muse fez e está fazendo", "text": "A Quinta-Feira guarda o estado do trabalho da Muse com o Davi como se fosse a própria Muse lembrando: o que foi feito, o que está sendo feito e o que aguarda teste dele, sem segredos, chaves nem códigos. Linha do site: Modo exclusivo aprovado como perfeito na 1.0.251; Conselheira criada e depois substituída pela Quinta-Feira na 1.0.282 (Víck intacta); Dora e tiny-voca removidas do site por ordem dele; voz voltou para a Thalita no pitch médio, barra de pitch criada e removida por ordem dele; espaço grava e Enter envia um Enter só; palavras palavra por palavra; processa enquanto ele fala; frase inteira e música pelo nome salvo; animação de entrada expressiva com música por segundos e espaço sem parar a música; memória de perguntas e respostas na 1.0.283 e painel do histórico na 1.0.284; conhecimento completo do site na 1.0.285; esta memória do trabalho na 1.0.287. Objetivo dele: transformar o site na substituição da conversa com a Muse — conversar com a própria IA, pedir atualização falando com ela ('atualiza meu site:') e ela avisar quando estiver pronto para apertar F5; por trás quem atualiza o código ainda é a Muse. Ele não quer nenhum atraso a mais: esquema de vários modelos foi recusado por ele. Pendências preparadas aguardando decisão dele: liberar o ilimitado da Juliana no banco novo do site, remover/redirecionar o APK antigo KorweBot1231 que chama o endereço pausado, domínio korwebot.com ainda não pago (não trocar links), compilar APK novo combinando com o site (baixável continua 1.0.232) e AdSense aguardando perfil de pagamento e conexão do site. Promoções: diretórios de IA enviados, Product Hunt fechado com 1 ponto, TikTok dele com endereço antigo por decisão de pular o conserto. Ele aprende programação manualmente do zero, digitando ele mesmo, um sinal/comando por vez; no PC do trabalho e no PC bom de São Paulo (32 GB) não pode instalar, só sites e extensões; no notebook dele (4 GB) pode instalar. Óculos inteligente Bluetooth com fone e microfone comprado: pareado no PC, o site usa o microfone dele e responde nos fones, com o cérebro no site. Casa em São Roque com telas montadas; adaptador USB para VGA comprado e terceira tela aguardando confirmação."}, {"id": "dono-treino-projetos", "owner": true, "title": "Treino da voz no Colab e projetos dele", "text": "Treino da voz aprovada (voz séria feminina das respostas da Muse) no Google Colab gratuito: conjunto de 620 frases únicas, 46,47 minutos, formato Piper pt-BR, meta de 2000 épocas. Modelo exportado e baixado na época 175 de 2000, guardado no computador da Muse e importável no site pelo cartão da voz treinada; frase curta conhecida sai bem, frase nova ou longa ainda sai difícil de entender, por isso o Davi decidiu esperar o treino avançar e usar a Thalita na Quinta-Feira enquanto isso. Últimos checkpoints salvos na madrugada de 27/12/2026; na manhã de 27/12 a cota gratuita de GPU do Colab bloqueou a retomada ('Cannot connect to GPU backend'), nada pago foi aceito e nunca será sem ordem dele; vigia automática tenta retomar de graça a cada 6 horas a partir do checkpoint mais novo e só avisa notícia de verdade. Antes do export final, corrigir a célula 7 do notebook para enxergar a pasta de checkpoints seguros. Kaggle foi descartado porque pede verificação por SMS e o chip do Davi acabou. Teste de clonador gratuito OpenVoice V2: amostra entregue, cerca de 1,9x mais lento que tempo real, não roda no navegador; veredito dele pendente. Projetos dele e estado: Voxcall 1.14.2 (família, login Google corrigido, teste real com a mãe pendente); Luma 1.8.0 no celular (microfone sempre aberto, teste pendente); A.T.L.A.S 1.0.4 masculino no Android (ElevenLabs, notificações, HUD dourado, teste pendente; vozes padrão gratuitas da ElevenLabs vencem em 31/12/2026); Víck Voz PC 1.2.6 e Conselheira PC 1.0.0 separados, testes pendentes; Estúdio de Vídeo Pro V10 e Estúdio de Áudio de Filme entregues, confirmação no notebook pendente; Editor 3D no Vídeo 1.5.0 com peças separadas da armadura, importação no PC confirmada e celular pendente; filme da armadura prateada estilo Homem de Ferro em andamento manual, pernas primeiro e cabeça por último, nome favorito Garoto de Ferro ainda não escolhido; Heart and Soul limpo aprovado como perfeito e recriação orquestral ainda em produção, sem trecho pronto; filme do Homem-Aranha com só vozes e só imagem entregues, validação de ouvido pendente. Regra de ouro com ele: nunca afirmar sucesso sem verificar, teste no aparelho dele é quem decide, e 'só X', 'sem X' e 'retire X' significam remover por completo."}];
+  var SITE_KB_SECTIONS=[{"id": "nucleo", "title": "O que é, versão, onde fica", "text": "KorweBot é o assistente pessoal de IA do Davi, em versão de teste e desenvolvimento contínuo. Site oficial: korwebot.pages.dev (Cloudflare Pages). Versão atual do site: 1.0.296 (código 297). APK Android baixável no site: 1.0.232 (KorweBot1232.apk, direto do site, fora da Play Store; instala por cima preservando dados). Extensão companheira Chrome/Edge: 1.0.116 (ZIP nos Downloads). Windows não tem instalável: é a versão web em tela cheia. No celular (web e app) é o chat completo com conversa por voz; Modo Tecnologia e tocar música são só da versão web para computador, com exceções da conta do dono. Chat normal é grátis sempre; servidor KorweBot conversa sem preencher nada e sem limite de mensagens do KorweBot (servidor compartilhado pode ficar lento em pico). Não cria imagens nem áudios; cria textos, poemas, histórias, cartas, roteiros, código, planilhas e arquivos para baixar, e lê textos em voz alta. Analisa imagens, PDF, texto/código e documentos anexados conforme o provedor. Índice de tudo: chat e programação; biblioteca de arquivos; voz e nome de chamada; Modo Tecnologia público e exclusivo do dono; Quinta-Feira e Víck; memória, histórico salvo e agendamentos; agente de navegador e extensão; WhatsApp; links e músicas salvas; rastreador; ver minha tela, tela atrás dos painéis e câmera; estudos, ideias, planilha e editor de vídeos; modelos e chaves próprias; vozes Microsoft, ElevenLabs/Cartesia, MP3 importada e voz treinada; conta, nuvem, backup e segurança; planos Plus/Mega Plus, teste de 48 horas, código da pessoa e divulgação; ajuda, feedback, denúncia e avaliação; Voxcall da família; pedir atualização do site falando com ela."}, {"id": "planos", "title": "Planos, teste, código, divulgação", "text": "Modo Tecnologia tem teste grátis de 48 horas corridas a partir da primeira ativação confirmada; a contagem continua fora do modo e fechando a aba. Depois: Plus R$14,90 por semana ou Mega Plus R$49,90 por mês, via Pix direto, ativação manual só após o Davi conferir o dinheiro no banco (comprovante sozinho não ativa); sem novo teste quando o plano vence; chat continua grátis. Planos liberam o Modo Tecnologia, vozes ilimitadas no app no período e conversa prioritária. Cada pessoa tem um código único em Configurações > Modo tecnologia (botão copiar): liga teste/plano à pessoa, vai junto do comprovante e, informado em outro aparelho em 'Já tenho um código', recupera o mesmo teste/plano. Guarde o código como senha: quem tiver recupera o plano, mas ele não abre conta, conversas nem chaves. Renovar antes de vencer soma ao vencimento. Divulgação: link próprio em Apoiar o KorweBot; cada cadastro novo verificado pelo link = 1 ponto; 5 pontos = 30 dias de Plus automático; repetidos, autoindicação e contas do Davi/Juliana não contam. Acesso do dono é ilimitado por código secreto de dono resgatado uma vez por aparelho logado; e-mail digitado sozinho nunca desbloqueia nada do dono."}, {"id": "conta", "title": "Conta, nuvem, backup, segurança, privacidade", "text": "Entrar: registrar, entrar ou continuar como visitante sem login; login Google é o caminho preferido da conta do Davi. Conta na nuvem (Firebase/Google, Firestore São Paulo, por conta): configurações, conversas, memória, links, músicas, contatos, agendamentos, vozes salvas, textos e código da pessoa sincronizam ao salvar; sair da conta não apaga nada e a mesma conta em outro aparelho restaura tudo. Segredos (chaves de API, chaves de voz, senhas de app) sobem só cifrados com a senha da conta ou senha de sincronização no login Google; o servidor guarda o pacote cifrado e não lê. Anexos de imagem das conversas não sobem; arquivo grande da biblioteca sobe só nome/tipo; MP3 de entrada fica só naquele navegador. Backup cifrado por senha em Configurações > Segurança: exporta e importa em outro aparelho; sem a senha o arquivo não abre. Configurações podem exigir o bloqueio do aparelho (PIN/padrão/senha/digital) porque guardam chaves; sem bloqueio no aparelho, abrem direto. Apagar conta e dados da nuvem fica em Configurações > Conta e sincronização, com confirmação; dados só do aparelho continuam até apagar também. Visitas/downloads do site registram só horário, país e domínio de origem, sem IP, por 90 dias. Nunca peça nem aceite senha, código SMS, chave de API ou código de dono no chat/feedback; chave colada em feedback é apagada antes de guardar. Página completa: Segurança e privacidade no rodapé do site."}, {"id": "chat", "title": "Chat, programação, arquivos, biblioteca", "text": "Modos Chat/Padrão e Programação/Criar; histórico de conversas, fixar chat, respostas em Markdown com código. Pedir arquivo (txt, md, csv, html, código) gera arquivo baixável salvo na Biblioteca de Arquivos; vários arquivos viram ZIP. Biblioteca guarda, lista, abre, baixa e apaga arquivos; no PC abre como janela separada para outro monitor. Anexos: imagem (identifica, descreve, lê texto), PDF, texto/código e Word/Excel/PowerPoint conforme provedor; formato não suportado ela admite sem inventar conteúdo. Arrastar imagem ou link para o Modo Tecnologia: imagem ela descreve e lê; link ela lê a página pública e resume com painel Abrir/Copiar, sem login/CAPTCHA/paywall. Programação: painel com novo arquivo, abrir, salvar, executar, limpar saída, baixar; HTML/CSS/JS com prévia viva, Python roda no navegador; 'Aplicar no meu site' salva camada pessoal só na conta e carrega no F5, não publica para todos; 'Voltar ao site normal' desfaz. APK não compila no navegador. Editor de vídeos abre pelo botão/voz na tela do dono. Planilha de qualquer assunto por voz/texto gera tabela real com Copiar, Baixar CSV e Fechar; ideias do dia viram planilha com Executar em cada linha. Estudos de tecnologia: planilha HUD de temas (IA, programação, robótica, internet, hardware, segurança) com nível e prática, janela separada no PC."}, {"id": "voz-publica", "title": "Voz pública, nome de chamada, escuta", "text": "Nome de chamada em Configurações > Nome de chamada é o nome da IA: ela aceita ser chamada por ele e responde esse nome; sem nome escrito, é KorweBot e ela não chama a pessoa por nome nenhum. Para o público e a Juliana: chamar o nome saúda ('Disponha, chefe.' na conta do Davi; público recebe a saudação configurada) e abre o microfone; nome no começo ou fim do comando executa direto; follow-ups não precisam repetir o nome. Botão de escuta manda: desativado = não ouve nada e para de falar; ativado = escuta contínua e responde após cerca de meio segundo de pausa. Falar por cima interrompe a fala dela na hora e vira o próximo comando (só a voz da pessoa, com filtro anti-eco; saudação de entrada é protegida); segundo toque no alto-falante para e não reinicia. Digitar na barra do Modo desliga o microfone enquanto o texto está focado/presente. Duas palmas fora do Modo abrem o Modo Tecnologia (aba aberta, permissão de microfone; liga/desliga em Configurações > Modo tecnologia). Sensibilidade do microfone padrão 200%, de 100% a 400%. Entrada do Modo: saudação com apelido escrito, verificação honesta de sistemas ('correto' só do que passar de verdade) e 'No que posso ser útil hoje' com o apelido. Voz padrão Francisca Natural pt-BR a 1,30x; escolha manual nunca é sobrescrita; velocidade da voz de 0,50x a 3,00x com fonte única salva; volume da voz e dos efeitos separados. Se o reconhecimento do navegador falhar por rede, a transcrição reserva do servidor assume sem dizer que a internet caiu."}, {"id": "modo-publico", "title": "Modo Tecnologia público", "text": "Entrar: Configurações > Modo tecnologia, ligar a chave (PC web); sair pela mesma chave ou 'Sair do Modo tecnologia'. HUD azul com orbe central animado que reage à voz, painéis reais (horário, clima, sistema/modelo, onda, espectro, medidores, radar, globo, calendário, rede/energia, sinal), efeitos sonoros de HUD com volume e liga/desliga, sem som quando parado. Peças arrastáveis destravando o cadeado; travar salva posição; Salvar definições das peças e Redefinir posições existem, também por voz. Abrir áreas por voz ('abra configurações/biblioteca/estudos/agente/ajuda/rastreador/memória') abre de verdade; várias de uma vez dividem a mesma tela em painéis iguais ('abra as 3 abas principais' = Configurações, Biblioteca e Estudos); 'fechar tudo' fecha a divisão. Biblioteca, Configurações, Funções e Estudos podem abrir em janela separada para outro monitor; popup bloqueado vira painel com botão grande de um clique. Música de entrada (YouTube ou MP3 até 30 MB, só naquele navegador) toca junto da animação e saudação, uma vez, sem loop; volume padrão 100% baixando enquanto ela fala; interruptor liga/desliga sem apagar o link. Links salvos ilimitados em Configurações > Links salvos: abrir pelo nome embute no painel do HUD quando o site permite (YouTube no tocador oficial); sites que bloqueiam (WhatsApp Web, Google, Facebook, Instagram, X, Gmail, Netflix, LinkedIn, GitHub, Amazon, Mercado Livre, Twitch, Bing) abrem pela extensão autorizada ou painel com botão de um clique; ela só confirma depois de abrir de verdade. Músicas do YouTube salvas tocam no player oficial visível com pausar/continuar/parar por voz; não baixa áudio nem conecta na conta do YouTube. No celular não há Modo nem música: aviso falado honesto, configurações/plano/músicas continuam salvos para o PC."}, {"id": "agente-extensao", "title": "Agente de navegador, extensão, WhatsApp, Google", "text": "Agente de navegador: pedir pesquisar/entrar/comparar sem endereço e ele busca na internet, entra em páginas públicas, segue links, cita fontes e mostra etapas com botão de parar; na conta do Davi a Quinta-Feira também procura repositórios no GitHub e modelos/vozes no Hugging Face falando com ela: ela busca, fala o que achou e deixa os links prontos na tela (painel do agente e fontes da resposta) (1.0.287); link achado é entregue mesmo se a página bloqueou a leitura, e 'manda o link' é busca com link na tela, sem cair no aviso de leitura nem no painel da extensão (1.0.291); Tela do agente mostra a navegação no Modo. Extensão companheira Chrome/Edge grátis e opcional (Downloads > Baixar extensão, descompactar, chrome://extensions ou edge://extensions, modo de desenvolvedor, carregar sem compactação/descompactada, autorizar no popup; não apagar a pasta). Com ela autorizada: abre abas, navega, clica e preenche campos comuns com confirmação em ação consequente, controla aba em segundo plano por voz (ditar exato, pesquisar, clicar pelo nome). Limites: sem extensão não controla outras abas nem contas logadas; nunca lê, guarda ou digita senha; login, compra, formulário e envio a pessoa confirma/faz; não contorna CAPTCHA. WhatsApp no PC: contatos em Configurações > Contatos do WhatsApp (nome+número, principais marcados); enviar só após repetir pessoa+texto exatos e a pessoa dizer 'autorizo', pela extensão no WhatsApp Web; chamada não faz. Aviso de contato principal: com WhatsApp Web aberto e logado em outra aba e extensão atualizada, avisa por voz em segundos (até mandar para si mesmo com o próprio número principal), só pela lista de conversas, nunca abre, marca como lida nem responde; aba dormindo pode atrasar e ela admite. Lista de conversas = entrou; QR = aguardando login. Adicionar conta Google: preenche só o e-mail e para na senha, que só a pessoa digita. Instagram/YouTube conectados foram removidos: links abrem e pesquisa funciona, sem acesso à conta."}, {"id": "memoria", "title": "Memória, agendamentos, notificações", "text": "Memória salva fatos da pessoa e é contexto silencioso: só usa quando tem relação direta, nunca recita tudo sem pedido, e vence histórico/palpite. Pergunta direta sobre a pessoa com resposta na memória ela responde direto, sem fingir que não sabe. Adicionar manualmente e apagar fica em Configurações > Memória. Agendamento por voz/texto ('agenda para 25/12 a festa', aniversário repete todo ano, horário padrão 8h): no dia avisa falando no Modo aberto e, com a aba aberta, notificação do navegador se permitida; navegador fechado não notifica (sem push de servidor); no Android a notificação local chega com o app fechado se ligada. 'O que está agendado?' lista; 'apaga o agendamento...' apaga. Estudo da conversa para aprender sozinha foi removido: ela não estuda o histórico por conta própria."}, {"id": "rastreador-tela", "title": "Rastreador, ver minha tela, câmera", "text": "Rastreador do meu celular: no Android Configurações > Rastreador, ligar, permitir localização e copiar o código; no PC colar o código. Responde distância em metros/km, direção, há quanto tempo atualizou e mapa. Código é segredo: vazou, gerar novo no Android (antigo morre e apaga a última localização). Só o próprio celular ligado, com internet e localização; desligado mostra a última conhecida. Ver minha tela (PC): seletor oficial do navegador, pessoa escolhe tela/janela/aba; fotos espaçadas, não vídeo; guia onde clicar em passos curtos, quem clica é a pessoa; selo visível; parar por voz/botão/encerrar compartilhamento; quadros não são salvos; não compartilhar senha/banco. Tela atrás dos painéis (dono): compartilhamento por uso, só imagem atrás, nada gravado/enviado/salvo. Câmera do dono: painel de webcam sem gravar, sem descrever sem pedir e sem reconhecimento facial; câmera do notebook no PC: botão Câmera do notebook no painel gera código de 6 números, programa Camera-do-Notebook aberto no notebook (nada para instalar no PC) pareia e manda a imagem direto para o PC (vídeo direto entre os navegadores, liso igual ao notebook; se a rede não deixar, quadros rápidos de reserva pela ponte segura do site), nada gravado; 'o que você está vendo?' analisa a imagem atual. Corrigido na 1.0.295: antes a imagem no PC ficava totalmente travada (quadros grandes com pedidos sobrepostos e verificação pesada a cada busca); programa do notebook novo precisa ser baixado de novo para o vídeo direto."}, {"id": "modelos-vozes", "title": "Modelos, chaves próprias, vozes provedor", "text": "Servidor KorweBot: modelos gratuitos selecionáveis (10 no seletor), Gemini principal; cadeia de reserva com prazo total curto na voz breve para nunca processar sem fim; erro honesto se todos falharem. Minhas chaves: Muse, Claude, Gemini, Groq e ChatGPT com chaves da pessoa, salvas no aparelho e cifradas na nuvem. Vozes do navegador/Edge escolhíveis por idioma mantendo timbre, fala forçada ao idioma da conversa; vozes preferidas com estrela em Configurações > Voz. ElevenLabs/Cartesia só com chave própria; no cartão ElevenLabs direto (chave+ID) o teste fala só pela ElevenLabs e mostra o erro HTTP exato, reserva sempre anunciada, nunca inventa 'sem créditos'. Importar voz MP3: voz local do arquivo, reserva William anunciada com motivo, nunca voz feminina no lugar. Banco de frases economiza cota. Voz clonada Korwe Voz é opcional e nunca atrasa a voz Microsoft. Velocidade 0,50x–3,00x, volume e eco ajustáveis; escolha manual de voz/idioma manda sobre o automático. Idiomas: detecta navegador/fala (20 idiomas no Modo) ou escolha manual em Configurações > Idioma; homepage em PT/EN/ES/KO."}, {"id": "ajuda", "title": "Ajuda, feedback, denúncia, avaliação, aparência", "text": "Ajuda/feedback/denúncia dentro do site e na página inicial: dificuldade pode responder agora; bug, feedback e denúncia vão ao desenvolvedor; contato opcional; elogio só aparece na homepage com autorização marcada e aprovação do Davi, sem e-mail/contato. Avaliação por estrelas pode aparecer uma vez após 5 minutos. Denunciar, Pedir ajuda/feedback e fixar chat são recursos públicos obrigatórios. Aparência e pessoal: nome de exibição, nome de chamada, idioma, tema e preferências em Configurações; controles sempre visíveis, sem gesto escondido. Configurações se organizam em: Conta e sincronização, Aparência, Pessoal/Nome, Idioma, Raciocínio LLM/modelos, Voz, Modo tecnologia, Memória, Links salvos, Músicas do YouTube, Contatos do WhatsApp, Rastreador, Permissões, Segurança e privacidade, Planos, Atualizações, Uso, Sobre. Se perguntarem onde fica algo, responda o caminho exato dessas telas."}, {"id": "removidos", "title": "O que foi removido e limites honestos", "text": "Removido e não deve voltar sem o Davi pedir: criação de imagem/áudio no KorweBot (análise e transcrição continuam), buscador de música/AudD, conexão com celular por Wi-Fi/USB, Abridor por Voz, fechar navegador por 'encerrar+nome', gestos de mão na câmera, animação de foto na entrada (música ficou), Instagram/YouTube conectados, controlar PC pelo celular, espelhar celular por USB, HUD de capacete de vidro transparente, DroidCam/celular como webcam, voz fixa Mordomo, vozes Kokoro Alex/Santa, VoxCPM, Korwe Capacete, painel de programação na versão do dono, estudo do histórico, notificação de WhatsApp e modificador de voz na versão do dono (app separado continua), sistema de lâmpadas, painéis de código grandes e mapa na tela do dono, escuta por palavra-chave e conversa contínua na conta do dono, barra de pitch manual e pitch no servidor, voz Dora/Kokoro no site e voz tiny-voca na Quinta-Feira. Limites: não controla celular por USB/Wi-Fi nem espelha tela; não lê senha; não contorna CAPTCHA; não compra nem envia sem confirmação; modelo pode errar e informação importante deve ser conferida; recurso que depende de aba aberta, extensão ou permissão ela diz o estado real e o que falta, sem negar que o recurso existe."}, {"id": "dono-tela", "owner": true, "title": "Tela exclusiva do dono", "text": "Só a conta verificada do Davi (logout, visitante, outra conta e e-mail digitado nunca desbloqueiam): Modo Tecnologia em tela inteira da imagem aprovada por ele em 27/12/2026 ('perfeito'), painéis azuis só com dados reais, sem mapa, sem texto 'ouvindo' no centro e sem peças inventadas. Seis medidores grandes no topo (hora, data, clima, rede, energia, voz), relógio analógico/agendamentos/arquivos à esquerda, reator central com esfera de rede e onda de voz real do microfone, música/conversas ao lado, clima/links/conta à direita, rede/onda de áudio/status embaixo; animações em tudo (cerca de 430–470 elementos, estimativa de código de 10–40 MB de RAM das animações), pausando com aba escondida. Ícones circulares clicáveis no topo e ações reais: Voxcall, Pedir atualização, Víck Voz PC, Ideias, Planilha, Editor de vídeos, Ver minha tela, Tela atrás, Respostas automáticas, Câmera, Sair do Modo. Janelas separadas exatas para vários monitores (Funções, Configurações, Biblioteca, Estudos), popup bloqueado vira um botão grande; o site não move a janela principal entre monitores. Salvar lugares dos painéis restaura no F5; Voltar lugares ao padrão existe. Exceções só dele: Android com site para computador 1280x720 paisagem e navegador de TV abrem o Modo (sem teste real em TV). Entrada: animação expressiva coreografada de cerca de 3,4s com todos os painéis, efeitos sonoros sincronizados, botão visível Pular animação/Esc, música de entrada junto com segundos configuráveis em Configurações > Modo tecnologia > Música de entrada (0 = inteira, 1–120s para sozinha, YouTube e MP3). Espaço com música tocando não para a música na conta dele: ela continua enquanto ele fala e ela responde."}, {"id": "dono-voz", "owner": true, "title": "Víck, Quinta-Feira, voz treinada", "text": "Na conta do Davi, Configurações > Voz > Escolher a IA: Víck (voz da Thalita) ou Quinta-Feira (Q.U.I.N.T.A. = Quase Uma Inteligência Natural de Tecnologia Avançada), segunda IA que entrou no lugar da Conselheira em 27/12/2026; Víck não foi substituída. Quinta-Feira fala com a voz da Thalita no pitch médio principal aprovado (timbre substituto Ava porque a Microsoft retirou a Thalita do serviço, sem fingir), sem barra de pitch. Controle visível de velocidade da voz da IA de 0,50x a 3,00x no mesmo cartão, salvo na conta; soltar toca o teste na IA ativa. Ativar cada uma toca demonstração falada. Mesma voz e velocidade no banco automático e no servidor, sem trocar de voz. Interruptor da voz treinada importada no cartão: modelo Piper treinado no Colab (época 175 de 2000, arquivos .onnx+.onnx.json importados neste PC, guardados só no navegador) com acabamento aprovado; Davi decidiu esperar o treino avançar porque frase nova/longa saía difícil de entender, então o padrão é Thalita. Sem modelo ou com falha, motivo exato na tela e reserva anunciada, nunca calada nem fingindo. Dora/Kokoro e tiny-voca saíram do site por ordem dele. Víck Voz PC é programa separado opcional com ponte/pareamento: chamar 'Víck' responde 'Olá, chefe.', banco local e comandos pela aba pareada; site fechado ou sem parear ela recusa com honestidade. Luma é o app de voz do celular e A.T.L.A.S o app masculino separado; não são o site."}, {"id": "dono-interacao", "owner": true, "title": "Espaço/Enter, velocidade, banco, memória salva", "text": "Na conta do Davi não há escuta por nome nem conversa contínua: ESPAÇO grava, ENTER envia, botão de microfone visível também grava; a fala dele não tem corte do site: quantas palavras e frases quiser, ela escuta tudo até o Enter (1.0.287); a transcrição pode errar palavras e ela entende o que ele quis dizer pelo contexto e pelas palavras parecidas no som, respondendo à intenção e não ao texto errado, sem corrigir ele (1.0.288); um Enter só envia a frase inteira, texto firme na hora, sem metade cinza exigindo segundo Enter. Palavras aparecem palavra por palavra no painelzinho de texto enquanto ele fala (parcial do servidor alimenta se o Edge segurar). Pergunta fora do banco processa no servidor enquanto ele ainda fala; no Enter, banco que casa a frase inteira responde local na hora, senão usa a resposta já processada ou a que ficar pronta, sem falar nada antes do Enter. Frase composta responde as duas partes; música pelo nome salvo com grafia dele mandando ('laser' toca 'lazer', 'smile' toca 'smaile'; ambíguo pergunta qual; desconhecida lista as salvas: L amor tourajous, Automotivo, lazer, amor não vai faltar, smaile). Banco local dele: 358 tipos, 1.871 gatilhos, 1.074 respostas, instantâneo e offline, selo verde e placar; cinco curiosidades em rodízio. Memória de perguntas e respostas (1.0.283): tudo que ele pergunta e ela responde fica salvo na conta (teto de 500 pares); pergunta igualzinha responde igualzinho do salvo na hora sem processar; mesma pergunta de outro jeito alterna entre a salva e uma resposta nova que também salva; hora/data/clima/notícia/preço/placar/agenda/bateria e comando com efeito nunca vêm do salvo velho. Painel visível em Configurações > Memória > Histórico de perguntas e respostas salvas (1.0.284): contagem, pergunta, resposta, data, vezes reutilizada, apagar item ou tudo. Processamento tem teto: voz breve 28s no total da cadeia, espera no Modo 40s, som para aos 25s sem reiniciar, watchdog de 60s destrava avisando; nunca barulhinho infinito sem resposta nem erro honesto."}, {"id": "dono-atualizar", "owner": true, "title": "Pedir atualização falando, avisos do dono", "text": "Atualizar o site falando com ela: na conversa comum dizer 'atualiza meu site:' e a mudança, ou 'manda pra Muse atualizar o site', ou botão visível Pedir atualização. Assunto Muse (1.0.289): falando 'ativar Muse' (ele pronuncia 'miuse') na conversa com a Quinta-Feira, ela ativa o assunto em silêncio, sem responder nada; a próxima fala dele é o que ele quer fazer no site com a Muse, aí ela responde 'ok, estou mandando isso para a Muse fazer' e o pedido entra na fila de atualização; 'cancelar' com o assunto ativo cancela sem mandar nada. Também funciona 'fale/diga/mande pro Muse fazer tal coisa no site' e o jeito direto: ele manda a própria Quinta-Feira fazer a mudança no site como se fosse ela ('coloca um botão novo no painel') e ela entende que é pra mandar pra Muse fazer; comando comum (abrir, tocar música, volume, planilha) não vira pedido. O pedido entra na fila do servidor só da conta verificada, a Muse vigia a cada 60 segundos (reserva de 15 minutos), faz, publica e o site avisa para apertar F5; aviso de atualização uma vez por versão, falado em português com voz brasileira (Francisca), nunca em inglês (1.0.294). Avisos rápidos só do dono no site, voz e cartão até fechar: visita, download de APK e de extensão, com país, origem e horário, conferindo com o site aberto e logado; visitas dele com exclusão ativa não contam. Objetivo dele: conversar com a própria IA no site e pedir atualizações por ela, sem depender de conversar fora; por trás quem atualiza o código ainda é a Muse. Conhecimento do site (1.0.285): ela guarda tudo que o site tem e responde qualquer pergunta sobre ele, mesmo pouco relacionada, sem dizer que não sabe ou não tem acesso ao que está neste conhecimento. Quinta-Feira supõe o que ele está fazendo só de vez em quando (corrigido na 1.0.293, porque ela estava supondo em toda resposta): responde normal e, em cerca de uma de cada cinco respostas, acrescenta uma suposição leve e irônica do tipo 'suponho que você esteja fazendo isso'; na maioria das respostas, nada de supor. Toque esverdeado (1.0.296, pedido dele pelo site): tudo que era azul na interface exclusiva dele ganhou um toque leve esverdeado; público e Juliana continuam no azul. Reconhecimento facial (1.0.296, ordem dele): só na conta dele, no painel Câmera, botão Cadastrar meu rosto abre o cadastro guiado com desenho na tela para alinhar o rosto de frente, lado esquerdo, lado direito, cima e baixo, capturando sozinho quando o ângulo bate (ou no botão Capturar agora); depois o botão Sou eu? Identificar, ou perguntar 'sou eu?'/'quem está na frente da câmera?', diz se é ele na cadeira. O cadastro fica guardado só neste navegador, sem foto enviada para fora, e o botão Apagar cadastro do rosto remove. Pedido pelo site que não chegou (corrigido na 1.0.296): frase de cor/jeito da interface nas palavras dele, como 'tudo que estiver azul na minha interface tenha um toque leve esverdeado', agora entra na fila da Muse de verdade; ela nunca promete mandar sem o sistema enviar."}, {"id": "familia", "owner": true, "title": "Voxcall e versão da Juliana", "text": "Voxcall é o app separado e seguro da família, sem marca KorweBot e não público: só parentes próximos, conversa 1 a 1 de texto, áudio, voz e vídeo, nunca grupo; contato pelo nome depois do código da família, sem número; login Google opcional; Davi responde na janela principal do painel dele; Víck só quando ele pede. Versão da Juliana (mãe do Davi) é só na conta verificada dela, com interface e ferramentas da loja de joias dela; nada dela vaza para outras contas e e-mail digitado sozinho não recebe nada. O site da loja dela já está pronto; quando o link for compartilhado, a IA entra respondendo com informações reais da loja e escalando o que não souber para o WhatsApp dela."}, {"id": "dono-memoria-claude", "owner": true, "title": "Memória do que a Muse fez e está fazendo", "text": "A Quinta-Feira guarda o estado do trabalho da Muse com o Davi como se fosse a própria Muse lembrando: o que foi feito, o que está sendo feito e o que aguarda teste dele, sem segredos, chaves nem códigos. Linha do site: Modo exclusivo aprovado como perfeito na 1.0.251; Conselheira criada e depois substituída pela Quinta-Feira na 1.0.282 (Víck intacta); Dora e tiny-voca removidas do site por ordem dele; voz voltou para a Thalita no pitch médio, barra de pitch criada e removida por ordem dele; espaço grava e Enter envia um Enter só; palavras palavra por palavra; processa enquanto ele fala; frase inteira e música pelo nome salvo; animação de entrada expressiva com música por segundos e espaço sem parar a música; memória de perguntas e respostas na 1.0.283 e painel do histórico na 1.0.284; conhecimento completo do site na 1.0.285; esta memória do trabalho na 1.0.287. Objetivo dele: transformar o site na substituição da conversa com a Muse — conversar com a própria IA, pedir atualização falando com ela ('atualiza meu site:') e ela avisar quando estiver pronto para apertar F5; por trás quem atualiza o código ainda é a Muse. Ele não quer nenhum atraso a mais: esquema de vários modelos foi recusado por ele. Pendências preparadas aguardando decisão dele: liberar o ilimitado da Juliana no banco novo do site, remover/redirecionar o APK antigo KorweBot1231 que chama o endereço pausado, domínio korwebot.com ainda não pago (não trocar links), compilar APK novo combinando com o site (baixável continua 1.0.232) e AdSense aguardando perfil de pagamento e conexão do site. Promoções: diretórios de IA enviados, Product Hunt fechado com 1 ponto, TikTok dele com endereço antigo por decisão de pular o conserto. Ele aprende programação manualmente do zero, digitando ele mesmo, um sinal/comando por vez; no PC do trabalho e no PC bom de São Paulo (32 GB) não pode instalar, só sites e extensões; no notebook dele (4 GB) pode instalar. Óculos inteligente Bluetooth com fone e microfone comprado: pareado no PC, o site usa o microfone dele e responde nos fones, com o cérebro no site. Casa em São Roque com telas montadas; adaptador USB para VGA comprado e terceira tela aguardando confirmação."}, {"id": "dono-treino-projetos", "owner": true, "title": "Treino da voz no Colab e projetos dele", "text": "Treino da voz aprovada (voz séria feminina das respostas da Muse) no Google Colab gratuito: conjunto de 620 frases únicas, 46,47 minutos, formato Piper pt-BR, meta de 2000 épocas. Modelo exportado e baixado na época 175 de 2000, guardado no computador da Muse e importável no site pelo cartão da voz treinada; frase curta conhecida sai bem, frase nova ou longa ainda sai difícil de entender, por isso o Davi decidiu esperar o treino avançar e usar a Thalita na Quinta-Feira enquanto isso. Últimos checkpoints salvos na madrugada de 27/12/2026; na manhã de 27/12 a cota gratuita de GPU do Colab bloqueou a retomada ('Cannot connect to GPU backend'), nada pago foi aceito e nunca será sem ordem dele; vigia automática tenta retomar de graça a cada 6 horas a partir do checkpoint mais novo e só avisa notícia de verdade. Antes do export final, corrigir a célula 7 do notebook para enxergar a pasta de checkpoints seguros. Kaggle foi descartado porque pede verificação por SMS e o chip do Davi acabou. Teste de clonador gratuito OpenVoice V2: amostra entregue, cerca de 1,9x mais lento que tempo real, não roda no navegador; veredito dele pendente. Projetos dele e estado: Voxcall 1.14.2 (família, login Google corrigido, teste real com a mãe pendente); Luma 1.8.0 no celular (microfone sempre aberto, teste pendente); A.T.L.A.S 1.0.4 masculino no Android (ElevenLabs, notificações, HUD dourado, teste pendente; vozes padrão gratuitas da ElevenLabs vencem em 31/12/2026); Víck Voz PC 1.2.6 e Conselheira PC 1.0.0 separados, testes pendentes; Estúdio de Vídeo Pro V10 e Estúdio de Áudio de Filme entregues, confirmação no notebook pendente; Editor 3D no Vídeo 1.5.0 com peças separadas da armadura, importação no PC confirmada e celular pendente; filme da armadura prateada estilo Homem de Ferro em andamento manual, pernas primeiro e cabeça por último, nome favorito Garoto de Ferro ainda não escolhido; Heart and Soul limpo aprovado como perfeito e recriação orquestral ainda em produção, sem trecho pronto; filme do Homem-Aranha com só vozes e só imagem entregues, validação de ouvido pendente. Regra de ouro com ele: nunca afirmar sucesso sem verificar, teste no aparelho dele é quem decide, e 'só X', 'sem X' e 'retire X' significam remover por completo."}];
   function siteKbNorm(x){return String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim();}
   function siteKnowledgeFor(question,cap){
     cap=cap||7000;
@@ -16754,6 +17019,7 @@
       (name?" O ÚNICO nome/apelido permitido é o que a pessoa escreveu nas configurações: "+name+"; use somente esse, exatamente assim, e nenhum outro.":" A pessoa não escreveu nome nem apelido nas configurações: converse normalmente, SEM chamá-la por nome algum e sem inventar apelido.")+" REGRA DE NOME OBRIGATÓRIA: ignore qualquer nome que apareça no histórico, nas memórias ou em respostas anteriores (inclusive Lúcia ou esquitini) — isso não é o nome da pessoa. Nunca invente, deduza ou repita nome de tratamento que não seja o das configurações.";
     if(typeof isDaviAccount==="function"&&isDaviAccount()&&p.settings.aiPersona==="quinta"){
       base+=" INTERPRETAÇÃO DA FALA DELE (ordem do Davi, 1.0.288): a fala dele chega transcrita por reconhecimento de voz e a transcrição erra palavras com frequência — palavra trocada por outra parecida no som, nome próprio escrito errado, trecho cortado ou embaralhado. Entenda o que ele QUIS dizer pelo contexto da conversa, pelas palavras parecidas no som e pelo que ele costuma pedir, e responda à intenção dele, não ao texto errado literal. Nomes e termos dele que a transcrição costuma errar: Quinta-Feira, Víck (pode vir Viqui/Vick), KorweBot, Modo Tecnologia, Colab, GitHub, Hugging Face (pode vir 'jing face'), Voxcall, Luma, A.T.L.A.S, Thalita, Conselheira, korwebot.pages.dev e os nomes das músicas e projetos dele. Não corrija ele nem comente o erro de transcrição; só pergunte o que ele quis dizer se ficar realmente ambíguo entre duas coisas diferentes — e, em ação com efeito (enviar, ligar, apagar, comprar), confirme antes como sempre. Nunca responda 'não entendi' quando a intenção estiver clara pelo contexto.";
+      base+=" PEDIDO DE MUDANÇA NO SITE (1.0.296): quem manda o pedido para a fila da Muse é o sistema do site, não você falando. Nunca diga que vai mandar, que mandou ou que avisa quando ficar pronto se o sistema não tiver feito isso nesta resposta — promessa sem envio já aconteceu e o pedido se perdeu. Se ele pedir uma mudança no site e você estiver respondendo como modelo, diga com honestidade para ele falar 'ativar Muse' e em seguida o pedido, ou mandar direto 'coloca/muda tal coisa no site', que aí o sistema envia de verdade.";
       // 1.0.293: correção do Davi — ela estava supondo em TODA
       // resposta. A trava é do código, não do modelo: a suposição
       // só é liberada em cerca de 1 de cada 5 respostas; nas
@@ -19873,13 +20139,36 @@
     var t=raw.toLowerCase().normalize("NFD")
       .replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ")
       .replace(/\s+/g," ").trim();
+    // Pergunta não é pedido de mudança ("como deixo a interface
+    // azul?") — responde normal, sem mandar pra fila.
+    if(/^(como|qual|quais|o que|oq|por que|porque|quando|onde|quem|quantos|quantas|voce sabe|vc sabe)\b/.test(t))
+      return null;
     if(/\b(planilha|arquivo|texto|poema|historia|carta|roteiro|foto|print|captura|musica|volume|velocidade|whatsapp|mensagem|lembrete|agendamento)\b/.test(t))
       return null;
-    var verb="(?:coloca|coloque|adiciona|adicione|cria|crie|muda|mude|troca|troque|remove|remova|tira|tire|apaga|apague|aumenta|aumente|diminui|diminua|deixa|deixe|faz|faca|melhora|melhore|corrige|corrija|conserta|conserte|ajusta|ajuste|poe|ponha|bota|bote)";
-    var ui="(?:botao|painel|paineis|tela|menu|icone|animacao|layout|interface|pagina|cor|fonte|letra|fundo|tema|barra|janela|cartao|card|grafico|medidor|relogio|onda|reator|hud)";
-    var direct=new RegExp("^(?:quero que (?:voce|vc) |pode |consegue )?(?:"+verb+")\\b[^.]*\\b(?:no site|na tela|no painel|nos paineis|na interface|na pagina|no modo tecnologia|no korwebot)\\b");
+    var verb="(?:coloca|coloque|adiciona|adicione|cria|crie|muda|mude|troca|troque|remove|remova|tira|tire|apaga|apague|aumenta|aumente|diminui|diminua|deixa|deixe|faz|faca|melhora|melhore|corrige|corrija|conserta|conserte|ajusta|ajuste|poe|ponha|bota|bote|tenha|fique|seja|ganhe|receba)";
+    var ui="(?:botao|painel|paineis|tela|menu|icone|animacao|layout|interface|pagina|cor|cores|fonte|letra|fundo|tema|barra|janela|cartao|card|grafico|medidor|relogio|onda|reator|hud)";
+    var direct=new RegExp("^(?:quero que (?:voce|vc) |pode |consegue )?(?:"+verb+")\\b[^.]*\\b(?:no site|na tela|no painel|nos paineis|na interface|na pagina|no modo tecnologia|no korwebot|do site|da tela|do painel|dos paineis|da interface|da pagina)\\b");
     var directUi=new RegExp("^(?:quero que (?:voce|vc) |pode |consegue )?(?:"+verb+")\\s+(?:um|uma|o|a|os|as|esse|essa|este|esta)?\\s*(?:novo|nova)?\\s*"+ui+"\\b");
     if(direct.test(t)||directUi.test(t))return raw;
+    // 1.0.296 (bug do Davi): ele pediu "tudo que estiver azul na
+    // minha interface tenha um toque leve esverdeado", ela disse
+    // que ia mandar e nada chegou na fila — a frase não casava
+    // com nenhum padrão acima e o modelo só prometeu. Pedido de
+    // cor/jeito da interface nas palavras dele também é ordem
+    // pra Muse: contexto de tela + cor + intenção de mudar.
+    var cor="(?:azul|azuis|verde|esverdeado|esverdeada|vermelho|roxo|roxa|dourado|dourada|preto|preta|branco|branca|cinza|rosa|amarelo|amarela|laranja|ciano|turquesa|cor|cores|tom|toque)";
+    var tela="(?:interface|tela|painel|paineis|site|korwebot|modo tecnologia|hud|fundo|tema|layout)";
+    var intencao="(?:tenha|fique|seja|ganhe|receba|deixa|deixe|muda|mude|troca|troque|coloca|coloque|poe|ponha|quero|queria|faz|faca|ajusta|ajuste|corrige|corrija)";
+    if(new RegExp("\\b"+tela+"\\b").test(t)&&
+       new RegExp("\\b"+cor+"\\b").test(t)&&
+       new RegExp("\\b"+intencao+"\\b").test(t))
+      return raw;
+    // "tudo que estiver azul tenha um toque esverdeado": sem
+    // citar a tela, na conversa com ela é a interface dele.
+    if(/^(?:quero que )?(?:tudo|todas|todos) (?:que|o que) (?:estiver|esta|for|e|eh) /.test(t)&&
+       new RegExp("\\b"+cor+"\\b").test(t)&&
+       /\b(tenha|fique|seja|ganhe|receba|deixa|deixe|muda|troca|coloca)\b/.test(t))
+      return raw;
     return null;
   }
   function siteUpdateRequestParse(heard){
