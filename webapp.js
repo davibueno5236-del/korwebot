@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.265", WEB_VERSION_CODE = 266;
+  var WEB_VERSION = "1.0.266", WEB_VERSION_CODE = 267;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -1174,16 +1174,19 @@
           toast("Sua música de entrada MP3 (“"+meta.name+"”) está guardada em outro computador. Importe o arquivo aqui em Configurações > Modo tecnologia > Música de entrada.");
           return;
         }
-        playEntryMp3(rec,{entrance:true,volume:techEntryMp3Volume()});
+        if(playEntryMp3(rec,{entrance:true,volume:techEntryMp3Volume()}))
+          scheduleTechEntryDurationStop();
       });
       return true;
     }
     var music=techEntryMusic();
     if(!music)return false;
-    playYoutubeMusic(music,{entrance:true,volume:techEntryMusicVolume()});
+    if(playYoutubeMusic(music,{entrance:true,volume:techEntryMusicVolume()}))
+      scheduleTechEntryDurationStop();
     return true;
   }
   function stopTechEntryMusic(){
+    cancelTechEntryDuration();
     techEntryDelayPending=false;
     if(ytPlayer&&ytPlayer.entrance)closeYoutubePlayer(true);
     if(entryMp3Player&&entryMp3Player.entrance)closeEntryMp3Player(true);
@@ -1198,6 +1201,30 @@
   function techEntryDelaySec(){
     var p=profile(),v=p?Number(p.settings.techEntryDelaySec):0;
     return isFinite(v)?Math.max(0,Math.min(30,Math.round(v))):0;
+  }
+  // 1.0.266 (pedido do Davi): quantos segundos a música de
+  // entrada toca. 0 = música inteira, como sempre foi. Vale para
+  // YouTube e MP3; ao acabar o tempo ela para sozinha, sem travar
+  // a entrada se a música falhar.
+  function techEntryMusicDurationSec(){
+    var p=profile(),v=p?Number(p.settings.techEntryMusicDurationSec):0;
+    return isFinite(v)?Math.max(0,Math.min(600,Math.round(v))):0;
+  }
+  var techEntryDurationTimer=null;
+  function cancelTechEntryDuration(){
+    if(techEntryDurationTimer){clearTimeout(techEntryDurationTimer);
+      techEntryDurationTimer=null;}
+  }
+  function scheduleTechEntryDurationStop(){
+    cancelTechEntryDuration();
+    var sec=techEntryMusicDurationSec();
+    if(sec<=0)return 0;
+    techEntryDurationTimer=setTimeout(function(){
+      techEntryDurationTimer=null;
+      if(ytPlayer&&ytPlayer.entrance)closeYoutubePlayer(true);
+      if(entryMp3Player&&entryMp3Player.entrance)closeEntryMp3Player(true);
+    },sec*1000);
+    return sec;
   }
   function cancelTechEntryDelay(){
     if(techEntryDelayTimer){clearTimeout(techEntryDelayTimer);
@@ -2897,7 +2924,7 @@
 
   function defaultProfile(){
     var keys={},models={};Object.keys(PROVIDERS).forEach(function(p){keys[p]="";models[p]=PROVIDERS[p].model;});
-    return{settings:{displayName:"",displayNameExplicit:false,nameFix1075:false,usageMode:"server",serverModel:"gemini-3.5-flash-lite",deviceId:secureId(),serverRemaining:null,serverPlan:"free",serverLimit:20,provider:"claude",keys:keys,models:models,theme:"dark",techMode:false,techLite:false,clapOpenTech:true,clapMicAsked:false,techEntryMusic:null,techEntryMusicEnabled:true,techEntryMusicVolume:100,techEntryMusicVolumeExplicit:false,techEntryMusicSource:"youtube",techEntryMp3:null,techEntryMp3Volume:100,techEntryMp3StartSec:0,techEntryDelaySec:0,techEntryPhrase:true,techEntryCount:0,techEntryCheck:true,autoLanguage:true,detectedSpeechLang:"",whatsappSend:false,whatsappAlertsEnabled:false,whatsappAlertsRead:false,ownerVisualMode:"panels",ownerScreenBgOnEntry:true,techSfx:true,techSfxVolume:85,techLayout:{},techLayoutLocked:true,language:"system",languageExplicit:false,
+    return{settings:{displayName:"",displayNameExplicit:false,nameFix1075:false,usageMode:"server",serverModel:"gemini-3.5-flash-lite",deviceId:secureId(),serverRemaining:null,serverPlan:"free",serverLimit:20,provider:"claude",keys:keys,models:models,theme:"dark",techMode:false,techLite:false,clapOpenTech:true,clapMicAsked:false,techEntryMusic:null,techEntryMusicEnabled:true,techEntryMusicVolume:100,techEntryMusicVolumeExplicit:false,techEntryMusicSource:"youtube",techEntryMp3:null,techEntryMp3Volume:100,techEntryMp3StartSec:0,techEntryDelaySec:0,techEntryMusicDurationSec:0,techEntryPhrase:true,techEntryCount:0,techEntryCheck:true,autoLanguage:true,detectedSpeechLang:"",whatsappSend:false,whatsappAlertsEnabled:false,whatsappAlertsRead:false,ownerVisualMode:"panels",ownerScreenBgOnEntry:true,techSfx:true,techSfxVolume:85,techLayout:{},techLayoutLocked:true,language:"system",languageExplicit:false,
       voiceProvider:"ElevenLabs",voiceKeys:{ElevenLabs:"",Cartesia:"",KorweVoz:"",OpenRouterClonada:""},voices:[],activeVoiceId:"",wakeName:"",wakeListenerEnabled:true,listenEnabled:true,browserVoiceURI:"",browserVoiceName:"",browserVoiceLang:"",browserVoiceManual:false,browserVoiceRate:1.3,voiceVolume:100,micSensitivity:200,speakerOnly:false,speakerThreshold:72,speakerProfile:null,voiceEcho:true,voiceEchoLevel:35,importedVoice:false,importedVoiceName:"",importedVoiceLocal:true,ownerAutoAnswersEnabled:true,ownerAutoAnswers:[],ownerAutoAnswerCounts:{},ownerAutoStats:{bank:0,reserve:0},clonedVoiceId:"",clonedVoiceName:"",clonedVoiceSource:"api",trainedVoiceName:"",voiceSource:"browser",aiPersona:"vick",conselheiraTrainedVoice:false,favoriteBrowserVoices:[],favoriteSavedVoiceIds:[],browserVoiceRateSet:false,browserVoiceAutoMigrated:false,
       locationEnabled:false,gmailEmail:"",gmailToken:"",gmailAppEmail:""},
       conversations:[],activeId:null,mode:"chat",memories:[],files:[],events:[],scheduledEvents:[],savedLinks:[],youtubeMusics:[],whatsappContacts:[]};
@@ -3039,6 +3066,9 @@
       var delaySec=Number(p.settings.techEntryDelaySec);
       p.settings.techEntryDelaySec=isFinite(delaySec)?
         Math.max(0,Math.min(30,Math.round(delaySec))):0;
+      var durSec=Number(p.settings.techEntryMusicDurationSec);
+      p.settings.techEntryMusicDurationSec=isFinite(durSec)?
+        Math.max(0,Math.min(600,Math.round(durSec))):0;
       p.settings.autoLanguage=p.settings.autoLanguage!==false;
       if(typeof p.settings.detectedSpeechLang!=="string")p.settings.detectedSpeechLang="";
       var c=Number(p.settings.techEntryCount);
@@ -4211,8 +4241,9 @@
       },1600);
     }
     document.body.classList.remove("tech-booting");
-    document.body.classList.remove("ev-entering");
-    var boot=$("tech-boot");if(boot){boot.hidden=true;boot.classList.remove("on","ev-lite-boot");}
+    document.body.classList.remove("ev-entering","ev-boot-full");
+    var boot=$("tech-boot");if(boot){boot.hidden=true;boot.classList.remove("on","ev-lite-boot","ev-full-boot");}
+    var skipBtn=$("tech-boot-skip");if(skipBtn)skipBtn.hidden=true;
     if(techBootTimer){clearTimeout(techBootTimer);techBootTimer=null;}
     if(techBootRaf){cancelAnimationFrame(techBootRaf);techBootRaf=null;}
     var panel=$("tech-entry-check");if(panel)panel.remove();
@@ -4454,35 +4485,64 @@
     // Escuta de interrupção já durante a animação: dizer "parar" para tudo.
     setTechState("speaking","Falando…");
     if(typeof evVisible==="function"&&evVisible()){
-      // 1.0.212 (pedido do Davi): entrada leve só na versão dele,
-      // parecida com a do outro modo, sem travar o notebook fraco:
-      // painéis surgem só por opacidade, em sequência curta, com
-      // cantos, nome e barra simples. Sem anéis, núcleo, flash,
-      // varredura, blur, partículas, vídeo nem requestAnimationFrame.
-      // Depois de ~950 ms volta ao visual fixo leve de sempre e as
-      // posições salvas não são tocadas.
+      // 1.0.266 (pedido do Davi): animação de entrada de antes,
+      // completa, SOBRE a tela atual aprovada (1.0.251) — sem
+      // voltar ao Modo antigo nem trocar o visual: anéis, núcleo,
+      // flash, varredura, cantos, nome, barra e porcentagem por
+      // cima da tela dele, painéis materializando em ondas, com
+      // os efeitos sonoros de inicialização e botão visível para
+      // pular. Música de entrada toca junto (scheduleTechEntryMusic
+      // acima); se ela falhar, a entrada segue normal.
       document.body.classList.remove("tech-booting");
-      var oldBoot=$("tech-boot");
-      var reduceMotion=window.matchMedia&&
+      var evBoot=$("tech-boot");
+      var evReduce=window.matchMedia&&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if(techBootTimer){clearTimeout(techBootTimer);techBootTimer=null;}
-      document.body.classList.remove("ev-entering");
-      if(oldBoot&&!reduceMotion){
-        oldBoot.hidden=false;
-        oldBoot.classList.remove("on","ev-lite-boot");
-        void oldBoot.offsetWidth;
-        oldBoot.classList.add("on","ev-lite-boot");
-        document.body.classList.add("ev-entering");
-        techBootTimer=setTimeout(function(){
-          document.body.classList.remove("ev-entering");
-          oldBoot.hidden=true;oldBoot.classList.remove("on","ev-lite-boot");
-          techBootTimer=null;
-        },950);
-      }else if(oldBoot){
-        oldBoot.hidden=true;oldBoot.classList.remove("on","ev-lite-boot");
+      if(techBootRaf){cancelAnimationFrame(techBootRaf);techBootRaf=null;}
+      document.body.classList.remove("ev-entering","ev-boot-full");
+      if(!evBoot||evReduce){
+        if(evBoot){evBoot.hidden=true;
+          evBoot.classList.remove("on","ev-lite-boot","ev-full-boot");}
+        scheduleTechWelcome(350);
+        maybeAskEvScreenBgOnEntry();
+        return;
       }
-      scheduleTechWelcome(350);
-      maybeAskEvScreenBgOnEntry();
+      var evDur=window.innerWidth<=760?1900:2800;
+      evBoot.hidden=false;
+      evBoot.classList.remove("on","ev-lite-boot");
+      evBoot.classList.add("ev-full-boot");
+      void evBoot.offsetWidth;
+      evBoot.classList.add("on");
+      document.body.classList.add("ev-entering","ev-boot-full");
+      techSfxBoot();
+      scheduleTechWelcome(420);
+      var evPct=evBoot.querySelector(".tech-boot-pct");
+      var evBar=evBoot.querySelector(".tech-boot-bar i");
+      var evSkip=$("tech-boot-skip");
+      var evT0=performance.now();
+      var evDone=false;
+      function evFinish(){
+        if(evDone)return;evDone=true;
+        document.body.classList.remove("ev-entering","ev-boot-full");
+        evBoot.hidden=true;
+        evBoot.classList.remove("on","ev-full-boot");
+        if(evSkip)evSkip.hidden=true;
+        if(techBootRaf){cancelAnimationFrame(techBootRaf);techBootRaf=null;}
+        if(techBootTimer){clearTimeout(techBootTimer);techBootTimer=null;}
+        document.removeEventListener("keydown",evEsc,true);
+        maybeAskEvScreenBgOnEntry();
+      }
+      function evEsc(ev){if(ev.key==="Escape")evFinish();}
+      if(evSkip){evSkip.hidden=false;evSkip.onclick=function(){evFinish();};}
+      document.addEventListener("keydown",evEsc,true);
+      function evTick(now){
+        var p=Math.min(1,(now-evT0)/evDur);
+        if(evPct)evPct.textContent=Math.round(p*100)+"%";
+        if(evBar)evBar.style.width=(p*100)+"%";
+        if(p<1&&!evDone)techBootRaf=requestAnimationFrame(evTick);
+      }
+      techBootRaf=requestAnimationFrame(evTick);
+      techBootTimer=setTimeout(evFinish,evDur);
       return;
     }
     if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches){scheduleTechWelcome(350);return;}
@@ -8811,6 +8871,8 @@
         '<p class="hint">Escolha de onde vem a música de entrada: um link do YouTube ou um arquivo MP3 do seu computador. Sempre que entrar no Modo Tecnologia, ela toca ao mesmo tempo que a animação de entrada, os efeitos sonoros e a saudação — uma vez, sem repetir em loop, continua depois da entrada, baixa enquanto ela fala e para ao sair do modo. Pausar, continuar e parar funcionam por voz ou botão. Trocar a fonte não apaga a outra.</p>'+
         '<label class="field"><span><strong>Começar música depois de: <span id="tech-entry-delay-value">'+techEntryDelaySec()+' segundos</span></strong><br><span class="hint">0 = começa junto com a animação e a saudação, como sempre. Escolha de 0 a 30 segundos: a música de entrada começa nesse momento. Sair do modo ou dizer “parar tudo” antes cancela.</span></span>'+
         '<input type="range" id="tech-entry-delay" min="0" max="30" step="1" value="'+techEntryDelaySec()+'" aria-label="Segundos para começar a música de entrada"></label>'+
+        '<label class="field"><span><strong>Música de entrada toca por: <span id="tech-entry-duration-value">'+(techEntryMusicDurationSec()>0?techEntryMusicDurationSec()+" segundos":"música inteira")+'</span></strong><br><span class="hint">0 = toca a música inteira, como sempre. Escolha de 1 a 120 segundos e ela para sozinha depois desse tempo, sem travar a entrada. Vale para YouTube e MP3 e fica salvo na sua conta.</span></span>'+
+        '<input type="range" id="tech-entry-duration" min="0" max="120" step="1" value="'+Math.min(120,techEntryMusicDurationSec())+'" aria-label="Segundos que a música de entrada toca"></label>'+
         '<div class="field"><span>Fonte da música de entrada</span>'+
         '<label class="switch-row"><span class="grow"><strong>YouTube</strong><br><span class="hint">Link de uma música do YouTube, no player oficial visível no canto da tela.</span></span>'+
         '<input type="radio" name="tech-entry-music-source" id="tech-entry-source-youtube" value="youtube"'+(techEntryMusicSource()==="youtube"?" checked":"")+'></label>'+
@@ -8955,6 +9017,23 @@
           toast(pp.settings.techEntryDelaySec>0?
             "A música de entrada começa "+pp.settings.techEntryDelaySec+" segundos depois de entrar no Modo Tecnologia.":
             "A música começa junto com a animação e a saudação (0 segundos).");
+        };
+      })();
+      (function(){
+        var durInput=body.querySelector("#tech-entry-duration");
+        var durValue=body.querySelector("#tech-entry-duration-value");
+        if(durInput)durInput.oninput=function(){
+          var pp=profile();if(!pp)return;
+          pp.settings.techEntryMusicDurationSec=Math.max(0,Math.min(120,Math.round(Number(this.value)||0)));
+          if(durValue)durValue.textContent=pp.settings.techEntryMusicDurationSec>0?
+            pp.settings.techEntryMusicDurationSec+" segundos":"música inteira";
+          persist();
+        };
+        if(durInput)durInput.onchange=function(){
+          var pp=profile();if(!pp)return;
+          toast(pp.settings.techEntryMusicDurationSec>0?
+            "A música de entrada toca por "+pp.settings.techEntryMusicDurationSec+" segundos e para sozinha.":
+            "A música de entrada toca inteira (0 segundos).");
         };
       })();
       body.querySelector("#tech-entry-phrase-switch").onchange=function(){var pp=profile();if(!pp)return;pp.settings.techEntryPhrase=this.checked;persist();toast(this.checked?"Frase personalizada de entrada ligada.":"Frase personalizada de entrada desligada: fica só a saudação.");};
