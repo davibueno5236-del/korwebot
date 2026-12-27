@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.267", WEB_VERSION_CODE = 268;
+  var WEB_VERSION = "1.0.268", WEB_VERSION_CODE = 269;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -4003,6 +4003,18 @@
     techSfxTone(880,0.65,"sine",0.11,2.18,null,{pan:-0.2,wet:0.55,partials:[[1,1],[2.01,0.3],[3.98,0.1]]});
     techSfxTone(1318.5,0.75,"sine",0.12,2.32,null,{pan:0.2,wet:0.6,partials:[[1,1],[2.76,0.24],[5.4,0.08]]});
     techSfxTone(2093,0.7,"sine",0.075,2.46,3136,{wet:0.62,partials:[[1,1],[2.76,0.22],[5.4,0.07]]});
+    // 1.0.268: ondas extras sincronizadas com a coreografia da tela
+    // dele — medidores, laterais, direita, base e fechamento.
+    if(document.body.classList.contains("ev-boot-full")){
+      techSfxDataBurst(6,0.04,0.09,0.35);   // medidores em onda
+      techSfxNoise(0.55,0.05,0.55,500,5200,"bandpass",-0.5); // esquerda desliza
+      techSfxNoise(0.55,0.05,0.85,500,5200,"bandpass",0.5);  // direita desliza
+      techSfxTone(1568,0.5,"sine",0.08,1.45,null,{pan:-0.3,wet:0.55,partials:[[1,1],[2.76,0.22]]});
+      techSfxDataBurst(8,0.04,0.07,1.62);   // base sobe
+      techSfxTone(880,0.6,"sine",0.10,2.75,null,{pan:-0.2,wet:0.55,partials:[[1,1],[2.01,0.3]]});
+      techSfxTone(1318.5,0.7,"sine",0.11,2.9,null,{pan:0.2,wet:0.6,partials:[[1,1],[2.76,0.24]]});
+      techSfxTone(2637,0.8,"sine",0.07,3.05,3520,{wet:0.62,partials:[[1,1],[2.76,0.2]]});
+    }
   }
   function techSfxBoot(){
     if(!techSfxOn()||!techOn())return;
@@ -4531,7 +4543,7 @@
         maybeAskEvScreenBgOnEntry();
         return;
       }
-      var evDur=window.innerWidth<=760?1900:2800;
+      var evDur=window.innerWidth<=760?2200:3400; // 1.0.268 coreografia completa
       evBoot.hidden=false;
       evBoot.classList.remove("on","ev-lite-boot");
       evBoot.classList.add("ev-full-boot");

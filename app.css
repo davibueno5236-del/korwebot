@@ -4021,3 +4021,104 @@ body.ev-boot-full #ev-foto>section:nth-of-type(6){animation-delay:.9s!important}
   body.ev-boot-full .tech-boot.on .tech-boot-core,
   body.ev-boot-full .tech-boot.on .tech-boot-corner,
   body.ev-boot-full .tech-boot.on .tech-boot-label{animation-duration:1.9s!important}}
+
+/* 1.0.268 (pedido do Davi): entrada espontânea, expressiva e
+   profissional — TODOS os painéis da tela aprovada animam, cada um
+   com movimento próprio, em sequência coreografada: circuito se
+   desenhando, topo descendo, medidores estourando em onda, laterais
+   deslizando, reator acendendo com giro e brilho, direita entrando,
+   base subindo e rodapé fechando. Visual final idêntico ao aprovado:
+   tudo termina em transform/opacity neutros e a classe sai no fim. */
+@keyframes evBootCircuit{from{opacity:0}35%{opacity:1}to{opacity:1}}
+@keyframes evBootFromTop{0%{opacity:0;transform:translateY(-46px) scale(.94);filter:brightness(2.2)}
+  55%{opacity:1;filter:brightness(1.5)}100%{opacity:1;transform:none;filter:none}}
+@keyframes evBootGauge{0%{opacity:0;transform:translateY(-34px) scale(.55) rotate(-14deg);filter:brightness(2.6)}
+  60%{opacity:1;transform:translateY(4px) scale(1.07) rotate(2deg);filter:brightness(1.6)}
+  100%{opacity:1;transform:none;filter:none}}
+@keyframes evBootFromLeft{0%{opacity:0;transform:translateX(-90px) scale(.92);clip-path:inset(0 100% 0 0);filter:brightness(2)}
+  55%{opacity:1;clip-path:inset(0 0 0 0);filter:brightness(1.45)}
+  100%{opacity:1;transform:none;clip-path:inset(0 0 0 0);filter:none}}
+@keyframes evBootFromRight{0%{opacity:0;transform:translateX(90px) scale(.92);clip-path:inset(0 0 0 100%);filter:brightness(2)}
+  55%{opacity:1;clip-path:inset(0 0 0 0);filter:brightness(1.45)}
+  100%{opacity:1;transform:none;clip-path:inset(0 0 0 0);filter:none}}
+@keyframes evBootReactor{0%{opacity:0;transform:scale(.45) rotate(-26deg);filter:brightness(3.2) saturate(1.8)}
+  45%{opacity:1;transform:scale(1.06) rotate(4deg);filter:brightness(1.9)}
+  70%{transform:scale(.985) rotate(-1.5deg);filter:brightness(1.35)}
+  100%{opacity:1;transform:none;filter:none}}
+@keyframes evBootRise{0%{opacity:0;transform:translateY(64px) scale(.94);filter:brightness(2.1)}
+  60%{opacity:1;transform:translateY(-4px) scale(1.015);filter:brightness(1.4)}
+  100%{opacity:1;transform:none;filter:none}}
+@keyframes evBootPop{0%{opacity:0;transform:scale(.4);filter:brightness(2.8)}
+  65%{opacity:1;transform:scale(1.14);filter:brightness(1.6)}
+  100%{opacity:1;transform:none;filter:none}}
+@keyframes evBootGlowLine{0%{opacity:0;transform:scaleX(0)}55%{opacity:1}100%{opacity:1;transform:scaleX(1)}}
+body.ev-boot-full #ev-foto .ev-foto-circuit{animation:evBootCircuit 1.6s ease both!important}
+body.ev-boot-full #ev-foto .ev-foto-frame{animation:evBootCircuit 1.2s ease both!important}
+body.ev-boot-full #ev-foto>header,body.ev-boot-full #ev-foto>footer,
+body.ev-boot-full #ev-foto>main{animation:none!important}
+body.ev-boot-full .ev-approved-topbar>*{animation:evBootFromTop .85s cubic-bezier(.16,.84,.3,1) both!important}
+body.ev-boot-full .ev-approved-topbar>*:nth-child(2){animation-delay:.12s!important}
+body.ev-boot-full .ev-approved-topbar>*:nth-child(3){animation-delay:.24s!important}
+body.ev-boot-full .ev-approved-topbar>*:nth-child(4){animation-delay:.36s!important}
+body.ev-boot-full .ev-approved-shortcuts>*{animation:evBootPop .7s cubic-bezier(.2,1.4,.3,1) both!important}
+body.ev-boot-full .ev-approved-shortcuts>*:nth-child(2){animation-delay:.30s!important}
+body.ev-boot-full .ev-approved-shortcuts>*:nth-child(3){animation-delay:.38s!important}
+body.ev-boot-full .ev-approved-shortcuts>*:nth-child(4){animation-delay:.46s!important}
+body.ev-boot-full .ev-approved-shortcuts>*:nth-child(5){animation-delay:.54s!important}
+body.ev-boot-full .ev-approved-shortcuts>*:nth-child(6){animation-delay:.62s!important}
+body.ev-boot-full .ev-approved-shortcuts>*:nth-child(7){animation-delay:.70s!important}
+body.ev-boot-full .ev-approved-shortcuts>*:nth-child(8){animation-delay:.78s!important}
+body.ev-boot-full .ev-approved-shortcuts>*:nth-child(9){animation-delay:.86s!important}
+body.ev-boot-full .ev-approved-gauges>*{animation:evBootGauge 1s cubic-bezier(.2,1.25,.3,1) both!important}
+body.ev-boot-full .ev-approved-gauges>*:nth-child(1){animation-delay:.35s!important}
+body.ev-boot-full .ev-approved-gauges>*:nth-child(2){animation-delay:.48s!important}
+body.ev-boot-full .ev-approved-gauges>*:nth-child(3){animation-delay:.61s!important}
+body.ev-boot-full .ev-approved-gauges>*:nth-child(4){animation-delay:.74s!important}
+body.ev-boot-full .ev-approved-gauges>*:nth-child(5){animation-delay:.87s!important}
+body.ev-boot-full .ev-approved-gauges>*:nth-child(6){animation-delay:1s!important}
+body.ev-boot-full .ev-approved-left>*{animation:evBootFromLeft 1.05s cubic-bezier(.16,.84,.3,1) both!important}
+body.ev-boot-full .ev-approved-left>*:nth-child(1){animation-delay:.55s!important}
+body.ev-boot-full .ev-approved-left>*:nth-child(2){animation-delay:.78s!important}
+body.ev-boot-full .ev-approved-left>*:nth-child(3){animation-delay:1.01s!important}
+body.ev-boot-full .ev-approved-midleft>*{animation:evBootPop 1s cubic-bezier(.2,1.3,.3,1) both!important}
+body.ev-boot-full .ev-approved-midleft>*:nth-child(1){animation-delay:.95s!important}
+body.ev-boot-full .ev-approved-midleft>*:nth-child(2){animation-delay:1.18s!important}
+body.ev-boot-full .ev-approved-reactor{animation:evBootReactor 1.7s cubic-bezier(.16,.84,.3,1) .25s both!important}
+body.ev-boot-full .ev-approved-center-copy{animation:evBootRise 1s cubic-bezier(.16,.84,.3,1) 1.15s both!important}
+body.ev-boot-full .ev-approved-mainright>*{animation:evBootFromRight 1.05s cubic-bezier(.16,.84,.3,1) both!important}
+body.ev-boot-full .ev-approved-mainright>*:nth-child(1){animation-delay:.7s!important}
+body.ev-boot-full .ev-approved-mainright>*:nth-child(2){animation-delay:.95s!important}
+body.ev-boot-full .ev-approved-farright>*{animation:evBootFromRight 1.05s cubic-bezier(.16,.84,.3,1) both!important}
+body.ev-boot-full .ev-approved-farright>*:nth-child(1){animation-delay:.9s!important}
+body.ev-boot-full .ev-approved-farright>*:nth-child(2){animation-delay:1.12s!important}
+body.ev-boot-full .ev-approved-farright>*:nth-child(3){animation-delay:1.34s!important}
+body.ev-boot-full .ev-approved-bottom>*{animation:evBootRise 1.05s cubic-bezier(.16,.84,.3,1) both!important}
+body.ev-boot-full .ev-approved-bottom>*:nth-child(1){animation-delay:1.45s!important}
+body.ev-boot-full .ev-approved-bottom>*:nth-child(2){animation-delay:1.62s!important}
+body.ev-boot-full .ev-approved-bottom>*:nth-child(3){animation-delay:1.79s!important}
+body.ev-boot-full .ev-approved-panel-head i{transform-origin:left center;
+  animation:evBootGlowLine .8s cubic-bezier(.16,.84,.3,1) 1.5s both!important}
+body.ev-boot-full .ev-approved-footer>*{animation:evBootRise .85s cubic-bezier(.16,.84,.3,1) both!important}
+body.ev-boot-full .ev-approved-footer>*:nth-child(1){animation-delay:1.95s!important}
+body.ev-boot-full .ev-approved-footer>*:nth-child(2){animation-delay:2.08s!important}
+body.ev-boot-full .ev-approved-footer>*:nth-child(3){animation-delay:2.21s!important}
+body.ev-boot-full .ev-approved-actions>*{animation:evBootPop .65s cubic-bezier(.2,1.4,.3,1) both!important}
+body.ev-boot-full .ev-approved-actions>*:nth-child(2){animation-delay:2.16s!important}
+body.ev-boot-full .ev-approved-actions>*:nth-child(3){animation-delay:2.24s!important}
+body.ev-boot-full .ev-approved-actions>*:nth-child(4){animation-delay:2.32s!important}
+body.ev-boot-full .ev-approved-actions>*:nth-child(5){animation-delay:2.40s!important}
+body.ev-boot-full .ev-approved-actions>*:nth-child(6){animation-delay:2.48s!important}
+body.ev-boot-full .ev-approved-actions>*:nth-child(7){animation-delay:2.56s!important}
+body.ev-boot-full .ev-approved-actions>*:nth-child(8){animation-delay:2.64s!important}
+body.ev-boot-full .ev-approved-actions>*:nth-child(9){animation-delay:2.72s!important}
+body.ev-boot-full .ev-approved-actions>*:nth-child(10){animation-delay:2.80s!important}
+body.ev-boot-full .tech-boot.on .tech-boot-ring,
+body.ev-boot-full .tech-boot.on .tech-boot-core,
+body.ev-boot-full .tech-boot.on .tech-boot-corner,
+body.ev-boot-full .tech-boot.on .tech-boot-label{animation-duration:3.4s!important}
+body.ev-boot-full .tech-boot.on .tech-boot-scan{animation-duration:2.6s!important}
+@media(max-width:760px){
+  body.ev-boot-full .ev-approved-gauges>*,body.ev-boot-full .ev-approved-left>*,
+  body.ev-boot-full .ev-approved-mainright>*,body.ev-boot-full .ev-approved-farright>*,
+  body.ev-boot-full .ev-approved-bottom>*,body.ev-boot-full .ev-approved-reactor{
+    animation-duration:.75s!important}}
