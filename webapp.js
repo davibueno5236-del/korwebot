@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.239", WEB_VERSION_CODE = 240;
+  var WEB_VERSION = "1.0.240", WEB_VERSION_CODE = 241;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -4699,7 +4699,7 @@
   try{var savedEvVideoView=JSON.parse(localStorage.getItem("korwe_ev_video_view_v1")||"null");
     if(savedEvVideoView){evVideoZoomUser=Math.max(1,Math.min(3,Number(savedEvVideoView.zoom)||1));
       evVideoX=Number(savedEvVideoView.x)||0;evVideoY=Number(savedEvVideoView.y)||0;}}catch(e){}
-  var evLinesA=[],evLinesB=[],evTick=0,evWired=false;
+  var evWired=false;
   var evChildKind=childScreen.indexOf("ev-")===0?childScreen:"";
   var evChildAuthorized=false,evDetachedWins={},evDetachedTimer=null,evWaveHistory=[];
   var evChildAuthState="loading",evChildAuthTimer=null,evChildAuthAttempts=0,evSeenCommands={};
@@ -4737,7 +4737,6 @@
     if(typeof camStop==="function")camStop(false);
     if(typeof stopEvRobot==="function")stopEvRobot();
     evVisualAuthorized=false;julianaVisual=false;document.body.classList.remove("juliana-visual");try{window.__familiaDavi=false;}catch(e){}evChildAuthorized=false;evMapDataUrl="";evMapRef="";evMapPlace="";evIdentityKey="";
-    evLinesA=[];evLinesB=[];
     if(evTimer){clearInterval(evTimer);evTimer=null;}
     document.body.classList.remove("tech-ev","ev-phone-desktop","ev-pending");
     document.body.classList.toggle("ev-static",!!evChildKind);
@@ -5551,110 +5550,108 @@
   function syncEvStaticClass(){
     document.body.classList.toggle("ev-static",evStaticMode());
   }
-  function evCodeHtml(lines){
-    return lines.slice(-42).map(function(line,i){
-      var html=esc(line)
-        .replace(/(&quot;[^&]*?&quot;)/g,'<span class="s">$1</span>')
-        .replace(/\b(true|false|null|online|offline|ok|erro)\b/g,'<span class="n">$1</span>')
-        .replace(/^([a-zA-Z_][\w.]*)(?=\s*=|\()/,'<span class="f">$1</span>')
-        .replace(/^(#.*)$/,'<span class="c">$1</span>');
-      return '<span class="ln">'+String(i+1).padStart(3," ")+'</span>  '+html;
-    }).join("\n");
-  }
-  function evPush(list,line){
-    if(list[list.length-1]!==line)list.push(line);
-    if(list.length>90)list.splice(0,list.length-90);
-  }
-  function evRealLines(){
-    var p=profile();if(!p)return{a:[],b:[]};
+  // 1.0.240: painéis de código removidos da versão do Davi.
+  // No lugar, painéis HUD de anéis/núcleo (inspiração nas referências
+  // dele, estilo próprio azul, sem marca/personagem de terceiros),
+  // só com dados reais da sessão. Animação leve: anéis girando devagar
+  // e núcleo pulsando quando ela fala/escuta; pausa com aba escondida.
+  function evHudData(){
+    var p=profile();if(!p)return null;
     var s=p.settings,now=new Date(),signal=techSignalInfo();
     var cloud=null;try{cloud=window.KorweCloud&&KorweCloud.session?KorweCloud.session():null;}catch(e){}
     var cloudStatus="nuvem não configurada";
     try{if(window.KorweCloud&&KorweCloud.status)cloudStatus=KorweCloud.status().text||cloudStatus;}catch(e){}
-    var ext=($("tech-agent-ext")||{}).textContent||"extensão: estado ainda não verificado";
-    var weather=($("tech-weather")||{}).textContent||"clima: carregando";
-    var battery=($("tech-battery")||{}).textContent||"bateria: não informada pelo navegador";
-    var status=($("tech-status")||{}).textContent||"estado de voz não informado";
     var model=s.usageMode==="server"?s.serverModel:(s.provider+" / "+(s.models[s.provider]||"modelo não informado"));
+    var voice=s.browserVoiceName||(s.voices.find(function(v){return v.id===s.activeVoiceId;})||{}).name||"automática do navegador";
+    var speaking=!!((window.speechSynthesis&&speechSynthesis.speaking)||
+      (typeof globalSpeakDepth!=="undefined"&&globalSpeakDepth>0));
+    var listening=!!(document.body.classList.contains("mic-live")||
+      (s.wakeListenerEnabled&&(typeof wakeRec==="undefined"||!!wakeRec||!!wakeRestartTimer)));
     var next=null;
     (p.scheduledEvents||[]).forEach(function(ev){
       var dt=schedNextOccurrence(ev,now);
       if(dt&&(!next||dt<next.dt))next={title:ev.title,dt:dt};
     });
-    var a=[
-      "# estado real consultado nesta sessão",
-      'korwebot.versao = "'+WEB_VERSION+'"',
-      'servidor.modo = "'+(s.usageMode==="server"?"Servidor KorweBot":"Minhas chaves")+'"',
-      'modelo.ativo = "'+model+'"',
-      'plano.estado = "'+((techTrialState&&techTrialState.state)||"verificando")+'"',
-      'nuvem.conta = "'+(cloud&&cloud.email?cloud.email:"sem login na nuvem")+'"',
-      'nuvem.estado = "'+cloudStatus.replace(/"/g,"'")+'"',
-      'rede.estado = "'+signal.label+'"',
-      'rede.detalhe = "'+signal.detail.replace(/"/g,"'")+'"',
-      'extensao.estado = "'+ext.replace(/"/g,"'")+'"',
-      'biblioteca.arquivos = '+p.files.length,
-      'memoria.itens = '+p.memories.length,
-      'links_salvos.total = '+(p.savedLinks||[]).length,
-      'musicas_salvas.total = '+(p.youtubeMusics||[]).length,
-      'contatos_whatsapp.total = '+(p.whatsappContacts||[]).length,
-      'agendamentos.total = '+(p.scheduledEvents||[]).length,
-      'proximo_agendamento = '+(next?'"'+next.title.replace(/"/g,"'")+" · "+next.dt.toLocaleString(langTag())+'"':"null"),
-      'musica_entrada.ligada = '+(s.techEntryMusicEnabled!==false),
-      'musica_entrada.fonte = "'+techEntryMusicSource()+'"',
-      'desempenho.modo = "'+(s.techLite?"leve":"normal")+'"',
-      'pecas.salvas = '+Object.keys(s.techLayout||{}).length,
-      'pecas.travadas = '+(s.techLayoutLocked!==false),
-      'tela_fundo.estado = "'+(evScreenStream?("ligada: "+evScreenSurfaceLabel(evScreenSurface)+", imagem ao vivo só nesta aba"):"desligada")+'"'
+    return{p:p,s:s,now:now,signal:signal,cloud:cloud,cloudStatus:cloudStatus,
+      model:model,voice:voice,speaking:speaking,listening:listening,next:next,
+      weather:($("tech-weather")||{}).textContent||"clima: carregando",
+      battery:($("tech-battery")||{}).textContent||"bateria: não informada pelo navegador",
+      status:($("tech-status")||{}).textContent||"estado de voz não informado",
+      ext:($("tech-agent-ext")||{}).textContent||"extensão: estado ainda não verificado"};
+  }
+  function evHudRows(rows){
+    return '<div class="ev-hud-rows">'+rows.map(function(r){
+      return '<div class="ev-hud-row"><span>'+esc(r[0])+'</span><b>'+esc(String(r[1]))+'</b></div>';
+    }).join("")+'</div>';
+  }
+  function evHudRing(cls,center,sub){
+    return '<div class="ev-hud-ring '+cls+'" aria-hidden="true">'+
+      '<svg viewBox="0 0 200 200" focusable="false">'+
+      '<circle class="r-track" cx="100" cy="100" r="88"/>'+
+      '<g class="r-spin"><circle class="r-seg" cx="100" cy="100" r="88"/></g>'+
+      '<g class="r-spin-rev"><circle class="r-ticks" cx="100" cy="100" r="72"/></g>'+
+      '<circle class="r-inner" cx="100" cy="100" r="56"/>'+
+      '<g class="r-spin-slow"><circle class="r-dots" cx="100" cy="100" r="63"/></g>'+
+      '</svg><div class="ev-hud-core"><strong>'+esc(center)+'</strong><span>'+esc(sub)+'</span></div></div>';
+  }
+  function evHudHtmlA(d,tab){
+    var state=d.speaking?"FALANDO":(d.listening?"OUVINDO":"PRONTA");
+    var rows=tab==="1"?[
+      ["versão",WEB_VERSION],["modo",d.s.usageMode==="server"?"Servidor KorweBot":"Minhas chaves"],
+      ["modelo",d.model],["desempenho",d.s.techLite?"leve":"normal"],
+      ["conversas",d.p.conversations.length],["memórias",d.p.memories.length],
+      ["arquivos",d.p.files.length],["links salvos",(d.p.savedLinks||[]).length],
+      ["músicas salvas",(d.p.youtubeMusics||[]).length],
+      ["agendamentos",(d.p.scheduledEvents||[]).length],
+      ["próximo",d.next?(d.next.title+" · "+d.next.dt.toLocaleString(langTag())):"nenhum"],
+      ["peças travadas",d.s.techLayoutLocked!==false?"sim":"não"]
+    ]:[
+      ["versão",WEB_VERSION],["modelo",d.model],
+      ["plano",(techTrialState&&techTrialState.state)||"verificando"],
+      ["conta",d.cloud&&d.cloud.email?d.cloud.email:"sem login na nuvem"],
+      ["nuvem",d.cloudStatus],["rede",d.signal.label+" — "+d.signal.detail],
+      ["extensão",d.ext],["voz",d.voice],
+      ["nome de chamada",d.s.wakeName||"não definido"],
+      ["escuta do nome",d.s.wakeListenerEnabled?"ligada":"desligada"]
     ];
-    var voice=s.browserVoiceName||(s.voices.find(function(v){return v.id===s.activeVoiceId;})||{}).name||"automática do navegador";
-    var b=[
-      "# eventos e estado reais da sessão",
-      'sessao.hora = "'+now.toLocaleTimeString(langTag())+'"',
-      'sessao.data = "'+now.toLocaleDateString(langTag(),{weekday:"long",day:"2-digit",month:"long",year:"numeric"})+'"',
-      'sessao.fuso = "'+Intl.DateTimeFormat().resolvedOptions().timeZone+'"',
-      'assistente.nome_chamada = "'+(s.wakeName||"não definido")+'"',
-      'assistente.ouvindo_nome = '+(!!s.wakeListenerEnabled&&(typeof wakeRec==="undefined"||!!wakeRec||!!wakeRestartTimer)),
-      'voz.estado = "'+status.replace(/"/g,"'")+'"',
-      'voz.escolhida = "'+String(voice).replace(/"/g,"'")+'"',
-      'voz.velocidade = '+s.browserVoiceRate,
-      'voz.volume = '+s.voiceVolume,
-      'voz.eco = '+!!s.voiceEcho+" · nível "+s.voiceEchoLevel,
-      'conversas.total = '+p.conversations.length,
-      'clima.estado = "'+weather.replace(/"/g,"'")+'"',
-      'energia.estado = "'+battery.replace(/"/g,"'")+'"',
-      'verificacao_entrada.ligada = '+(s.techEntryCheck!==false),
-      'palmas.abrir_modo = '+(s.clapOpenTech!==false),
-      'efeitos_sonoros.ligados = '+(s.techSfx!==false),
-      'efeitos_sonoros.volume = '+(s.techSfxVolume==null?"não informado":s.techSfxVolume)
+    return evHudRing(d.speaking?"speaking":(d.listening?"listening":"idle"),
+      state,(d.s.wakeName||"KorweBot"))+evHudRows(rows);
+  }
+  function evHudHtmlB(d,tab){
+    var now=d.now;
+    var time=now.toLocaleTimeString(langTag(),{hour:"2-digit",minute:"2-digit"});
+    var sec=now.getSeconds()+now.getMilliseconds()/1000;
+    var rows=tab==="1"?[
+      ["clima",d.weather],["rede",d.signal.label+" — "+d.signal.detail],
+      ["navegador",navigator.onLine?"online":"offline"],["energia",d.battery],
+      ["fuso",Intl.DateTimeFormat().resolvedOptions().timeZone],
+      ["servidor","korwebot.pages.dev"],["versão",WEB_VERSION]
+    ]:[
+      ["data",now.toLocaleDateString(langTag(),{weekday:"long",day:"2-digit",month:"long",year:"numeric"})],
+      ["estado de voz",d.status],["voz escolhida",d.voice],
+      ["velocidade",d.s.browserVoiceRate+"×"],["volume",d.s.voiceVolume],
+      ["conversas",d.p.conversations.length],
+      ["música de entrada",d.s.techEntryMusicEnabled!==false?"ligada":"desligada"],
+      ["efeitos sonoros",d.s.techSfx!==false?"ligados":"desligados"]
     ];
-    return{a:a,b:b};
+    var html=evHudRing(d.speaking?"speaking":(d.listening?"listening":"idle"),
+      time,now.toLocaleDateString(langTag(),{weekday:"short",day:"2-digit",month:"short"}));
+    // anel dos segundos reais do relógio
+    var frac=(sec/60).toFixed(3);
+    html=html.replace('class="r-seg"','class="r-seg r-clock" style="stroke-dasharray:'+
+      (frac*553).toFixed(1)+' 553"');
+    return html+evHudRows(rows);
   }
   function renderEvVisual(appendEvent){
     if(!evRenderable()&&!(typeof evPending==="function"&&evPending()))return;
     var p=profile();if(!p)return;var s=p.settings;
     var model=s.usageMode==="server"?s.serverModel:(s.provider+" / "+(s.models[s.provider]||"modelo não informado"));
-    var real=evRealLines();
-    if(!evLinesA.length){evLinesA=real.a.slice();evLinesB=real.b.slice();}
-    else if(appendEvent){
-      evTick++;
-      var srcA=real.a[1+(evTick%(real.a.length-1))];
-      var srcB=real.b[1+(evTick%(real.b.length-1))];
-      evPush(evLinesA,"["+new Date().toLocaleTimeString(langTag())+"] "+srcA);
-      evPush(evLinesB,"["+new Date().toLocaleTimeString(langTag())+"] "+srcB);
-    }
-    var a=$("ev-code-a-body"),b=$("ev-code-b-body");
+    var d=evHudData();if(!d)return;
+    var a=$("ev-hud-a-body"),b=$("ev-hud-b-body");
     var tabA=($("ev-code-a")||{}).dataset?$("ev-code-a").dataset.evTab:"0";
     var tabB=($("ev-code-b")||{}).dataset?$("ev-code-b").dataset.evTab:"0";
-    var pathA=document.querySelector("#ev-code-a .ev-code-path"),pathB=document.querySelector("#ev-code-b .ev-code-path");
-    if(pathA)pathA.textContent=tabA==="1"?"korwebot / modo_tecnologia / estado_real":"korwebot / servidor / estado_real";
-    if(pathB)pathB.textContent=tabB==="1"?"korwebot / sistema / resumo_real":"korwebot / sessao / eventos_reais";
-    var modeLines=real.a.concat(real.b).filter(function(x){return /modo|desempenho|pecas|musica|voz|assistente|verificacao|palmas|efeitos|tela_fundo/.test(x);});
-    var sysLines=["# sistema real desta sessão",'korwebot.versao = "'+WEB_VERSION+'"',
-      'modo = "'+(s.usageMode==="server"?"Servidor KorweBot":"Minhas chaves")+'"',
-      'modelo.ativo = "'+model+'"','desempenho = "'+(s.techLite?"leve":"normal")+'"',
-      "conversas = "+p.conversations.length,"memorias = "+p.memories.length,"arquivos = "+p.files.length];
-    if(a){a.innerHTML=evCodeHtml(tabA==="1"?modeLines:evLinesA);a.scrollTop=a.scrollHeight;}
-    if(b){b.innerHTML=evCodeHtml(tabB==="1"?sysLines:evLinesB);b.scrollTop=b.scrollHeight;}
+    if(a)a.innerHTML=evHudHtmlA(d,tabA);
+    if(b)b.innerHTML=evHudHtmlB(d,tabB);
     var top=$("ev-top-status");
     if(top)top.textContent=!evVisualAuthorized?"verificando identidade… os painéis já estão com seus dados locais":
       (s.wakeName||"KorweBot")+" · "+(($("tech-status")||{}).textContent||"")+
@@ -7156,6 +7153,12 @@
     wireEvCodeEditor();
     if(typeof wireEvCamera==="function")wireEvCamera();
     if(evWired)return;evWired=true;
+    // 1.0.240: animação dos painéis HUD pausa com a aba escondida
+    // (leve no notebook de 4 GB, nunca trava a escuta).
+    document.addEventListener("visibilitychange",function(){
+      document.body.classList.toggle("ev-anim-paused",document.hidden);
+    });
+    document.body.classList.toggle("ev-anim-paused",document.hidden);
     var retryBtn=$("ev-child-retry");
     if(retryBtn)retryBtn.addEventListener("click",function(){evChildAuthAttempts=0;retryEvChildAuth();});
     var closeBtn=$("ev-child-status-close");
@@ -8128,10 +8131,10 @@
         if(box&&evVisualAuthorized&&!box.innerHTML){
           var pp=profile();
           box.innerHTML='<div class="card"><h3>Qual Modo Tecnologia usar (só na sua conta)</h3>'+
-          '<p class="hint">Escolha salva na sua conta. <strong>Primeiro modo normal</strong> é o HUD antigo, com bola, corpo e animações. <strong>Meu modo de painéis</strong> é o visual azul de painéis de código, sem as animações do primeiro modo: ao entrar, só os painéis surgem num plano separado. Outras contas não têm esta escolha nem o seu visual.</p>'+
+          '<p class="hint">Escolha salva na sua conta. <strong>Primeiro modo normal</strong> é o HUD antigo, com bola, corpo e animações. <strong>Meu modo de painéis</strong> é o visual azul de painéis HUD com anéis e núcleo: ao entrar, só os painéis surgem num plano separado. Outras contas não têm esta escolha nem o seu visual.</p>'+
           '<label class="switch-row"><span class="grow"><strong>Primeiro modo normal</strong><br><span class="hint">HUD antigo completo, com as animações dele.</span></span>'+
           '<input type="radio" name="owner-visual-mode" value="normal"'+(pp.settings.ownerVisualMode==="normal"?" checked":"")+'></label>'+
-          '<label class="switch-row"><span class="grow"><strong>Meu modo de painéis</strong><br><span class="hint">Painéis de código azuis, inicialização simples, sem bola nem corpo.</span></span>'+
+          '<label class="switch-row"><span class="grow"><strong>Meu modo de painéis</strong><br><span class="hint">Painéis HUD azuis com anéis e núcleo animados, sem bola nem corpo.</span></span>'+
           '<input type="radio" name="owner-visual-mode" value="panels"'+(pp.settings.ownerVisualMode!=="normal"?" checked":"")+'></label>'+
           '<label class="switch-row"><span class="grow"><strong>Pedir minha área de trabalho atrás dos painéis ao entrar</strong><br><span class="hint">Ao entrar no modo de painéis, abre logo o seletor do navegador para você escolher e autorizar a tela, janela ou aba. O navegador exige essa autorização toda vez e não deixa capturar sozinho. Se cancelar, entra com o fundo azul e um aviso claro. Nada é gravado, enviado ou salvo.</span></span>'+
           '<input type="checkbox" class="switch" id="owner-screen-bg-entry"'+(pp.settings.ownerScreenBgOnEntry!==false?" checked":"")+'></label></div>';

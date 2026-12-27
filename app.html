@@ -397,11 +397,10 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
           <button class="ev-mini" type="button" data-ev-window="ev-onda" aria-label="Abrir onda em janela separada">⧉</button></div>
         <canvas id="ev-wave-canvas" aria-label="Onda de áudio do microfone"></canvas><div class="ev-wave-level" id="ev-wave-level" hidden>nível do microfone: aguardando</div>
       </section>
-      <section class="ev-panel ev-code ev-code-a minimized" id="ev-code-a">
-        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">servidor.py</button><button type="button" class="ev-tab" aria-pressed="false">modo_tecnologia.js</button></span>
-          <button class="ev-mini" type="button" data-ev-window="ev-servidor" aria-label="Abrir servidor em janela separada">⧉</button><button class="ev-mini" type="button" data-ev-mini="ev-code-a" aria-label="Expandir ou minimizar painel do servidor">▢</button></div>
-        <div class="ev-code-path">korwebot / servidor / estado_real</div>
-        <pre class="ev-code-body" id="ev-code-a-body" aria-label="Registros reais do servidor"></pre>
+      <section class="ev-panel ev-hud ev-hud-a minimized" id="ev-code-a" aria-label="Núcleo e estado real do sistema">
+        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">núcleo</button><button type="button" class="ev-tab" aria-pressed="false">sistema</button></span>
+          <button class="ev-mini" type="button" data-ev-window="ev-servidor" aria-label="Abrir núcleo em janela separada">⧉</button><button class="ev-mini" type="button" data-ev-mini="ev-code-a" aria-label="Expandir ou minimizar painel do núcleo">▢</button></div>
+        <div class="ev-hud-body" id="ev-hud-a-body"></div>
       </section>
       <section class="ev-panel ev-map" id="ev-map-panel">
         <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" id="ev-map-tab" aria-pressed="true">mapa_local</button><button type="button" class="ev-tab" aria-pressed="false">ruas</button></span>
@@ -426,11 +425,10 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
           <div class="ev-map-info" id="ev-map-info">carregando mapa protegido…</div><div class="ev-map-streets" id="ev-map-streets" hidden><b>Ruas e pontos visíveis no mapa guardado</b><span>R. dos Lírios</span><span>R. Antônio Meleiro</span><span>Rua Ricieri Santucci</span><span>R. Ernesto Lima</span><span>R. Chad Kaid</span><span>R. Ernestino Mendes de Morais</span><span>R. Rotary Club</span><span>MOBSOLAR Energia Fotovoltaica</span><span>Euro Sports</span></div>
         </div>
       </section>
-      <section class="ev-panel ev-code ev-code-b minimized" id="ev-code-b">
-        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">sessao.log</button><button type="button" class="ev-tab" aria-pressed="false">sistema</button></span>
+      <section class="ev-panel ev-hud ev-hud-b minimized" id="ev-code-b" aria-label="Sessão, hora e estado real">
+        <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">sessão</button><button type="button" class="ev-tab" aria-pressed="false">ambiente</button></span>
           <button class="ev-mini" type="button" data-ev-window="ev-sessao" aria-label="Abrir sessão em janela separada">⧉</button><button class="ev-mini" type="button" data-ev-mini="ev-code-b" aria-label="Expandir ou minimizar painel da sessão">▢</button></div>
-        <div class="ev-code-path">korwebot / sessao / eventos_reais</div>
-        <pre class="ev-code-body" id="ev-code-b-body" aria-label="Registros reais da sessão"></pre>
+        <div class="ev-hud-body" id="ev-hud-b-body"></div>
       </section>
       <section class="ev-panel ev-functions" id="ev-functions">
         <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">funcoes</button><button type="button" class="ev-tab" aria-pressed="false">comandos</button></span><button class="ev-mini" type="button" data-ev-window="ev-funcoes" aria-label="Abrir funções em janela separada">⧉</button></div>
@@ -831,7 +829,7 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
 <script src="no-visit.js" defer></script>
 <script src="feedback.js" defer></script>
 <script src="cloud.js" defer></script>
-<script src="webapp.js?v=1.0.239" defer></script>
+<script src="webapp.js?v=1.0.240" defer></script>
 <script src="app-installed.js" defer></script>
 <script src="rating.js" defer></script>
 <script src="familia-davi.js?v=20261223e" defer></script>
