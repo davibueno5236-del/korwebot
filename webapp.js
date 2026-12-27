@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.281", WEB_VERSION_CODE = 282;
+  var WEB_VERSION = "1.0.282", WEB_VERSION_CODE = 283;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -877,7 +877,7 @@
   }
   function youtubeMusicCommand(text){
     var n=savedLinkKey(text)
-      .replace(/^(vick|conselheira|atlas|luma)\s+/,"");
+      .replace(/^(vick|quinta-feira|quinta|atlas|luma)\s+/,"");
     if(/^(pause|pausar|pausa)( a| o)? (musica|video|youtube)?$/.test(n)||
        /^(pause|pausar|pausa) a musica$/.test(n))return{action:"pause"};
     if(/^(continue|continuar|continua|retome|retomar)( a| o)? (musica|video|youtube)?$/.test(n))
@@ -2963,7 +2963,7 @@
   function defaultProfile(){
     var keys={},models={};Object.keys(PROVIDERS).forEach(function(p){keys[p]="";models[p]=PROVIDERS[p].model;});
     return{settings:{displayName:"",displayNameExplicit:false,nameFix1075:false,usageMode:"server",serverModel:"gemini-3.5-flash-lite",deviceId:secureId(),serverRemaining:null,serverPlan:"free",serverLimit:20,provider:"claude",keys:keys,models:models,theme:"dark",techMode:false,techLite:false,clapOpenTech:true,clapMicAsked:false,techEntryMusic:null,techEntryMusicEnabled:true,techEntryMusicVolume:100,techEntryMusicVolumeExplicit:false,techEntryMusicSource:"youtube",techEntryMp3:null,techEntryMp3Volume:100,techEntryMp3StartSec:0,techEntryDelaySec:0,techEntryMusicDurationSec:0,techEntryPhrase:true,techEntryCount:0,techEntryCheck:true,autoLanguage:true,detectedSpeechLang:"",whatsappSend:false,whatsappAlertsEnabled:false,whatsappAlertsRead:false,ownerVisualMode:"panels",ownerScreenBgOnEntry:true,techSfx:true,techSfxVolume:85,techLayout:{},techLayoutLocked:true,language:"system",languageExplicit:false,
-      voiceProvider:"ElevenLabs",voiceKeys:{ElevenLabs:"",Cartesia:"",KorweVoz:"",OpenRouterClonada:""},voices:[],activeVoiceId:"",wakeName:"",wakeListenerEnabled:true,listenEnabled:true,browserVoiceURI:"",browserVoiceName:"",browserVoiceLang:"",browserVoiceManual:false,browserVoiceRate:1.3,voiceVolume:100,micSensitivity:200,speakerOnly:false,speakerThreshold:72,speakerProfile:null,voiceEcho:true,voiceEchoLevel:35,importedVoice:false,importedVoiceName:"",importedVoiceLocal:true,ownerAutoAnswersEnabled:true,ownerAutoAnswers:[],ownerAutoAnswerCounts:{},ownerAutoStats:{bank:0,reserve:0},clonedVoiceId:"",clonedVoiceName:"",clonedVoiceSource:"api",trainedVoiceName:"",voiceSource:"browser",aiPersona:"vick",conselheiraTrainedVoice:false,favoriteBrowserVoices:[],favoriteSavedVoiceIds:[],browserVoiceRateSet:false,browserVoiceAutoMigrated:false,
+      voiceProvider:"ElevenLabs",voiceKeys:{ElevenLabs:"",Cartesia:"",KorweVoz:"",OpenRouterClonada:""},voices:[],activeVoiceId:"",wakeName:"",wakeListenerEnabled:true,listenEnabled:true,browserVoiceURI:"",browserVoiceName:"",browserVoiceLang:"",browserVoiceManual:false,browserVoiceRate:1.3,voiceVolume:100,micSensitivity:200,speakerOnly:false,speakerThreshold:72,speakerProfile:null,voiceEcho:true,voiceEchoLevel:35,importedVoice:false,importedVoiceName:"",importedVoiceLocal:true,ownerAutoAnswersEnabled:true,ownerAutoAnswers:[],ownerAutoAnswerCounts:{},ownerAutoStats:{bank:0,reserve:0},clonedVoiceId:"",clonedVoiceName:"",clonedVoiceSource:"api",trainedVoiceName:"",voiceSource:"browser",aiPersona:"vick",quintaTrainedVoice:false,favoriteBrowserVoices:[],favoriteSavedVoiceIds:[],browserVoiceRateSet:false,browserVoiceAutoMigrated:false,
       locationEnabled:false,gmailEmail:"",gmailToken:"",gmailAppEmail:""},
       conversations:[],activeId:null,mode:"chat",memories:[],files:[],events:[],scheduledEvents:[],savedLinks:[],youtubeMusics:[],whatsappContacts:[]};
   }
@@ -2998,13 +2998,21 @@
     p.settings.browserVoiceLang=String(p.settings.browserVoiceLang||"");
     // 1.0.197: fonte de voz ÚNICA — trocar de voz desliga as
     // outras rotas (importada/provedor/navegador) na hora.
-    if(["browser","imported","provider","cloned","trained","conselheira"].indexOf(p.settings.voiceSource)<0)
+    // 1.0.282: Quinta-Feira entra no lugar da segunda IA anterior
+    // por ordem do dono — escolha salva migra sem perder a voz.
+    if(p.settings.aiPersona==="conselheira")p.settings.aiPersona="quinta";
+    if(p.settings.voiceSource==="conselheira")p.settings.voiceSource="quinta";
+    if(p.settings.quintaTrainedVoice===undefined&&
+       p.settings.conselheiraTrainedVoice!==undefined)
+      p.settings.quintaTrainedVoice=p.settings.conselheiraTrainedVoice;
+    delete p.settings.conselheiraTrainedVoice;
+    delete p.settings.conselheiraPitch;
+    if(["browser","imported","provider","cloned","trained","quinta"].indexOf(p.settings.voiceSource)<0)
       p.settings.voiceSource=p.settings.importedVoice?"imported":
         (p.settings.activeVoiceId?"provider":"browser");
     if(p.settings.voiceSource!=="imported")p.settings.importedVoice=false;
-    if(p.settings.aiPersona!=="conselheira")p.settings.aiPersona="vick";
-    p.settings.conselheiraTrainedVoice=p.settings.conselheiraTrainedVoice===true;
-    delete p.settings.conselheiraPitch; // 1.0.278: ajuste de pitch removido por ordem do dono
+    if(p.settings.aiPersona!=="quinta")p.settings.aiPersona="vick";
+    p.settings.quintaTrainedVoice=p.settings.quintaTrainedVoice===true;
     p.settings.browserVoiceManual=p.settings.browserVoiceManual===true||
       !!p.settings.browserVoiceURI||!!p.settings.browserVoiceName;
     p.settings.browserVoiceRate=isFinite(parseFloat(p.settings.browserVoiceRate))?Math.max(0.5,Math.min(3,parseFloat(p.settings.browserVoiceRate))):1.3;
@@ -19816,7 +19824,7 @@
     return decision.text;
   }
   // Caminho de voz: aplica a ação e fala na hora na voz escolhida
-  // (Conselheira ativa = voz dela também no banco).
+  // (Quinta-Feira ativa = voz dela também no banco).
   function autoReplySpeak(heard){
     var d=autoReplyDecision(heard,autoReplyContext());
     if(!d)return null;
@@ -22264,19 +22272,19 @@
   }
   var clonedFallbackToastAt=0;
   function browserSpeak(text,queued,opts){
-    if(conselheiraVoiceOn()&&!(opts&&opts.__importedFallback)){
-      return conselheiraSpeak(text,queued,opts).catch(function(err){
-        if(!conselheiraVoiceOn())return;
+    if(quintaVoiceOn()&&!(opts&&opts.__importedFallback)){
+      return quintaSpeak(text,queued,opts).catch(function(err){
+        if(!quintaVoiceOn())return;
         var motivo=(err&&err.message)?String(err.message):"erro desconhecido";
         // 1.0.256: sem modelo importado (ou com falha), ela
         // avisa o motivo exato na tela e NÃO fala com outra
-        // voz fingindo ser a Conselheira.
-        conselheiraSetStatus("Conselheira indisponível: "+motivo+
+        // voz fingindo ser a Quinta-Feira.
+        quintaSetStatus("Quinta-Feira indisponível: "+motivo+
           " Ela não vai falar com outra voz. Sua escolha "+
           "continua salva.");
-        if(Date.now()-conselheiraFallbackToastAt>30000){
-          conselheiraFallbackToastAt=Date.now();
-          toast("Conselheira indisponível agora: "+motivo+
+        if(Date.now()-quintaFallbackToastAt>30000){
+          quintaFallbackToastAt=Date.now();
+          toast("Quinta-Feira indisponível agora: "+motivo+
             " Ela não vai falar com outra voz.");
         }
         return Promise.resolve();
@@ -22817,7 +22825,7 @@
   function trainedSynthesizeChunk(chunk,withFinish){
     var key=normalizePhraseClient(chunk)+"|"+
       speechRateSetting().toFixed(2)+
-      (withFinish?"|conselheira092":"");
+      (withFinish?"|quinta092":"");
     if(trainedAudioCache.has(key))
       return Promise.resolve(trainedAudioCache.get(key));
     return trainedEnsureSession().then(function(env){
@@ -22896,9 +22904,9 @@
       function(err){ytDuck(false);globalSpeakEnd();throw err;});
   }
 
-  // ---------- Conselheira: Thalita, pitch médio (1.0.278) ----------
+  // ---------- Quinta-Feira: Thalita, pitch médio (1.0.278) ----------
   // Ordem do dono (2026-12-27): volta como estava antes, sem
-  // ajuste de pitch — a Conselheira fala com a voz da Thalita
+  // ajuste de pitch — a Quinta-Feira fala com a voz da Thalita
   // (timbre substituto Ava, porque a Microsoft retirou a
   // Thalita) só no pitch médio principal que ele aprovou
   // (1,00), com o ajuste de velocidade da voz no controle
@@ -22906,30 +22914,30 @@
   // conta). O mesmo vale no banco local e no servidor, sem
   // voltar para outra voz na resposta automática. A voz
   // treinada importada continua no interruptor do cartão.
-  var CONSELHEIRA_THALITA_PITCH=1.0;
-  function conselheiraThalitaSpeak(text,queued,opts,reason){
+  var QUINTA_THALITA_PITCH=1.0;
+  function quintaThalitaSpeak(text,queued,opts,reason){
     var thalita=browserVoices().filter(function(v){
       return isThalitaBrowserVoice(v);})[0]||null;
     if(thalita){
-      conselheiraSetStatus(reason?reason:
-        "Conselheira ativa, falando com a voz da Thalita no "+
+      quintaSetStatus(reason?reason:
+        "Quinta-Feira ativa, falando com a voz da Thalita no "+
         "pitch médio principal (timbre substituto Ava, "+
         "porque a Microsoft retirou a Thalita). Velocidade "+
         "ajustável no controle acima.");
       return browserSpeakNative(text,queued,
         Object.assign({},opts||{},{forceVoiceURI:thalita.voiceURI,
           forceVoiceName:thalita.name,
-          pitch:CONSELHEIRA_THALITA_PITCH}));
+          pitch:QUINTA_THALITA_PITCH}));
     }
-    conselheiraSetStatus((reason?reason+" ":"")+
+    quintaSetStatus((reason?reason+" ":"")+
       "A Thalita não está na lista de vozes deste navegador "+
       "agora; falando com a voz do navegador escolhida no "+
       "pitch médio principal, sem fingir. No Edge ela aparece "+
       "na lista de vozes.");
     return browserSpeakNative(text,queued,
-      Object.assign({},opts||{},{pitch:CONSELHEIRA_THALITA_PITCH}));
+      Object.assign({},opts||{},{pitch:QUINTA_THALITA_PITCH}));
   }
-  // ---------- Conselheira: voz treinada do Colab (1.0.256) ----------
+  // ---------- Quinta-Feira: voz treinada do Colab (1.0.256) ----------
   // Segunda IA do dono (não substitui a Víck). Usa SÓ a voz
   // treinada do Colab com o acabamento aprovado (pitch total
   // 0,92, grave/compressor/eco de sala grande da voz antiga,
@@ -22937,16 +22945,16 @@
   // PC. Sem modelo importado, avisa na tela com o motivo
   // exato e não fala com outra voz fingindo ser ela. Só na
   // conta do dono; público/Juliana inalterados.
-  var conselheiraStatusText="",conselheiraStatusListeners=[];
-  var conselheiraFallbackToastAt=0,conselheiraLastPerf="";
-  function conselheiraSetStatus(t){
-    conselheiraStatusText=t||"";
-    conselheiraStatusListeners.slice().forEach(function(fn){
-      try{fn(conselheiraStatusText);}catch(e){}});
+  var quintaStatusText="",quintaStatusListeners=[];
+  var quintaFallbackToastAt=0,quintaLastPerf="";
+  function quintaSetStatus(t){
+    quintaStatusText=t||"";
+    quintaStatusListeners.slice().forEach(function(fn){
+      try{fn(quintaStatusText);}catch(e){}});
   }
-  function conselheiraVoiceOn(){
+  function quintaVoiceOn(){
     var p=profile();
-    return !!(p&&p.settings.voiceSource==="conselheira"&&
+    return !!(p&&p.settings.voiceSource==="quinta"&&
       typeof isDaviAccount==="function"&&isDaviAccount());
   }
   // Limpeza única: apaga o cache do modelo da voz removida
@@ -22957,16 +22965,16 @@
       caches.delete("korwebot-conselheira-tinyvoca-v1")
         .catch(function(){});
   }catch(e){}
-  function conselheiraSpeak(text,queued,opts){
-    // 1.0.278 (ordem do Davi): a Conselheira fala com a voz
+  function quintaSpeak(text,queued,opts){
+    // 1.0.278 (ordem do Davi): a Quinta-Feira fala com a voz
     // da Thalita só no pitch médio principal, com a velocidade do
     // controle visível dele — banco local e servidor na mesma
     // voz, sem voltar para outra voz na resposta automática.
     // A voz treinada importada continua disponível no
     // interruptor do cartão Escolher a IA.
     var pp=profile();
-    if(!(pp&&pp.settings.conselheiraTrainedVoice)){
-      return conselheiraThalitaSpeak(text,queued,opts);
+    if(!(pp&&pp.settings.quintaTrainedVoice)){
+      return quintaThalitaSpeak(text,queued,opts);
     }
     // Interruptor ligado: voz treinada importada (1.0.256).
     // treinada do Colab com o acabamento aprovado (pitch
@@ -22974,7 +22982,7 @@
     // rouquidão), quando o modelo estiver importado neste
     // PC. Sem modelo importado (ou se ele falhar), o erro
     // exato sobe para o aviso na tela e ela não fala com
-    // outra voz fingindo ser a Conselheira.
+    // outra voz fingindo ser a Quinta-Feira.
     return trainedLoadRecord().then(function(rec){
       if(!rec||!rec.onnxBlob){
         throw new Error("o modelo da voz treinada do Colab "+
@@ -22992,19 +23000,19 @@
       var started=Date.now(),first=true,chain=Promise.resolve();
       chunks.forEach(function(chunk){
         chain=chain.then(function(){
-          if(mySeq!==voiceSpeakSeq||!conselheiraVoiceOn())return;
+          if(mySeq!==voiceSpeakSeq||!quintaVoiceOn())return;
           return trainedSynthesizeChunk(chunk,true).then(function(blob){
             if(first){
               first=false;
-              conselheiraLastPerf="Conselheira com a voz "+
+              quintaLastPerf="Quinta-Feira com a voz "+
                 "treinada do Colab (acabamento aprovado: "+
                 "mais grossa, natural, eco de sala grande, "+
                 "sem rouquidão). Primeiro áudio em "+
                 ((Date.now()-started)/1000).toFixed(1)
                   .replace(".",",")+"s neste PC.";
-              conselheiraSetStatus(conselheiraLastPerf);
+              quintaSetStatus(quintaLastPerf);
             }
-            if(mySeq!==voiceSpeakSeq||!conselheiraVoiceOn())return;
+            if(mySeq!==voiceSpeakSeq||!quintaVoiceOn())return;
             return playVoiceBlob(blob,{playbackRate:1});
           });
         });
@@ -23013,7 +23021,7 @@
         ytDuck(false);globalSpeakEnd();return r;},
         function(err){
           ytDuck(false);globalSpeakEnd();
-          if(mySeq!==voiceSpeakSeq||!conselheiraVoiceOn())return;
+          if(mySeq!==voiceSpeakSeq||!quintaVoiceOn())return;
           var motivo=(err&&err.message)?String(err.message):
             "erro desconhecido";
           throw new Error("a voz treinada falhou ("+motivo+")");
@@ -23054,7 +23062,7 @@
     var p=profile();
     // Voz importada escolhida manda na fala (1.0.188), sem trocar
     // a voz manual salva do navegador, que fica de reserva.
-    if(clonedVoiceOn()||p.settings.voiceSource==="cloned"||importedVoiceOn()||p.settings.voiceSource==="imported"||trainedVoiceOn()||p.settings.voiceSource==="trained"||conselheiraVoiceOn()||p.settings.voiceSource==="conselheira")
+    if(clonedVoiceOn()||p.settings.voiceSource==="cloned"||importedVoiceOn()||p.settings.voiceSource==="imported"||trainedVoiceOn()||p.settings.voiceSource==="trained"||quintaVoiceOn()||p.settings.voiceSource==="quinta")
       return browserSpeak(String(text).replace(/[#*`>]/g,"").slice(0,1500),false,opts);
     // Modo servidor: usa só reconhecimento e voz do próprio
     // aparelho/navegador. ElevenLabs/Cartesia funcionam somente no
@@ -24922,21 +24930,21 @@
         '<button class="btn" id="vs-speaker-delete" type="button">Apagar cadastro</button></div></div>'+
         ((typeof evVisualAuthorized!=="undefined"&&evVisualAuthorized&&!(typeof julianaVisual!=="undefined"&&julianaVisual))?
         '<div class="card"><h3>Escolher a IA</h3>'+
-        '<p class="hint">Duas IAs, sem uma substituir a outra. <strong>Víck</strong> fala com a voz da Thalita. <strong>Conselheira</strong> é a segunda IA. Ela fala com a <strong>voz da Thalita</strong>, com <strong>pitch médio principal</strong> e <strong>velocidade ajustável</strong> no controle abaixo (vale no banco de respostas automáticas e nas respostas do servidor, sem trocar de voz). A <strong>voz treinada do Colab</strong>, com o acabamento que você aprovou, continua disponível: ligue o interruptor abaixo e importe o modelo do seu Drive (pasta <strong>treino-vick</strong>) no cartão <strong>Voz treinada (neste PC)</strong>. Com o interruptor ligado e sem o modelo importado, ela avisa na tela com o motivo exato e não fala com outra voz fingindo ser ela. Ao ativar cada uma, ela se apresenta com a voz dela.</p>'+
+        '<p class="hint">Duas IAs, sem uma substituir a outra. <strong>Víck</strong> fala com a voz da Thalita. <strong>Quinta-Feira</strong> (Q.U.I.N.T.A. = Quase Uma Inteligência Natural de Tecnologia Avançada) é a segunda IA. Ela fala com a <strong>voz da Thalita</strong>, com <strong>pitch médio principal</strong> e <strong>velocidade ajustável</strong> no controle abaixo (vale no banco de respostas automáticas e nas respostas do servidor, sem trocar de voz). A <strong>voz treinada do Colab</strong>, com o acabamento que você aprovou, continua disponível: ligue o interruptor abaixo e importe o modelo do seu Drive (pasta <strong>treino-vick</strong>) no cartão <strong>Voz treinada (neste PC)</strong>. Com o interruptor ligado e sem o modelo importado, ela avisa na tela com o motivo exato e não fala com outra voz fingindo ser ela. Ao ativar cada uma, ela se apresenta com a voz dela.</p>'+
         '<div class="row"><button class="btn primary2" id="vs-ai-vick" type="button">Ativar a Víck (voz da Thalita)</button>'+
-         '<button class="btn primary2" id="vs-ai-conselheira" type="button">Ativar a Conselheira (Thalita, pitch médio)</button></div>'+
-        '<label class="switch-row"><span class="grow"><strong>Conselheira com a voz treinada importada</strong><br><span class="hint">Desligado: voz da Thalita no pitch médio principal. Ligado: voz treinada do Colab neste PC, quando o treino avançar.</span></span>'+
-        '<input type="checkbox" class="switch" id="vs-ai-conselheira-trained"></label>'+
+         '<button class="btn primary2" id="vs-ai-quinta" type="button">Ativar a Quinta-Feira (Thalita, pitch médio)</button></div>'+
+        '<label class="switch-row"><span class="grow"><strong>Quinta-Feira com a voz treinada importada</strong><br><span class="hint">Desligado: voz da Thalita no pitch médio principal. Ligado: voz treinada do Colab neste PC, quando o treino avançar.</span></span>'+
+        '<input type="checkbox" class="switch" id="vs-ai-quinta-trained"></label>'+
         '<div class="field"><label for="vs-ai-rate">Velocidade da voz da IA: <span id="vs-ai-rate-label"></span></label>'+
         '<input type="range" id="vs-ai-rate" min="0.5" max="3" step="0.05" aria-label="Velocidade da voz da IA"></div>'+
-        '<p class="hint">De 0,50× (bem devagar) até 3,00× (bem rápido). Vale para a Víck (Thalita) e para a Conselheira (Thalita no pitch médio principal; voz treinada se o interruptor acima estiver ligado) — 1,30× é o ritmo que você aprovou. Solte o controle para ouvir o teste na velocidade nova; fica salvo na sua conta.</p>'+
+        '<p class="hint">De 0,50× (bem devagar) até 3,00× (bem rápido). Vale para a Víck (Thalita) e para a Quinta-Feira (Thalita no pitch médio principal; voz treinada se o interruptor acima estiver ligado) — 1,30× é o ritmo que você aprovou. Solte o controle para ouvir o teste na velocidade nova; fica salvo na sua conta.</p>'+
         '<p class="hint" id="vs-ai-status"></p></div>':"")+
         '<div class="card"><h3>Voz do aparelho/navegador</h3>'+
         '<p class="hint">É esta voz que fala no modo servidor gratuito. Todas as vozes de antes voltaram à lista, inclusive as mais de 120 de outros idiomas. Nas masculinas estrangeiras, como William, tentamos mudar para português brasileiro no idioma da fala e na pronúncia cirúrgica; honestidade: o navegador pode manter parte do sotaque próprio da voz. No Edge, a automática prioriza a Microsoft Francisca Natural em português brasileiro, quando disponível. A voz do Narrador do Windows não entra no navegador. A voz que você escolher fica salva e fixa ao sair e voltar ao site, fechar e reabrir o navegador e entrar no Modo Tecnologia; só volta para a automática se você escolher Automática aqui.</p>'+
         '<div class="field"><label for="vs-browser-voice">Voz</label><select id="vs-browser-voice"></select><p class="hint" id="vs-browser-voice-note"></p></div>'+
         '<div class="field"><label for="vs-browser-rate">Velocidade da fala: <span id="vs-browser-rate-label"></span></label>'+
         '<input type="range" id="vs-browser-rate" min="0.5" max="3" step="0.05" aria-label="Velocidade da fala"></div>'+
-        '<p class="hint">De 0,50× (bem devagar) até 3,00× (bem rápido). Vale para todas as vozes: navegador (Víck/Thalita), Conselheira (Thalita no pitch médio principal, ou voz treinada se ligada no cartão Escolher a IA acima), voz importada MP3 e ElevenLabs/Cartesia. Solte o controle para ouvir o teste na velocidade nova; fica salvo na sua conta.</p>'+
+        '<p class="hint">De 0,50× (bem devagar) até 3,00× (bem rápido). Vale para todas as vozes: navegador (Víck/Thalita), Quinta-Feira (Thalita no pitch médio principal, ou voz treinada se ligada no cartão Escolher a IA acima), voz importada MP3 e ElevenLabs/Cartesia. Solte o controle para ouvir o teste na velocidade nova; fica salvo na sua conta.</p>'+
         '<div class="field"><label for="vs-voice-volume">Volume da voz: <span id="vs-voice-volume-label"></span></label>'+
         '<input type="range" id="vs-voice-volume" min="0" max="200" step="1" aria-label="Volume da voz">'+
         '<div class="row"><input type="number" id="vs-voice-volume-num" min="0" max="200" step="1" aria-label="Volume da voz em por cento" style="width:90px">'+
@@ -24993,7 +25001,7 @@
         '<button class="btn" id="vs-own-voice-key-remove" type="button">Remover chave própria</button></div>'+
         '<p class="hint" id="vs-own-voice-key-status"></p></div>'+
         '<div class="card"><h3>Voz treinada (neste PC)</h3>'+
-        '<p class="hint">A voz do treinamento do Colab (época 137/175 de 2000 — ainda longe do fim, pode soar bem diferente da voz final). É esta voz, com o acabamento aprovado (mais grossa, natural, eco de sala grande, sem rouquidão), que a <strong>Conselheira</strong> usa quando o interruptor dela no cartão <strong>Escolher a IA</strong> estiver ligado (com o interruptor desligado ela fala com a voz da Thalita no pitch médio principal), rodando <strong>só neste PC</strong>, no navegador: modelo ONNX + fonemização pt-BR (espeak-ng), carregados <strong>somente quando esta voz é escolhida</strong> (notebook de 4 GB: nada pesado carrega sem você escolher). É uma opção nova: o padrão continua a voz atual e nada muda sem você ligar aqui. Chamar pelo nome continua respondendo na hora na voz Microsoft; as respostas usam a voz treinada. Se falhar, ela mostra o motivo exato e usa a voz do navegador como reserva, sem fingir.</p>'+
+        '<p class="hint">A voz do treinamento do Colab (época 137/175 de 2000 — ainda longe do fim, pode soar bem diferente da voz final). É esta voz, com o acabamento aprovado (mais grossa, natural, eco de sala grande, sem rouquidão), que a <strong>Quinta-Feira</strong> usa quando o interruptor dela no cartão <strong>Escolher a IA</strong> estiver ligado (com o interruptor desligado ela fala com a voz da Thalita no pitch médio principal), rodando <strong>só neste PC</strong>, no navegador: modelo ONNX + fonemização pt-BR (espeak-ng), carregados <strong>somente quando esta voz é escolhida</strong> (notebook de 4 GB: nada pesado carrega sem você escolher). É uma opção nova: o padrão continua a voz atual e nada muda sem você ligar aqui. Chamar pelo nome continua respondendo na hora na voz Microsoft; as respostas usam a voz treinada. Se falhar, ela mostra o motivo exato e usa a voz do navegador como reserva, sem fingir.</p>'+
         '<p class="hint">O modelo treinado não vem no site: baixe do seu Drive (pasta treino-vick) os dois arquivos do modelo (<strong>.onnx</strong> e <strong>.onnx.json</strong>) e importe aqui. Eles ficam guardados <strong>só neste navegador/PC</strong> (IndexedDB), nunca são enviados para servidor nenhum. Na primeira fala, o navegador baixa o motor (ONNX Runtime Web + espeak-ng, cerca de 25 MB no total) e depois fica em cache.</p>'+
         '<label class="switch-row"><span class="grow"><strong>Usar a voz treinada (neste PC)</strong></span>'+
         '<input type="checkbox" class="switch" id="vs-trained"></label>'+
@@ -25267,43 +25275,43 @@
 
 
       // 1.0.252/1.0.256: escolher a IA (só conta do dono) —
-      // Víck com a voz da Thalita ou Conselheira com a voz
+      // Víck com a voz da Thalita ou Quinta-Feira com a voz
       // treinada do Colab neste PC.
       // Ativar cada uma toca a demonstração com a voz dela.
       var aiVickBtn=body.querySelector("#vs-ai-vick"),
-          aiConsBtn=body.querySelector("#vs-ai-conselheira"),
+          aiConsBtn=body.querySelector("#vs-ai-quinta"),
           aiStatusEl=body.querySelector("#vs-ai-status");
       function drawAiChoice(){
         p=profile();
-        var cons=p.settings.aiPersona==="conselheira"&&
-          p.settings.voiceSource==="conselheira";
+        var cons=p.settings.aiPersona==="quinta"&&
+          p.settings.voiceSource==="quinta";
         if(aiVickBtn)aiVickBtn.textContent=cons?
           "Ativar a Víck (voz da Thalita)":
           "Víck ativa (voz da Thalita) — ouvir demonstração";
-        var consTrained=!!p.settings.conselheiraTrainedVoice;
+        var consTrained=!!p.settings.quintaTrainedVoice;
         if(aiConsBtn)aiConsBtn.textContent=cons?
-          (consTrained?"Conselheira ativa (voz treinada do Colab) — ouvir demonstração":
-            "Conselheira ativa (Thalita, pitch médio) — ouvir demonstração"):
-          (consTrained?"Ativar a Conselheira (voz treinada do Colab)":
-            "Ativar a Conselheira (Thalita, pitch médio)");
-        var consTrainedInput=body.querySelector("#vs-ai-conselheira-trained");
+          (consTrained?"Quinta-Feira ativa (voz treinada do Colab) — ouvir demonstração":
+            "Quinta-Feira ativa (Thalita, pitch médio) — ouvir demonstração"):
+          (consTrained?"Ativar a Quinta-Feira (voz treinada do Colab)":
+            "Ativar a Quinta-Feira (Thalita, pitch médio)");
+        var consTrainedInput=body.querySelector("#vs-ai-quinta-trained");
         if(consTrainedInput)consTrainedInput.checked=consTrained;
-        if(aiStatusEl&&!conselheiraStatusText)
+        if(aiStatusEl&&!quintaStatusText)
           aiStatusEl.textContent=cons?
-            (p.settings.conselheiraTrainedVoice?
-              "IA ativa agora: Conselheira, com a voz treinada do Colab neste PC (sem o modelo importado, ela avisa na tela e não fala com outra voz).":
-              "IA ativa agora: Conselheira, com a voz da Thalita no pitch médio principal e velocidade ajustável no controle acima."):
+            (p.settings.quintaTrainedVoice?
+              "IA ativa agora: Quinta-Feira, com a voz treinada do Colab neste PC (sem o modelo importado, ela avisa na tela e não fala com outra voz).":
+              "IA ativa agora: Quinta-Feira, com a voz da Thalita no pitch médio principal e velocidade ajustável no controle acima."):
             "IA ativa agora: Víck, com a voz da Thalita.";
       }
       if(aiVickBtn||aiConsBtn){
-        conselheiraStatusListeners.push(function(t){
+        quintaStatusListeners.push(function(t){
           if(aiStatusEl&&t)aiStatusEl.textContent=t;});
         drawAiChoice();
       }
       // 1.0.254: velocidade visível no cartão Escolher a IA —
       // mesmo ajuste único (0,50×–3,00×, padrão/aprovado 1,30×),
       // sincronizado com o controle do cartão da voz do
-      // navegador; vale para Víck e Conselheira (na voz
+      // navegador; vale para Víck e Quinta-Feira (na voz
       // treinada ajusta o ritmo sem tocar no acabamento
       // aprovado). Soltar toca o teste na IA ativa.
       var aiRateInput=body.querySelector("#vs-ai-rate"),
@@ -25369,41 +25377,41 @@
             {allowRepeat:true,fast:true,__importedFallback:true});
         }
       };
-      var aiConsTrainedInput=body.querySelector("#vs-ai-conselheira-trained");
+      var aiConsTrainedInput=body.querySelector("#vs-ai-quinta-trained");
       if(aiConsTrainedInput)aiConsTrainedInput.onchange=function(){
         p=profile();stopSpeaking();
-        p.settings.conselheiraTrainedVoice=this.checked===true;
-        persist();conselheiraStatusText="";drawAiChoice();
-        toast(p.settings.conselheiraTrainedVoice?
-          "Conselheira com a voz treinada importada (importe o modelo no cartão Voz treinada se ainda não importou).":
-          "Conselheira com a voz da Thalita no pitch médio principal.");
-        if(p.settings.aiPersona==="conselheira"&&
-           p.settings.voiceSource==="conselheira")
-          browserSpeak(p.settings.conselheiraTrainedVoice?
-            "Olá, chefe. Eu sou a Conselheira, com a voz treinada do Colab. Estou ouvindo você.":
-            "Olá, chefe. Eu sou a Conselheira, com a voz da Thalita. Estou ouvindo você.",
+        p.settings.quintaTrainedVoice=this.checked===true;
+        persist();quintaStatusText="";drawAiChoice();
+        toast(p.settings.quintaTrainedVoice?
+          "Quinta-Feira com a voz treinada importada (importe o modelo no cartão Voz treinada se ainda não importou).":
+          "Quinta-Feira com a voz da Thalita no pitch médio principal.");
+        if(p.settings.aiPersona==="quinta"&&
+           p.settings.voiceSource==="quinta")
+          browserSpeak(p.settings.quintaTrainedVoice?
+            "Olá, chefe. Eu sou a Quinta-Feira, com a voz treinada do Colab. Estou ouvindo você.":
+            "Olá, chefe. Eu sou a Quinta-Feira, com a voz da Thalita. Estou ouvindo você.",
             false,{allowRepeat:true});
       };
       if(aiConsBtn)aiConsBtn.onclick=function(){
         p=profile();stopSpeaking();
-        p.settings.aiPersona="conselheira";
+        p.settings.aiPersona="quinta";
         p.settings.importedVoice=false;
-        p.settings.voiceSource="conselheira";
+        p.settings.voiceSource="quinta";
         p.settings.activeVoiceId="";
         persist();drawBrowserVoices();drawVoices();drawFavorites();
         try{drawImported();}catch(e){}
         if(typeof trainedSyncUi==="function")trainedSyncUi();
         drawAiChoice();
-        var consTrainedNow=!!p.settings.conselheiraTrainedVoice;
-        conselheiraSetStatus(consTrainedNow?
-          "Conselheira ativa. Preparando a demonstração com a voz treinada do Colab neste PC…":
-          "Conselheira ativa, com a voz da Thalita no pitch médio principal. Preparando a demonstração…");
+        var consTrainedNow=!!p.settings.quintaTrainedVoice;
+        quintaSetStatus(consTrainedNow?
+          "Quinta-Feira ativa. Preparando a demonstração com a voz treinada do Colab neste PC…":
+          "Quinta-Feira ativa, com a voz da Thalita no pitch médio principal. Preparando a demonstração…");
         toast(consTrainedNow?
-          "Conselheira ativa, com a voz treinada do Colab neste PC.":
-          "Conselheira ativa, com a voz da Thalita no pitch médio principal.");
+          "Quinta-Feira ativa, com a voz treinada do Colab neste PC.":
+          "Quinta-Feira ativa, com a voz da Thalita no pitch médio principal.");
         browserSpeak(consTrainedNow?
-          "Olá, chefe. Eu sou a Conselheira, com a voz treinada do Colab. Estou ouvindo você. No que posso ser útil hoje?":
-          "Olá, chefe. Eu sou a Conselheira, com a voz da Thalita. Estou ouvindo você. No que posso ser útil hoje?",
+          "Olá, chefe. Eu sou a Quinta-Feira, com a voz treinada do Colab. Estou ouvindo você. No que posso ser útil hoje?":
+          "Olá, chefe. Eu sou a Quinta-Feira, com a voz da Thalita. Estou ouvindo você. No que posso ser útil hoje?",
           false,{allowRepeat:true});
       };
 
