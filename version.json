@@ -1,9 +1,9 @@
 {
   "downloadUrl": "downloads/KorweBot1232.apk",
-  "latestVersion": "1.0.234",
-  "latestVersionCode": "235",
-  "notes": "KorweBot 1.0.234: voz importada por MP3 rodando no PC corrigida (síntese refeita, volume audível e tom da amostra, sem precisar reimportar) e remoção completa de um sistema antigo de comandos por palmas.",
-  "updatedAt": "2026-12-26T22:23:00-03:00",
+  "latestVersion": "1.0.235",
+  "latestVersionCode": "236",
+  "notes": "KorweBot 1.0.235: pedir atualização do site direto da conta do dono, por voz ou texto (\"atualiza meu site: ...\") ou pelo botão Pedir atualização; o pedido vai para a Muse e, quando a versão nova é publicada, o próprio site avisa na tela para apertar F5.",
+  "updatedAt": "2026-12-26T22:47:00-03:00",
   "webUrl": "app.html",
-  "versionCode": 235
+  "versionCode": 236
 }

@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.234", WEB_VERSION_CODE = 235;
+  var WEB_VERSION = "1.0.235", WEB_VERSION_CODE = 236;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -5112,6 +5112,194 @@
   // versão dele aberta no Modo Tecnologia e token pareado.
   setInterval(function(){vickBridgeSyncUi();},4000);
   vickBridgeStart();
+  // ---------- Pedir atualização do site pra Muse (1.0.235) ----------
+  // Só na conta verificada do Davi: ele pede por voz/texto
+  // ("atualiza meu site: ...") ou pelo botão "Pedir atualização";
+  // o pedido vai para /api/update-request, a Muse lê pela vigia,
+  // atualiza e publica; quando a versão nova aparece no
+  // version.json (ou o pedido é marcado concluído), o próprio
+  // site avisa aqui na tela para apertar F5. Público/Juliana não
+  // veem botão, comando nem aviso.
+  var siteUpdateBtn=null,siteUpdatePanel=null,siteUpdateTimer=null,
+      siteUpdateAnnouncedVersion=0,siteUpdateSeenDone={},siteUpdateFirstPoll=true;
+  function siteUpdateApi(action,extra){
+    var p=profile();
+    return cloudIdToken().then(function(idToken){
+      var body={action:action,email:techTrialEmail(),
+        deviceId:p?p.settings.deviceId:"",appVersion:WEB_VERSION};
+      if(idToken)body.idToken=idToken;
+      if(extra)Object.assign(body,extra);
+      return fetch("/api/update-request",{method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(body),
+        signal:AbortSignal.timeout?AbortSignal.timeout(10000):undefined});
+    }).then(function(r){return r.json();});
+  }
+  function siteUpdateStatusText(r){
+    var when=r.receivedAt?new Date(r.receivedAt).toLocaleString("pt-BR",
+      {day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
+    var state=r.status==="done"
+      ?"pronto"+(r.version?" na versão "+r.version:"")+" — aperte F5"
+      :r.status==="failed"?"não deu"+(r.note?": "+r.note:"")
+      :"aguardando a Muse";
+    return "• "+String(r.text||"").slice(0,120)+" — "+state+(when?" ("+when+")":"");
+  }
+  function siteUpdateRefreshPanel(){
+    if(!siteUpdatePanel||siteUpdatePanel.hidden)return;
+    var box=siteUpdatePanel.querySelector("#site-update-list");
+    if(!box)return;
+    siteUpdateApi("status").then(function(j){
+      if(!j||!j.success){box.textContent="Não consegui ver o estado agora.";return;}
+      box.textContent=(j.requests&&j.requests.length)
+        ?j.requests.map(siteUpdateStatusText).join("\n")
+        :"Nenhum pedido ainda.";
+    }).catch(function(){box.textContent="Não consegui ver o estado agora.";});
+  }
+  function sendSiteUpdateRequest(text,source){
+    text=String(text||"").trim();
+    if(!text)return Promise.resolve(false);
+    return siteUpdateApi("create",{text:text,source:source||"texto"})
+      .then(function(j){
+        if(j&&j.success){
+          toast(j.duplicate
+            ?"Esse pedido já está na fila, chefe. Quando ficar pronto eu aviso aqui para apertar F5."
+            :"Pedido enviado pra Muse, chefe. Quando a atualização ficar pronta, o site avisa aqui para apertar F5.");
+          siteUpdateRefreshPanel();
+          return true;
+        }
+        toast("Não consegui enviar o pedido: "+((j&&j.error)||"erro no servidor")+
+          " Tente de novo em instantes.");
+        return false;
+      }).catch(function(){
+        toast("Não consegui enviar o pedido agora (sem conexão com o servidor). Tente de novo em instantes.");
+        return false;
+      });
+  }
+  function openSiteUpdatePanel(){
+    if(!isDaviAccount())return;
+    if(!siteUpdatePanel){
+      siteUpdatePanel=document.createElement("div");
+      siteUpdatePanel.id="site-update-panel";
+      siteUpdatePanel.style.cssText="position:fixed;left:50%;top:50%;"+
+        "transform:translate(-50%,-50%);z-index:99999;width:min(520px,92vw);"+
+        "background:rgba(6,30,58,.97);border:1px solid rgba(120,215,255,.7);"+
+        "border-radius:14px;padding:18px;color:#dff2ff;"+
+        "box-shadow:0 0 24px rgba(40,150,255,.35);font-size:16px";
+      siteUpdatePanel.innerHTML=
+        '<div style="font-weight:700;font-size:18px;margin-bottom:8px">Pedir atualização do site</div>'+
+        '<div style="opacity:.85;margin-bottom:10px">Escreva o que quer mudar no KorweBot. '+
+        'O pedido vai direto pra Muse; quando ela publicar, o site avisa aqui para apertar F5.</div>'+
+        '<textarea id="site-update-text" rows="4" style="width:100%;box-sizing:border-box;'+
+        'border-radius:10px;border:1px solid rgba(120,215,255,.5);background:rgba(0,0,0,.35);'+
+        'color:#dff2ff;padding:10px;font-size:16px" '+
+        'placeholder="Ex.: coloca um botão novo de músicas no Modo Tecnologia"></textarea>'+
+        '<div style="display:flex;gap:10px;margin-top:12px">'+
+        '<button type="button" id="site-update-send" style="flex:1;font-size:16px;font-weight:700;'+
+        'padding:12px;border-radius:12px;border:1px solid rgba(120,215,255,.65);'+
+        'background:rgba(20,90,160,.95);color:#fff;cursor:pointer">Enviar pedido pra Muse</button>'+
+        '<button type="button" id="site-update-close" style="font-size:16px;font-weight:700;'+
+        'padding:12px 16px;border-radius:12px;border:1px solid rgba(120,215,255,.65);'+
+        'background:rgba(8,38,72,.94);color:#dff2ff;cursor:pointer">Fechar</button></div>'+
+        '<div id="site-update-list" style="white-space:pre-wrap;margin-top:12px;opacity:.9"></div>';
+      document.body.appendChild(siteUpdatePanel);
+      siteUpdatePanel.querySelector("#site-update-close").onclick=function(){
+        siteUpdatePanel.hidden=true;
+      };
+      siteUpdatePanel.querySelector("#site-update-send").onclick=function(){
+        var ta=siteUpdatePanel.querySelector("#site-update-text");
+        var text=ta.value.trim();
+        if(!text){toast("Escreva o que quer atualizar primeiro, chefe.");return;}
+        sendSiteUpdateRequest(text,"botao").then(function(ok){
+          if(ok)ta.value="";
+        });
+      };
+    }
+    siteUpdatePanel.hidden=false;
+    siteUpdateRefreshPanel();
+    var ta2=siteUpdatePanel.querySelector("#site-update-text");
+    if(ta2)ta2.focus();
+  }
+  function siteUpdateSyncUi(){
+    if(!isDaviAccount()||childScreen){
+      if(siteUpdateBtn)siteUpdateBtn.hidden=true;
+      return;
+    }
+    if(!siteUpdateBtn){
+      siteUpdateBtn=document.createElement("button");
+      siteUpdateBtn.type="button";
+      siteUpdateBtn.id="site-update-open";
+      siteUpdateBtn.textContent="Pedir atualização";
+      siteUpdateBtn.style.cssText="position:fixed;left:14px;bottom:74px;z-index:99998;"+
+        "font-size:16px;font-weight:700;padding:12px 16px;border-radius:12px;"+
+        "border:1px solid rgba(120,215,255,.65);background:rgba(8,38,72,.94);"+
+        "color:#dff2ff;cursor:pointer;box-shadow:0 0 16px rgba(40,150,255,.35)";
+      siteUpdateBtn.onclick=openSiteUpdatePanel;
+      document.body.appendChild(siteUpdateBtn);
+    }
+    siteUpdateBtn.hidden=false;
+  }
+  function siteUpdateShowReady(version,note){
+    var old=document.getElementById("site-update-ready");
+    if(old)old.remove();
+    var bar=document.createElement("div");
+    bar.id="site-update-ready";
+    bar.style.cssText="position:fixed;left:50%;top:16px;transform:translateX(-50%);"+
+      "z-index:100000;max-width:94vw;background:rgba(6,40,24,.97);"+
+      "border:1px solid rgba(90,255,170,.75);border-radius:14px;padding:14px 18px;"+
+      "color:#e2fff0;font-size:17px;font-weight:700;text-align:center;"+
+      "box-shadow:0 0 24px rgba(60,255,160,.35)";
+    bar.textContent="Atualização pronta"+(version?" ("+version+")":"")+
+      ", chefe — aperte F5 para carregar."+(note?" "+note:"");
+    var btn=document.createElement("button");
+    btn.type="button";
+    btn.textContent="Recarregar agora (F5)";
+    btn.style.cssText="display:block;margin:10px auto 0;font-size:16px;font-weight:700;"+
+      "padding:10px 18px;border-radius:12px;border:1px solid rgba(90,255,170,.75);"+
+      "background:rgba(10,90,50,.95);color:#fff;cursor:pointer";
+    btn.onclick=function(){location.reload();};
+    bar.appendChild(btn);
+    document.body.appendChild(bar);
+  }
+  function siteUpdatePoll(){
+    if(!isDaviAccount()||childScreen)return;
+    // Versão nova publicada: avisa na tela (e por voz uma vez).
+    fetch("version.json",{cache:"no-store"}).then(function(r){
+      return r.ok?r.json():null;
+    }).then(function(j){
+      if(!j)return;
+      var code=Number(j.latestVersionCode)||0;
+      if(code>WEB_VERSION_CODE&&code!==siteUpdateAnnouncedVersion){
+        siteUpdateAnnouncedVersion=code;
+        siteUpdateShowReady(j.latestVersion,"");
+        try{instantSpeak("Atualização pronta, chefe. Aperte F5 para carregar.");}catch(e){}
+      }
+    }).catch(function(){});
+    // Pedido concluído/falho: avisa uma vez por pedido.
+    siteUpdateApi("status").then(function(j){
+      if(!j||!j.success||!Array.isArray(j.requests))return;
+      j.requests.forEach(function(r){
+        // Primeira conferência só marca o que já estava pronto,
+        // para não anunciar pedido antigo ao abrir a página.
+        if(siteUpdateFirstPoll&&(r.status==="done"||r.status==="failed"))
+          siteUpdateSeenDone[r.id]=1;
+        if((r.status==="done"||r.status==="failed")&&!siteUpdateSeenDone[r.id]){
+          siteUpdateSeenDone[r.id]=1;
+          if(r.status==="done"){
+            siteUpdateShowReady(r.version,r.note||"");
+            try{instantSpeak("Atualização pronta, chefe. Aperte F5 para carregar.");}catch(e){}
+          }else{
+            toast("O pedido de atualização não deu, chefe: "+(r.note||"sem detalhe")+
+              " Peça de novo ou me chama na conversa.");
+          }
+        }
+        if(r.status==="pending")siteUpdateSeenDone[r.id]=0;
+      });
+      siteUpdateFirstPoll=false;
+      siteUpdateRefreshPanel();
+    }).catch(function(){});
+  }
+  setInterval(function(){siteUpdateSyncUi();},4000);
+  setInterval(siteUpdatePoll,30000);
   // Painel móvel (pedido do Davi): arrastar pelo cabeçalho para
   // qualquer lugar, posição salva neste navegador e restaurada ao
   // recarregar, sem sair da tela e sem quebrar botões internos.
@@ -17356,9 +17544,40 @@
   }
   // Decisão pura (testável): ctx = {treat,aiName,now,lastSpoken,
   // volume,rate,browserRoute}. Retorna {text,action} ou null.
+  // Pedido de atualização do site (1.0.235, só dono): extrai o que
+  // ele quer mudar, preservando as palavras dele. Sem detalhe,
+  // abre o painel para ele escrever. Puro/testável.
+  function siteUpdateRequestParse(heard){
+    var raw=String(heard||"").trim();
+    if(!raw)return null;
+    var m=raw.match(/^(?:quero que (?:você|vc) atualize|atualiza|atualize|atualizar|manda(?:r)? (?:pra|para) (?:a )?muse atualizar|pede(?:r)? (?:pra|para) (?:a )?muse atualizar|pede(?:r)? (?:uma )?atualiza[çc][ãa]o(?: do| no| pra| para)?)\s+(?:o\s+|meu\s+|no\s+)?(?:site|korwebot)\b\s*[:\-–—]?\s*(.*)$/i)||
+      raw.match(/^(?:atualiza|atualize|atualizar)\s+(?:o\s+|meu\s+)?(?:site|korwebot)\s+(?:para|pra)\s+(.+)$/i);
+    if(!m)return null;
+    var detail=String(m[1]||"").trim()
+      .replace(/^(?:para|pra)\s+/i,"").trim();
+    return{detail:detail};
+  }
   function autoReplyDecision(heard,ctx){
     ctx=ctx||{};
     var t=autoNorm(heard);if(!t)return null;
+    // Atualização do site pela Muse (1.0.235): só na conta do
+    // dono, antes do banco — o pedido vai para a fila do servidor.
+    if(ctx.isOwner===true){
+      var upd=siteUpdateRequestParse(heard);
+      if(!upd&&ctx.aiName){
+        var semNome=String(heard||"").replace(
+          new RegExp("^"+String(ctx.aiName).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\s*[, ]\\s*","i"),"");
+        if(semNome!==String(heard||""))upd=siteUpdateRequestParse(semNome);
+      }
+      if(upd){
+        if(!upd.detail)
+          return{text:"O que você quer atualizar no site, chefe? Escreva no painel que abri, ou diga: atualiza meu site, e o que quer mudar.",
+            action:{type:"site-update-panel"}};
+        return{text:"Pedido enviado pra Muse, chefe: "+upd.detail+
+          ". Quando a atualização ficar pronta, o próprio site avisa aqui para você apertar F5.",
+          action:{type:"site-update-request",text:upd.detail}};
+      }
+    }
     var treat=ctx.treat||"",now=ctx.now||new Date();
     var ai=ctx.aiName||"KorweBot";
     var rot=(autoReplyRotate++)%3;
@@ -17487,7 +17706,7 @@
   }
   function autoReplyContext(){
     var p=profile(),owner=isDaviAccount();
-    var ctx={treat:autoTreatment(),aiName:aiNameNow()||"KorweBot",
+    var ctx={isOwner:owner,treat:autoTreatment(),aiName:aiNameNow()||"KorweBot",
       now:new Date(),lastSpoken:lastSubstantiveSpoken,
       volume:voiceVolumePercent(),rate:speechRateSetting(),
       browserRoute:!p||p.settings.voiceSource==="browser"||
@@ -17632,6 +17851,12 @@
           var dl=document.querySelector('[data-tech-nav="download"]');
           if(dl)dl.click();else window.location.href="downloads.html";
         }
+      }
+      else if(a.type==="site-update-request"){
+        sendSiteUpdateRequest(a.text,"voz");
+      }
+      else if(a.type==="site-update-panel"){
+        openSiteUpdatePanel();
       }
       else if(a.type==="open-training"){
         if(evChildKind)evPostCommand("training-open");

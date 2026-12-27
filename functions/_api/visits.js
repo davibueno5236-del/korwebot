@@ -9,7 +9,10 @@
 
 import { storeConfigured, storeRecord, listRecords, countRecords, tokensMatch, adminAttemptBlocked } from "../_lib.js";
 
-const TYPES = ["visit", "download", "extension-download", "historia-visit"];
+// 1.0.235: "updatereq" entra só para o sinal público acordar a
+// vigia da Muse quando o dono pede atualização pelo site (total e
+// horário, sem texto nem dado pessoal no sinal).
+const TYPES = ["visit", "download", "extension-download", "historia-visit", "updatereq"];
 const visitsCache = new Map();
 const HISTORIA_ORIGIN = "https://korwebot-historia.vercel.app";
 const historiaRateHits = new Map();
