@@ -4596,11 +4596,12 @@ body.tech-ev:not(.juliana-visual).ev-boot-full #ev-foto>section,body.tech-ev-chi
 .ev-face-status{font-size:.85rem;line-height:1.45;color:#d9fff8}
 
 
-/* 1.0.298: tela desenhada pela IA (ordem do Davi) — painel na
+/* 1.0.299: tela desenhada pela IA (ordem do Davi) — painel na
    mesma tela, arrastável pelo topo, redimensionável, botão
-   Tela separada e Fechar visíveis; embaixo, código usado em
-   letras bem pequenininhas alternando (rolando). A cor das
-   linhas é a variável --ai-line, mudável por voz. */
+   Tela separada e Fechar visíveis. Os códigos usados ficam
+   num painelzinho SEPARADO, fora do painel da interface
+   criada, em letras bem pequenininhas alternando (rolando).
+   A cor das linhas é a variável --ai-line, mudável por voz. */
 .ai-drawn-screen{--ai-line:#35fff3;position:fixed;z-index:60;
   left:50%;top:12%;transform:translateX(-50%);
   width:min(620px,92vw);max-height:76vh;overflow:auto;resize:both;
@@ -4633,8 +4634,14 @@ body.tech-ev:not(.juliana-visual).ev-boot-full #ev-foto>section,body.tech-ev-chi
 .ai-drawn-card span{display:block;font-size:11px;letter-spacing:.08em;
   text-transform:uppercase;opacity:.8}
 .ai-drawn-card strong{font-size:16px;overflow-wrap:anywhere}
-.ai-drawn-code{margin-top:12px;height:30px;overflow:hidden;
-  border-top:1px solid var(--ai-line);padding-top:5px;
+.ai-drawn-code-panel{--ai-line:#35fff3;position:fixed;z-index:61;
+  width:min(620px,92vw);box-sizing:border-box;color:#eafffb;
+  background:linear-gradient(160deg,rgba(24,30,34,.97),rgba(16,20,23,.98) 60%,rgba(26,32,36,.97));
+  border:1px solid var(--ai-line);border-radius:14px;padding:8px 14px;
+  box-shadow:0 0 22px var(--ai-line);font-family:system-ui,sans-serif}
+.ai-drawn-code-title{font-size:11px;letter-spacing:.08em;
+  text-transform:uppercase;opacity:.8}
+.ai-drawn-code{height:30px;overflow:hidden;padding-top:3px;
   font:9px/1.55 ui-monospace,Menlo,Consolas,monospace;opacity:.72;
   white-space:nowrap}
 .ai-drawn-code-roll{animation:aiDrawnCodeRoll 14s linear infinite}
