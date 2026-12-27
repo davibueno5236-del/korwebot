@@ -1,4 +1,6 @@
-// KorweBot — câmera do notebook no site do PC (1.0.292).
+// KorweBot — câmera do notebook no site do PC (1.0.292;
+// 1.0.295 imagem fluida: vídeo direto notebook->PC quando a rede
+// permite, quadros rápidos de reserva).
 // Ordem do dono: programa só no notebook, nada para instalar no
 // PC. O site é HTTPS e o navegador bloqueia imagem HTTP da rede
 // local, então o notebook manda quadros JPEG espaçados para esta
@@ -18,6 +20,22 @@ const PAIR_TTL = 600;
 const TOKEN_TTL = 4 * 60 * 60;
 const FRAME_TTL = 20;
 const MAX_FRAME_CHARS = 240000;
+const MAX_SDP_CHARS = 30000;
+const SIGNAL_TTL = 180;
+// Caches curtos em memória do isolate: sem eles, cada busca de
+// quadro pagava uma consulta ao Firebase + Redis e a imagem no
+// PC ficava travada (relato do dono 27/12). 60-90s só.
+const memCache = new Map();
+function cacheGet(key) {
+  const hit = memCache.get(key);
+  if (!hit) return null;
+  if (hit.exp < Date.now()) { memCache.delete(key); return null; }
+  return hit.value;
+}
+function cacheSet(key, value, ttlMs) {
+  if (memCache.size > 200) memCache.clear();
+  memCache.set(key, { value, exp: Date.now() + ttlMs });
+}
 
 function json(status, body, cors) {
   return new Response(JSON.stringify(body), {
@@ -48,6 +66,9 @@ async function verifiedCloudIdentity(idToken) {
   const apiKey = process.env.FIREBASE_API_KEY;
   const token = String(idToken || "").trim();
   if (!apiKey || !token || token.length > 8192) return null;
+  const cacheKey = "id:" + (await sha256(token));
+  const cached = cacheGet(cacheKey);
+  if (cached) return cached;
   try {
     const res = await fetch(
       `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
@@ -63,7 +84,9 @@ async function verifiedCloudIdentity(idToken) {
     const user = Array.isArray(data?.users) ? data.users[0] : null;
     const uid = String(user?.localId || "");
     if (!uid) return null;
-    return { uid, email: String(user?.email || "").trim().toLowerCase() };
+    const identity = { uid, email: String(user?.email || "").trim().toLowerCase() };
+    cacheSet(cacheKey, identity, 90000);
+    return identity;
   } catch {
     return null;
   }
@@ -88,8 +111,13 @@ async function isOwnerRequest(body) {
 async function sessionForToken(token) {
   const clean = cleanString(token, 128);
   if (!/^[a-f0-9]{32,128}$/.test(clean)) return null;
+  const cacheKey = "tok:" + (await sha256(clean));
+  const cached = cacheGet(cacheKey);
+  if (cached) return cached;
   const session = await redis(["GET", `korwe:camnb:tok:${await sha256(clean)}`]);
-  return session ? String(session) : null;
+  if (!session) return null;
+  cacheSet(cacheKey, String(session), 60000);
+  return String(session);
 }
 
 export async function handler(req) {
@@ -150,6 +178,26 @@ export async function handler(req) {
       await redis(["SET", `korwe:camnb:tok:${await sha256(token)}`, String(session), "EX", String(TOKEN_TTL)]);
       return json(200, { success: true, token, session: String(session) }, true);
     }
+    // Notebook: sinalização do vídeo direto (WebRTC). O notebook
+    // manda a oferta; o PC responde; a imagem vai direto de um
+    // navegador ao outro, sem passar quadro a quadro pela ponte.
+    if (action === "signal-offer" || action === "signal-answer-get") {
+      if (!notebookOrigin) return json(403, { success: false, error: "Origem não permitida.", code: "origin_not_allowed" }, true);
+      const session = await sessionForToken(body.token);
+      if (!session) {
+        return json(401, { success: false, error: "Sessão da câmera vencida. Gere um código novo no site e pareie de novo.", code: "session_expired" }, true);
+      }
+      if (action === "signal-offer") {
+        const sdp = String(body.sdp || "");
+        if (!sdp.startsWith("v=0") || sdp.length > MAX_SDP_CHARS) {
+          return json(400, { success: false, error: "Oferta de vídeo inválida.", code: "bad_sdp" }, true);
+        }
+        await redis(["SET", `korwe:camnb:offer:${session}`, sdp, "EX", String(SIGNAL_TTL)]);
+        return json(200, { success: true }, true);
+      }
+      const answer = await redis(["GET", `korwe:camnb:answer:${session}`]);
+      return json(200, { success: true, answer: answer ? String(answer) : null }, true);
+    }
     // Notebook: mandar o quadro mais novo (só ele fica guardado).
     if (action === "frame-push") {
       if (!notebookOrigin) return json(403, { success: false, error: "Origem não permitida.", code: "origin_not_allowed" }, true);
@@ -170,6 +218,9 @@ export async function handler(req) {
       const session = await sessionForToken(body.token);
       if (session) {
         await redis(["DEL", `korwe:camnb:frame:${session}`]);
+        await redis(["DEL", `korwe:camnb:offer:${session}`]);
+        await redis(["DEL", `korwe:camnb:answer:${session}`]);
+        memCache.delete("tok:" + (await sha256(cleanString(body.token, 128))));
         await redis(["DEL", `korwe:camnb:tok:${await sha256(cleanString(body.token, 128))}`]);
         return json(200, { success: true }, true);
       }
@@ -180,7 +231,7 @@ export async function handler(req) {
     if (origin && origin !== "null" && !originAllowed(req, origin)) {
       return json(403, { success: false, error: "Origem não permitida.", code: "origin_not_allowed" }, false);
     }
-    if (action !== "pair-create" && action !== "frame-get" && action !== "stop") {
+    if (action !== "pair-create" && action !== "frame-get" && action !== "stop" && action !== "signal-offer-get" && action !== "signal-answer") {
       return json(400, { success: false, error: "Ação inválida.", code: "bad_request" }, true);
     }
     if (!(await isOwnerRequest(body))) {
@@ -209,6 +260,20 @@ export async function handler(req) {
     }
     if (action === "stop") {
       await redis(["DEL", `korwe:camnb:frame:${session}`]);
+      await redis(["DEL", `korwe:camnb:offer:${session}`]);
+      await redis(["DEL", `korwe:camnb:answer:${session}`]);
+      return json(200, { success: true }, false);
+    }
+    if (action === "signal-offer-get") {
+      const offer = await redis(["GET", `korwe:camnb:offer:${session}`]);
+      return json(200, { success: true, offer: offer ? String(offer) : null }, false);
+    }
+    if (action === "signal-answer") {
+      const sdp = String(body.sdp || "");
+      if (!sdp.startsWith("v=0") || sdp.length > MAX_SDP_CHARS) {
+        return json(400, { success: false, error: "Resposta de vídeo inválida.", code: "bad_sdp" }, false);
+      }
+      await redis(["SET", `korwe:camnb:answer:${session}`, sdp, "EX", String(SIGNAL_TTL)]);
       return json(200, { success: true }, false);
     }
     const raw = await redis(["GET", `korwe:camnb:frame:${session}`]);
@@ -216,9 +281,14 @@ export async function handler(req) {
     let record = null;
     try { record = JSON.parse(String(raw)); } catch {}
     if (!record || !record.frame) return json(200, { success: true, waiting: true, frame: null }, false);
+    const at = Number(record.at || 0);
+    // Quadro igual ao que o PC já mostra não viaja de novo.
+    if (at && Number(body.since || 0) >= at) {
+      return json(200, { success: true, waiting: false, unchanged: true, frame: null, at }, false);
+    }
     return json(200, {
-      success: true, waiting: false, frame: record.frame,
-      ageMs: Math.max(0, Date.now() - Number(record.at || Date.now())),
+      success: true, waiting: false, frame: record.frame, at,
+      ageMs: Math.max(0, Date.now() - (at || Date.now())),
     }, false);
   } catch {
     return json(502, { success: false, error: "Não foi possível falar com a ponte da câmera agora.", code: "camera_bridge_failed" }, true);
