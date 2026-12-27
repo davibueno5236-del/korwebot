@@ -1693,6 +1693,9 @@ body.ev-static .tech-written-panel .tw-heard-word.interim.new{
 .tech-textbar #tech-name-listen-btn[hidden]{display:none}
 .tech-textbar #tech-name-listen-btn[aria-pressed="false"]{
   opacity:.55;filter:grayscale(.6)}
+.tech-textbar #tech-name-listen-diag{flex:none;max-width:340px;
+  font-size:11px;line-height:1.25;color:#9fe8ff;white-space:normal}
+.tech-textbar #tech-name-listen-diag[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){
   .tech-textbar.recording #tech-mic-btn,#tech-rec-indicator .tri-dot{animation:none}}
 
