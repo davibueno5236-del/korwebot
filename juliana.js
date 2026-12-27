@@ -35,8 +35,7 @@ function collect(secret){
       payment:$("loja-pagamento").value.trim(), delivery:$("loja-entrega").value.trim(),
       hours:$("loja-horario").value.trim(), pieces:readPieces() },
     clients:data?data.clients:[],
-    lamps:{ region:$("lamp-regiao").value, clientId:$("lamp-client").value.trim(),
-      secret:secret||"", salaId:$("lamp-sala").value.trim(), cozinhaId:$("lamp-cozinha").value.trim() } };
+    };
 }
 async function save(secret, estadoEl){
   const j = await api("save",{data:collect(secret)});
@@ -85,30 +84,6 @@ function dictate(input, estadoEl){
     input.value=(input.value?input.value+" ":"")+t; estadoEl.textContent="Ouvi: "+t; };
   rec.onerror=()=>{ estadoEl.textContent="Não consegui ouvir. Confira a permissão do microfone ou escreva."; };
   rec.start();
-}
-// Parser do comando das lâmpadas (puro, testável).
-function parseLampCommand(text){
-  const q=String(text||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-  const room=q.includes("cozinha")?"cozinha":"sala";
-  const color=["vermelho","verde","azul","amarelo","rosa","roxo","laranja","branco"].find(c=>q.includes(c));
-  const bright=q.match(/brilho\D{0,12}(\d{1,3})/);
-  if(bright) return {room,command:"brightness",value:Math.min(100,Number(bright[1]))};
-  if(color) return {room,command:"color",color};
-  if(/(apaga|desliga|desligar|apagar)/.test(q)) return {room,command:"off"};
-  if(/(acende|liga|ligar|acender)/.test(q)) return {room,command:"on"};
-  return null;
-}
-window.__korweParseLampCommand=parseLampCommand;
-async function sendLamp(cmd){
-  const el=$("lamp-estado");
-  if(!cmd){ el.textContent="Não entendi. Diga por exemplo: acende a sala, apaga a cozinha, sala azul, cozinha brilho 50."; return; }
-  el.textContent="Enviando comando…";
-  try{
-    const j=await api("lamp",cmd);
-    el.textContent=j.success
-      ? `Pronto: ${cmd.room} — comando confirmado pela lâmpada.`
-      : (j.error||"A lâmpada não confirmou o comando.");
-  }catch(e){ el.textContent="Falhou: "+e.message; }
 }
 function bind(){
   $("peca-add").onclick=()=>$("pecas").appendChild(pieceRow({}));
@@ -164,25 +139,6 @@ function bind(){
       $("cli-nome").value=$("cli-fone").value=$("cli-peca").value="";
     }catch(e){ $("cli-estado").textContent="Não salvou: "+e.message; }
   };
-  $("lamp-salvar").onclick=async()=>{
-    try{ await save($("lamp-secret").value.trim(),$("lamp-estado"));
-      $("lamp-secret").value="";
-      $("lamp-estado").textContent="Lâmpadas salvas. Segredo guardado cifrado no servidor.";
-    }catch(e){ $("lamp-estado").textContent="Não salvou: "+e.message; }
-  };
-  $("lamp-enviar").onclick=()=>sendLamp(parseLampCommand($("lamp-comando").value));
-  $("lamp-falar").onclick=()=>{
-    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    if(!SR){$("lamp-estado").textContent="Este navegador não ouve aqui. Escreva o comando.";return;}
-    const rec=new SR(); rec.lang="pt-BR";
-    $("lamp-estado").textContent="Ouvindo… diga o comando da lâmpada.";
-    rec.onresult=e=>{ const t=e.results[0][0].transcript; $("lamp-comando").value=t;
-      sendLamp(parseLampCommand(t)); };
-    rec.onerror=()=>{$("lamp-estado").textContent="Não consegui ouvir. Confira o microfone ou escreva.";};
-    rec.start();
-  };
-  document.querySelectorAll("[data-lamp]").forEach(b=>b.onclick=()=>{
-    const [room,command]=b.dataset.lamp.split(":"); sendLamp({room,command}); });
 }
 (async function init(){
   try{
@@ -196,9 +152,6 @@ function bind(){
     $("loja-horario").value=data.store.hours||"";
     (data.store.pieces||[]).forEach(p=>$("pecas").appendChild(pieceRow(p)));
     if(!(data.store.pieces||[]).length) $("pecas").appendChild(pieceRow({}));
-    $("lamp-regiao").value=data.lamps.region||"us"; $("lamp-client").value=data.lamps.clientId||"";
-    $("lamp-sala").value=data.lamps.salaId||""; $("lamp-cozinha").value=data.lamps.cozinhaId||"";
-    if(data.lamps.secretSaved) $("lamp-secret").placeholder="Segredo já salvo. Deixe vazio para manter.";
     renderWidget(); renderClients(); bind();
   }catch(e){
     $("gate").textContent="Esta área é só da conta verificada da Juliana. "+

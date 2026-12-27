@@ -2269,38 +2269,6 @@ body.tech-child-texto .tech-hud{display:block!important;position:fixed;inset:0}
 body.tech-child-texto .tech-hud>*:not(.tech-written-panel){display:none!important}
 body.tech-child-texto #tech-written-close{display:none!important}
 
-/* 1.0.205: contador de palmas das lâmpadas + configuração (leve). */
-.lamp-clap-pill{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);
-  z-index:99980;padding:10px 18px;border-radius:999px;color:#eaffff;
-  border:1px solid rgba(0,229,255,.8);background:rgba(0,24,44,.94);
-  font:600 15px ui-monospace,Menlo,Consolas,monospace;text-align:center;
-  max-width:min(92vw,560px)}
-.lamps-config{position:fixed;inset:0;z-index:99990;display:flex;
-  align-items:center;justify-content:center;background:rgba(0,6,16,.72)}
-.lamps-card{width:min(520px,94vw);max-height:92vh;overflow:auto;
-  border:1px solid rgba(56,217,255,.85);border-radius:16px;
-  background:linear-gradient(160deg,#06233f,#02101f 70%);color:#dffaff;
-  padding:18px;font-family:ui-monospace,Menlo,Consolas,monospace}
-.lamps-head{display:flex;justify-content:space-between;align-items:center;
-  font-size:18px;margin-bottom:8px}
-.lamps-card label{display:block;margin:10px 0;font-size:13px}
-.lamps-card input[type=text],.lamps-card input:not([type]),
-.lamps-card input[type=password],.lamps-card select{width:100%;
-  margin-top:4px;padding:9px;border-radius:9px;
-  border:1px solid rgba(56,217,255,.6);background:rgba(0,16,32,.9);
-  color:#eaffff;font:inherit}
-.lamps-row{display:flex!important;justify-content:space-between;
-  align-items:center;gap:14px}
-.lamps-row input[type=range]{flex:1}
-.lamps-hint{font-size:12.5px;opacity:.85;line-height:1.55}
-.lamps-btns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
-.lamps-card button{padding:9px 14px;border-radius:999px;cursor:pointer;
-  border:1px solid rgba(56,217,255,.8);background:rgba(0,40,66,.8);
-  color:#dffaff;font:inherit;font-size:13px}
-.lamps-card .lamps-main{background:linear-gradient(180deg,#7df3ff,#19c8ee);
-  color:#03131f;font-weight:700}
-#lamps-status{font-size:13px;line-height:1.55}
-
 /* 1.0.212: animação de entrada LEVE só na versão exclusiva do
    Davi. Exceção curta à regra sem animações: só opacidade dos
    painéis, cantos, nome e barra, ~950 ms, sem blur/filtro/sombra

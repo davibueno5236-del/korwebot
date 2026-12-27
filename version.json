@@ -1,9 +1,9 @@
 {
   "downloadUrl": "downloads/KorweBot1232.apk",
-  "latestVersion": "1.0.233",
-  "latestVersionCode": "234",
-  "notes": "KorweBot 1.0.233: voz de volta no próprio site na versão do dono (escuta pelo nome, botão de escuta, interrupção falando por cima, comandos e ela falando, sem programa separado; ponte Víck Voz PC continua como opção), ElevenLabs direto em Configurações > Voz (chave + ID, botão Testar voz ElevenLabs, velocidade aplicada e erro exato da ElevenLabs na tela se ela recusar) e nova fonte opcional Voz treinada (neste PC) para importar o modelo .onnx + .onnx.json da época 100/2000, rodando só no navegador e carregando só quando escolhida. Público e Juliana sem mudança de comportamento.",
-  "updatedAt": "2026-12-26T17:41:00-03:00",
+  "latestVersion": "1.0.234",
+  "latestVersionCode": "235",
+  "notes": "KorweBot 1.0.234: voz importada por MP3 rodando no PC corrigida (síntese refeita, volume audível e tom da amostra, sem precisar reimportar) e remoção completa de um sistema antigo de comandos por palmas.",
+  "updatedAt": "2026-12-26T22:23:00-03:00",
   "webUrl": "app.html",
-  "versionCode": 234
+  "versionCode": 235
 }

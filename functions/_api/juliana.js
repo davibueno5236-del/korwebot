@@ -1,6 +1,6 @@
 // KorweBot 1.0.175 — ferramentas exclusivas da conta verificada da
 // Juliana (pedido do Davi 2026-12-15): atendente da loja, catálogo,
-// lembrete de clientes e lâmpadas. Acesso SÓ com token Firebase
+// lembrete de clientes. Acesso SÓ com token Firebase
 // verificado cujo e-mail é o dela — e-mail digitado nunca libera.
 // A pergunta pública da loja (widget no site dela) usa um código
 // público da loja e responde SÓ com os dados cadastrados; o que não
@@ -46,15 +46,14 @@ async function verifiedIdentity(idToken) {
 }
 function emptyData() {
   return { store: { name: "", whatsapp: "", payment: "", delivery: "", hours: "", pieces: [] },
-    clients: [], lamps: { region: "us", clientId: "", secretEnc: "", salaId: "", cozinhaId: "" },
+    clients: [],
     shopTokenHash: "", shopToken: "" };
 }
 async function loadData() {
   const raw = await redis(["GET", DATA_KEY]);
   if (!raw) return emptyData();
   try { const d = JSON.parse(String(raw)); return { ...emptyData(), ...d,
-    store: { ...emptyData().store, ...(d.store || {}) },
-    lamps: { ...emptyData().lamps, ...(d.lamps || {}) } }; }
+    store: { ...emptyData().store, ...(d.store || {}) } }; }
   catch { return emptyData(); }
 }
 const s = (v, n) => String(v || "").trim().slice(0, n);
@@ -72,41 +71,11 @@ function sanitize(input, prev) {
     date: s(c?.date, 10), remindAt: s(c?.remindAt, 10),
     status: ["aguardando", "respondeu", "fechou", "desistiu"].includes(c?.status) ? c.status : "aguardando",
     note: s(c?.note, 300) })).filter((c) => c.name);
-  const lm = input?.lamps || {};
-  d.lamps = { region: ["us", "eu", "cn", "in"].includes(lm.region) ? lm.region : "us",
-    clientId: s(lm.clientId, 80), secretEnc: prev.lamps.secretEnc || "",
-    salaId: s(lm.salaId, 80), cozinhaId: s(lm.cozinhaId, 80) };
   d.shopTokenHash = prev.shopTokenHash || ""; d.shopToken = prev.shopToken || "";
   return d;
 }
 function publicData(d) {
-  const { secretEnc, shopTokenHash, ...lamps } = d.lamps;
-  return { store: d.store, clients: d.clients,
-    lamps: { ...lamps, secretSaved: Boolean(secretEnc) }, shopToken: d.shopToken || "" };
-}
-// Segredo Tuya cifrado com chave derivada do token de administração
-// do servidor (nunca volta para o navegador depois de salvo).
-async function encKey() {
-  const base = String(process.env.FEEDBACK_TOKEN || "");
-  if (!base) return null;
-  const raw = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("juliana-lamps:" + base));
-  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
-}
-async function encryptSecret(text) {
-  const key = await encKey(); if (!key) return null;
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(text));
-  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
-  return b64(iv) + "." + b64(ct);
-}
-async function decryptSecret(enc) {
-  const key = await encKey(); if (!key || !enc) return "";
-  try {
-    const [ivB, ctB] = String(enc).split(".");
-    const un = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
-    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: un(ivB) }, key, un(ctB));
-    return new TextDecoder().decode(pt);
-  } catch { return ""; }
+  return { store: d.store, clients: d.clients, shopToken: d.shopToken || "" };
 }
 function norm(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 // Atendente da loja: determinístico, só dados cadastrados.
@@ -153,64 +122,6 @@ export function answerShop(store, question) {
   }
   return escalate("Não tenho essa informação cadastrada, e não vou inventar.");
 }
-// Tuya OpenAPI (Smart Life): assinatura HMAC-SHA256 oficial.
-const TUYA_HOSTS = { us: "https://openapi.tuyaus.com", eu: "https://openapi.tuyaeu.com",
-  cn: "https://openapi.tuyacn.com", in: "https://openapi.tuyain.com" };
-async function hmacHex(secret, text) {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text));
-  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
-}
-async function tuyaCall(lamps, secret, method, path, body, accessToken) {
-  const host = TUYA_HOSTS[lamps.region] || TUYA_HOSTS.us;
-  const t = String(Date.now());
-  const bodyStr = body ? JSON.stringify(body) : "";
-  const contentHash = await sha256(bodyStr);
-  const stringToSign = [method, contentHash, "", path].join("\n");
-  const signStr = lamps.clientId + (accessToken || "") + t + stringToSign;
-  const sign = await hmacHex(secret, signStr);
-  const res = await fetch(host + path, { method,
-    headers: { client_id: lamps.clientId, sign, t, sign_method: "HMAC-SHA256",
-      ...(accessToken ? { access_token: accessToken } : {}),
-      ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? bodyStr : undefined, signal: AbortSignal.timeout(10000) });
-  return res.json().catch(() => null);
-}
-async function lampCommand(d, cmd) {
-  const lamps = d.lamps;
-  const deviceId = cmd.room === "cozinha" ? lamps.cozinhaId : lamps.salaId;
-  if (!lamps.clientId || !lamps.secretEnc || !deviceId)
-    return { configured: false, error: "Lâmpadas ainda não configuradas: falta cadastrar a conta Tuya/Smart Life e o aparelho da " +
-      (cmd.room === "cozinha" ? "cozinha" : "sala") + " nesta página. Nenhum comando foi enviado." };
-  const secret = await decryptSecret(lamps.secretEnc);
-  if (!secret) return { configured: true, error: "Não consegui ler o segredo salvo. Cadastre de novo nesta página." };
-  const tok = await tuyaCall(lamps, secret, "GET", "/v1.0/token?grant_type=1", null, "");
-  const accessToken = tok?.result?.access_token;
-  if (!tok?.success || !accessToken)
-    return { configured: true, error: "A Tuya recusou a entrada: " + s(tok?.msg || "sem resposta", 160) + ". Confira Client ID, segredo e região." };
-  const commands = [];
-  if (cmd.action === "on" || cmd.action === "off")
-    commands.push({ code: "switch_led", value: cmd.action === "on" });
-  if (cmd.action === "brightness")
-    commands.push({ code: "switch_led", value: true },
-      { code: "bright_value_v2", value: Math.round(Math.min(100, Math.max(1, cmd.value || 50)) * 10) });
-  if (cmd.action === "color") {
-    const colors = { vermelho: 0, verde: 120, azul: 240, amarelo: 60, rosa: 330, roxo: 270, laranja: 30, branco: null };
-    const h = colors[cmd.color];
-    commands.push({ code: "switch_led", value: true });
-    if (h === null || h === undefined) commands.push({ code: "work_mode", value: "white" });
-    else commands.push({ code: "work_mode", value: "colour" },
-      { code: "colour_data_v2", value: { h, s: 1000, v: 1000 } });
-  }
-  if (!commands.length) return { configured: true, error: "Comando não reconhecido. Diga acender, apagar, uma cor ou o brilho." };
-  const res = await tuyaCall(lamps, secret, "POST", `/v1.0/devices/${encodeURIComponent(deviceId)}/commands`,
-    { commands }, accessToken);
-  if (!res?.success)
-    return { configured: true, error: "A lâmpada não confirmou: " + s(res?.msg || "sem resposta da Tuya", 160) +
-      ". Confira se ela está ligada no interruptor e no Wi-Fi 2.4 GHz." };
-  return { configured: true, ok: true };
-}
 async function handler(req) {
   const origin = req.headers.get("origin") || "";
   if (req.method === "OPTIONS")
@@ -256,12 +167,6 @@ async function handler(req) {
       return json(200, { success: true, julianaTools: true, data: publicData(prev) }, origin);
     if (action === "save") {
       const d = sanitize(body?.data, prev);
-      const secret = s(body?.data?.lamps?.secret, 120);
-      if (secret) {
-        const enc = await encryptSecret(secret);
-        if (!enc) return json(503, { success: false, error: "Servidor sem chave para guardar o segredo com segurança." }, origin);
-        d.lamps.secretEnc = enc;
-      }
       if (!d.shopToken) {
         d.shopToken = [...crypto.getRandomValues(new Uint8Array(18))]
           .map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -269,12 +174,6 @@ async function handler(req) {
       }
       await redis(["SET", DATA_KEY, JSON.stringify(d)]);
       return json(200, { success: true, data: publicData(d) }, origin);
-    }
-    if (action === "lamp") {
-      const cmd = { room: body?.room === "cozinha" ? "cozinha" : "sala",
-        action: s(body?.command, 20), color: norm(body?.color), value: Number(body?.value) };
-      const r = await lampCommand(prev, cmd);
-      return json(200, { success: Boolean(r.ok), ...r }, origin);
     }
     return json(400, { success: false, error: "Ação não reconhecida." }, origin);
   } catch {

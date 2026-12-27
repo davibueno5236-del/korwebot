@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.233", WEB_VERSION_CODE = 234;
+  var WEB_VERSION = "1.0.234", WEB_VERSION_CODE = 235;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -2838,7 +2838,7 @@
 
   function defaultProfile(){
     var keys={},models={};Object.keys(PROVIDERS).forEach(function(p){keys[p]="";models[p]=PROVIDERS[p].model;});
-    return{settings:{displayName:"",displayNameExplicit:false,nameFix1075:false,usageMode:"server",serverModel:"gemini-3.5-flash-lite",deviceId:secureId(),serverRemaining:null,serverPlan:"free",serverLimit:20,provider:"claude",keys:keys,models:models,theme:"dark",techMode:false,techLite:false,clapOpenTech:true,clapMicAsked:false,lampClapsEnabled:true,lampClapSensitivity:100,techEntryMusic:null,techEntryMusicEnabled:true,techEntryMusicVolume:100,techEntryMusicVolumeExplicit:false,techEntryMusicSource:"youtube",techEntryMp3:null,techEntryMp3Volume:100,techEntryMp3StartSec:0,techEntryDelaySec:0,techEntryPhrase:true,techEntryCount:0,techEntryCheck:true,autoLanguage:true,detectedSpeechLang:"",whatsappSend:false,whatsappAlertsEnabled:false,whatsappAlertsRead:false,ownerVisualMode:"panels",ownerScreenBgOnEntry:true,techSfx:true,techSfxVolume:85,techLayout:{},techLayoutLocked:true,language:"system",languageExplicit:false,
+    return{settings:{displayName:"",displayNameExplicit:false,nameFix1075:false,usageMode:"server",serverModel:"gemini-3.5-flash-lite",deviceId:secureId(),serverRemaining:null,serverPlan:"free",serverLimit:20,provider:"claude",keys:keys,models:models,theme:"dark",techMode:false,techLite:false,clapOpenTech:true,clapMicAsked:false,techEntryMusic:null,techEntryMusicEnabled:true,techEntryMusicVolume:100,techEntryMusicVolumeExplicit:false,techEntryMusicSource:"youtube",techEntryMp3:null,techEntryMp3Volume:100,techEntryMp3StartSec:0,techEntryDelaySec:0,techEntryPhrase:true,techEntryCount:0,techEntryCheck:true,autoLanguage:true,detectedSpeechLang:"",whatsappSend:false,whatsappAlertsEnabled:false,whatsappAlertsRead:false,ownerVisualMode:"panels",ownerScreenBgOnEntry:true,techSfx:true,techSfxVolume:85,techLayout:{},techLayoutLocked:true,language:"system",languageExplicit:false,
       voiceProvider:"ElevenLabs",voiceKeys:{ElevenLabs:"",Cartesia:"",KorweVoz:"",OpenRouterClonada:""},voices:[],activeVoiceId:"",wakeName:"",wakeListenerEnabled:true,listenEnabled:true,browserVoiceURI:"",browserVoiceName:"",browserVoiceLang:"",browserVoiceManual:false,browserVoiceRate:1.3,voiceVolume:100,micSensitivity:200,speakerOnly:false,speakerThreshold:72,speakerProfile:null,voiceEcho:true,voiceEchoLevel:35,importedVoice:false,importedVoiceName:"",importedVoiceLocal:true,ownerAutoAnswersEnabled:true,ownerAutoAnswers:[],ownerAutoAnswerCounts:{},ownerAutoStats:{bank:0,reserve:0},clonedVoiceId:"",clonedVoiceName:"",clonedVoiceSource:"api",trainedVoiceName:"",voiceSource:"browser",favoriteBrowserVoices:[],favoriteSavedVoiceIds:[],browserVoiceRateSet:false,browserVoiceAutoMigrated:false,
       locationEnabled:false,gmailEmail:"",gmailToken:"",gmailAppEmail:""},
       conversations:[],activeId:null,mode:"chat",memories:[],files:[],events:[],scheduledEvents:[],savedLinks:[],youtubeMusics:[],whatsappContacts:[]};
@@ -7043,11 +7043,6 @@
     if(trainingBtn)trainingBtn.addEventListener("click",evAction("training-open",function(){
       openOwnerAutoAnswersSettings();
     }));
-    var lampsBtn=$("ev-lamps-open");
-    if(lampsBtn)lampsBtn.addEventListener("click",function(){
-      if(evChildKind){evPostCommand("lamps-open");return;}
-      openLampsConfig();
-    });
     var talk=$("ev-talk");if(talk)talk.addEventListener("click",evAction("talk",function(){var orb=$("tech-orb");if(orb)orb.click();}));
     var exit=$("ev-exit");if(exit)exit.addEventListener("click",evAction("exit",function(){var b=$("tech-exit");if(b)b.click();}));
     var lock=$("ev-lock");if(lock)lock.addEventListener("click",evAction("lock",function(){var b=$("tech-lock-layout");if(b)b.click();renderEvVisual(false);}));
@@ -7111,7 +7106,6 @@
       else if(command==="screen-bg"){toggleEvScreenBg();}
       else if(command==="code-open"){evCodeOpen();}
       else if(command==="mount-screens"){evMountScreens(true);}
-      else if(command==="lamps-open"){openLampsConfig();}
       else if(command==="training-open"){openOwnerAutoAnswersSettings();}
       else if(command==="memory-open"){openMemorySettings();}
       else if(command==="tech-settings-open"){openTechSettings();}
@@ -10260,7 +10254,7 @@
     var sens=Math.max(50,Math.min(200,Number(sensitivity)||100))/100;
     var threshold=Math.min(0.6,Math.max(0.12,Math.min(0.42,Math.max(0.22,st.floor*6))/sens));
     var crest=peak/Math.max(rms,0.001);
-    // 1.0.206 strict (lâmpadas): estalo seco de verdade — crista e
+    // Palmas: estalo seco de verdade.
     // agudo maiores que o abrir-o-Modo, para voz não contar.
     var crestMin=strict?3.2:2.6,highMin=strict?0.32:0.28;
     if(st.armed&&peak>threshold&&crest>crestMin&&highRatio>highMin&&now-st.lastClap>160){
@@ -10277,17 +10271,12 @@
   var clapStream=null,clapCtx=null,clapAnalyser=null,clapTimer=null,
       clapStarting=false,clapDenied=false,clapState=clapNewState(),clapPermChecked=false,
       clapWatchTimer=null,clapLastTick=0,clapRetryAt=0,clapRetryDelay=2000,clapEverGranted=false;
-  function lampClapsMode(){
-    var p=profile();
-    return !!(p&&techOn()&&isDaviAccount()&&
-      p.settings.lampClapsEnabled!==false&&listenSystemOn());
-  }
   function clapWanted(){
     var p=profile();
     if(childScreen||!techAllowedHere()||!p||p.settings.listenEnabled===false||
        techManualMicOff||techCallMicOff||
        !(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))return false;
-    if(p.settings.techMode)return lampClapsMode();
+    if(p.settings.techMode)return false; // 1.0.234: palmas só abrem o Modo, nada dentro dele
     return p.settings.clapOpenTech!==false;
   }
   function clapPill(){
@@ -10307,7 +10296,7 @@
     var el=clapPill();
     if(mode==="ask"){el.hidden=false;el.textContent="👏👏 Permitir microfone para abrir com duas palmas";}
     else if(mode==="listening"){el.hidden=false;el.textContent=
-      lampClapsMode()?"👏 Palmas das lâmpadas: 1 sala · 2 cozinha · 3 quarto":"👏👏 Ouvindo palmas";}
+      "👏👏 Ouvindo palmas";}
     else if(mode==="recovering"){el.hidden=false;el.textContent="👏👏 Retomando a escuta de palmas…";}
     else el.hidden=true;
   }
@@ -10413,8 +10402,7 @@
           (typeof techActiveRec!=="undefined"&&techActiveRec)||
           (typeof mediaRecorder!=="undefined"&&mediaRecorder&&mediaRecorder.state==="recording")||
           (window.__korweMicPriority>0);
-        var lampMode=lampClapsMode();
-        if(aiSpeaking||(micBusy&&!lampMode)){
+        if(aiSpeaking||micBusy){
           clapState.prevClap=0;return;
         }
         clapAnalyser.getFloatTimeDomainData(time);
@@ -10425,25 +10413,8 @@
         var total=0,high=0;
         for(i=2;i<freq.length;i++){var e=freq[i]*freq[i];total+=e;if(i>=highBin)high+=e;}
         var highRatio=total?high/total:0;
-        // 1.0.206: falando não é palma — voz sustentada cancela a
-        // contagem pendente e pausa o detector de lâmpadas.
-        if(lampMode){
-          var vLo=Math.max(1,Math.floor(85/binHz)),
-              vHi=Math.min(freq.length-1,Math.ceil(3400/binHz)),
-              vE=0;
-          for(i=vLo;i<=vHi;i++)vE+=freq[i]*freq[i];
-          var voiceRatio=total?vE/total:0;
-          if(lampVoiceGateFeed(lampVoiceGate,peak,rms,voiceRatio,Date.now())||
-             (typeof listenHearingVoice==="function"&&listenHearingVoice())){
-            lampClapCancel();clapState.prevClap=0;return;
-          }
-        }
-        var pp=profile();
-        var ev=clapFeed(clapState,peak,rms,highRatio,Date.now(),
-          lampMode?(pp&&pp.settings.lampClapSensitivity):100,lampMode);
-        if(lampMode){
-          if(ev==="clap"||ev==="double")lampClapHit();
-        }else if(ev==="double"){
+        var ev=clapFeed(clapState,peak,rms,highRatio,Date.now(),100,false);
+        if(ev==="double"){
           stopClapListener();
           requestTechMode(true); // animação + sons + saudação da 1.0.107
         }
@@ -10467,233 +10438,6 @@
     if(clapCtx){var ctx=clapCtx;clapCtx=null;ctx.close().catch(function(){});}
     clapState=clapNewState();
     if(!keepWatch){var el=$("clap-pill");if(el)el.hidden=true;}
-  }
-  // ---------- Palmas fortes nas lâmpadas do Davi (1.0.205) ----
-  // Dentro do Modo Tecnologia dele, com a escuta ativada:
-  // 1 palma forte = sala, 2 = cozinha, 3 = quarto (liga/desliga).
-  // Conta numa janela de 1,2s e só executa quando ela fecha, para
-  // não acionar a sala quando ele quer 3 palmas. Fora do Modo,
-  // 2 palmas continuam abrindo o Modo Tecnologia. Escuta
-  // desativada = palma nenhuma funciona. Sem lâmpada configurada,
-  // admite e nenhum comando é enviado — nunca finge que ligou.
-  var lampClapCount=0,lampClapTimer=null;
-  // 1.0.206: a fala do Davi não pode virar palma. Na 1.0.205 o
-  // detector de palmas rodava mesmo com o microfone ouvindo a fala
-  // dele (micBusy não bloqueava no modo lâmpadas) e os sons fortes
-  // de "tá tudo bem" contavam 1 palma = sala, disparando o aviso de
-  // lâmpada não configurada do nada. Agora: voz humana sustentada
-  // cancela qualquer contagem de palmas pendente e suprime o
-  // detector por um instante; palma de verdade é transiente curto
-  // seguido de silêncio, sem voz sustentada depois.
-  function lampVoiceGateNew(){return{since:0,lastVoice:0,suppressUntil:0};}
-  var lampVoiceGate=lampVoiceGateNew();
-  // Núcleo puro (testável): retorna true quando há fala humana
-  // sustentada (>=90ms de quadros com cara de voz; consoante forte
-  // no meio da frase não zera a contagem).
-  function lampVoiceGateFeed(st,peak,rms,voiceRatio,now){
-    var crest=peak/Math.max(rms,0.001);
-    var voiceLike=rms>0.012&&peak>0.03&&voiceRatio>0.32&&voiceRatio<0.94&&crest<4.2;
-    if(!voiceLike){
-      if(st.since&&now-st.lastVoice>90)st.since=0;
-      return now<st.suppressUntil;
-    }
-    if(!st.since||now-st.lastVoice>90)st.since=now;
-    st.lastVoice=now;
-    if(now-st.since>=90){st.suppressUntil=now+900;return true;}
-    return now<st.suppressUntil;
-  }
-  var lampClapPending=0,lampClapConfirmTimer=null;
-  function lampClapCancel(){
-    if(lampClapTimer){clearTimeout(lampClapTimer);lampClapTimer=null;}
-    if(lampClapConfirmTimer){clearTimeout(lampClapConfirmTimer);lampClapConfirmTimer=null;}
-    lampClapPending=0;
-    if(lampClapCount){
-      lampClapCount=0;
-      var el=$("lamp-clap-pill");if(el)el.hidden=true;
-    }
-  }
-  function lampClapRoom(count){
-    return count===1?"sala":count===2?"cozinha":count===3?"quarto":"";
-  }
-  function lampClapPill(text,sticky){
-    var el=$("lamp-clap-pill");
-    if(!el){
-      el=document.createElement("div");
-      el.id="lamp-clap-pill";el.className="lamp-clap-pill";el.hidden=true;
-      el.setAttribute("role","status");
-      document.body.appendChild(el);
-    }
-    el.textContent=text;el.hidden=false;
-    if(lampClapPill._t)clearTimeout(lampClapPill._t);
-    if(!sticky)lampClapPill._t=setTimeout(function(){el.hidden=true;},4200);
-  }
-  function lampApi(action,extra){
-    var p=profile();
-    return cloudIdToken().then(function(idToken){
-      var body={action:"lamps-"+action,email:techTrialEmail(),
-        deviceId:p?p.settings.deviceId:""};
-      if(idToken)body.idToken=idToken;
-      if(extra)Object.assign(body,extra);
-      return fetch("/api/tech-trial",{method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify(body),
-        signal:AbortSignal.timeout?AbortSignal.timeout(20000):undefined});
-    }).then(function(r){return r.json();});
-  }
-  function lampCommandRun(room,command,opts){
-    opts=opts||{};
-    return lampApi("lamp",{room:room,command:command,
-      color:opts.color||"",value:opts.value}).then(function(j){
-      var msg;
-      if(j&&j.ok)msg="Lâmpada da "+room+" "+
-        (j.action==="off"?"desligada.":j.action==="on"?"ligada.":"acionada.");
-      else msg=(j&&j.error)||"Não consegui falar com as lâmpadas agora. Nenhum comando foi confirmado.";
-      lampClapPill(msg);
-      toast(msg);
-      if(opts.speak!==false&&listenSystemOn())instantSpeak(msg);
-      return j;
-    }).catch(function(){
-      var msg="Não consegui falar com o servidor das lâmpadas. Nenhum comando foi confirmado.";
-      lampClapPill(msg);toast(msg);
-      if(opts.speak!==false&&listenSystemOn())instantSpeak(msg);
-      return null;
-    });
-  }
-  function lampClapHit(){
-    if(!lampClapsMode())return;
-    // 1.0.206: estalo vira CANDIDATO, sem contador na tela. Só vira
-    // palma de verdade após ~240ms de decaimento/silêncio; se nesse
-    // tempo vier voz sustentada (vogal), era fala — cancela em
-    // silêncio, sem contador e sem lâmpada. Palma real é estalo
-    // curto e seco seguido de silêncio.
-    lampClapPending=Math.min(3,lampClapPending+1);
-    if(lampClapConfirmTimer)clearTimeout(lampClapConfirmTimer);
-    lampClapConfirmTimer=setTimeout(function(){
-      lampClapConfirmTimer=null;
-      if(!lampClapsMode()){lampClapPending=0;return;}
-      lampClapCount=Math.min(3,lampClapCount+lampClapPending);
-      lampClapPending=0;
-      var room=lampClapRoom(lampClapCount);
-      lampClapPill("👏 "+lampClapCount+(lampClapCount===1?" palma":" palmas")+
-        " — "+room+"…",true);
-      if(lampClapTimer)clearTimeout(lampClapTimer);
-      lampClapTimer=setTimeout(function(){
-        lampClapTimer=null;
-        var count=lampClapCount;lampClapCount=0;
-        if(!lampClapsMode()){lampClapPill("Escuta desativada: palmas não acionam nada.");return;}
-        var target=lampClapRoom(count);
-        if(!target)return;
-        lampClapPill("👏 "+count+(count===1?" palma":" palmas")+
-          " — acionando a lâmpada da "+target+"…",true);
-        lampCommandRun(target,"toggle");
-      },1200);
-    },240);
-  }
-  // Comando de lâmpada por voz (conta do Davi): "acende a sala",
-  // "apaga a lâmpada do quarto", "cozinha azul", "sala brilho 50".
-  function lampVoiceCommand(heard){
-    var t=autoNorm(heard);
-    var m=t.match(/^(acende|acender|liga|ligar|apaga|apagar|desliga|desligar) (a |o )?(lampada |luz )?(da |do )?(sala|cozinha|quarto)$/);
-    if(m)return{room:m[5],command:/^(acende|acender|liga|ligar)$/.test(m[1])?"on":"off"};
-    m=t.match(/^(sala|cozinha|quarto) (vermelho|verde|azul|amarelo|rosa|roxo|laranja|branco)$/)||
-      t.match(/^(deixa|deixar|muda|mudar|coloca|colocar) (a |o )?(lampada |luz )?(da |do )?(sala|cozinha|quarto) (para |pra )?(vermelho|verde|azul|amarelo|rosa|roxo|laranja|branco)$/);
-    if(m)return{room:m[m.length-2],command:"color",color:m[m.length-1]};
-    m=t.match(/^(sala|cozinha|quarto) brilho (\d{1,3})$/);
-    if(m)return{room:m[1],command:"brightness",value:Number(m[2])};
-    return null;
-  }
-  function openLampsConfig(){
-    if(!isDaviAccount()){toast("Lâmpadas e palmas são só da sua conta, chefe.");return;}
-    var old=$("lamps-config");if(old)old.remove();
-    var p=profile();
-    var box=document.createElement("div");
-    box.id="lamps-config";box.className="lamps-config";
-    box.innerHTML=
-      '<div class="lamps-card" role="dialog" aria-label="Lâmpadas e palmas">'+
-      '<div class="lamps-head"><strong>Lâmpadas e palmas</strong>'+
-      '<button type="button" id="lamps-close">✕ Fechar</button></div>'+
-      '<p class="lamps-hint">1 palma forte = sala · 2 = cozinha · 3 = quarto '+
-      '(liga/desliga), dentro do Modo Tecnologia com a escuta ativada. '+
-      'Fora do Modo, 2 palmas continuam abrindo o Modo Tecnologia. '+
-      'Escuta desativada = palmas não funcionam.</p>'+
-      '<label class="lamps-row"><span>Palmas nas lâmpadas</span>'+
-      '<input type="checkbox" id="lamps-claps-on"'+
-      (p.settings.lampClapsEnabled!==false?" checked":"")+'></label>'+
-      '<label class="lamps-row"><span>Sensibilidade da palma forte '+
-      '<b id="lamps-sens-val">'+(p.settings.lampClapSensitivity||100)+'%</b></span>'+
-      '<input type="range" id="lamps-sens" min="50" max="200" step="5" value="'+
-      (p.settings.lampClapSensitivity||100)+'"></label>'+
-      '<p class="lamps-hint">Maior = palma mais fraca já conta. '+
-      'Se falar alto ou a TV acionar, diminua.</p>'+
-      '<label>Região Tuya <select id="lamps-region">'+
-      '<option value="us">América (us)</option><option value="eu">Europa (eu)</option>'+
-      '<option value="cn">China (cn)</option><option value="in">Índia (in)</option></select></label>'+
-      '<label>Client ID do projeto Tuya <input id="lamps-client" maxlength="80" autocomplete="off"></label>'+
-      '<label>Segredo do projeto (só ao cadastrar ou trocar) '+
-      '<input id="lamps-secret" type="password" maxlength="120" autocomplete="new-password" '+
-      'placeholder="Deixe vazio para manter o já salvo"></label>'+
-      '<label>Código da lâmpada da sala <input id="lamps-sala" maxlength="80" autocomplete="off"></label>'+
-      '<label>Código da lâmpada da cozinha <input id="lamps-cozinha" maxlength="80" autocomplete="off"></label>'+
-      '<label>Código da lâmpada do quarto <input id="lamps-quarto" maxlength="80" autocomplete="off"></label>'+
-      '<div class="lamps-btns"><button type="button" id="lamps-save" class="lamps-main">Salvar lâmpadas</button></div>'+
-      '<div class="lamps-btns">'+
-      '<button type="button" data-lamp-test="sala">Testar sala</button>'+
-      '<button type="button" data-lamp-test="cozinha">Testar cozinha</button>'+
-      '<button type="button" data-lamp-test="quarto">Testar quarto</button></div>'+
-      '<p class="lamps-hint">Antes: pareie cada lâmpada no app Smart Life '+
-      '(Wi-Fi 2.4 GHz, interruptor da parede sempre ligado) e crie o projeto '+
-      'grátis em iot.tuya.com. Interruptor desligado = sem energia, '+
-      'nenhuma palma acende.</p>'+
-      '<p id="lamps-status" role="status"></p></div>';
-    document.body.appendChild(box);
-    var status=function(t){var el=$("lamps-status");if(el)el.textContent=t;};
-    $("lamps-close").addEventListener("click",function(){box.remove();});
-    $("lamps-claps-on").addEventListener("change",function(){
-      var pp=profile();pp.settings.lampClapsEnabled=this.checked;persist();
-      syncClapListener(true);
-      status(this.checked?"Palmas ligadas: 1 sala, 2 cozinha, 3 quarto.":
-        "Palmas desligadas. Fora do Modo, 2 palmas ainda abrem o Modo Tecnologia.");
-    });
-    $("lamps-sens").addEventListener("input",function(){
-      var pp=profile();pp.settings.lampClapSensitivity=Number(this.value)||100;
-      $("lamps-sens-val").textContent=pp.settings.lampClapSensitivity+"%";
-      persist();
-    });
-    lampApi("get").then(function(j){
-      if(!j||!j.success){status((j&&j.error)||"Não consegui carregar a configuração.");return;}
-      var lm=j.lamps||{};
-      $("lamps-region").value=lm.region||"us";
-      $("lamps-client").value=lm.clientId||"";
-      $("lamps-sala").value=lm.salaId||"";
-      $("lamps-cozinha").value=lm.cozinhaId||"";
-      $("lamps-quarto").value=lm.quartoId||"";
-      status(lm.secretSaved?"Configuração carregada (segredo já salvo no servidor).":
-        "Ainda não configurado: nenhum comando será enviado até salvar.");
-    }).catch(function(){status("Não consegui falar com o servidor agora.");});
-    $("lamps-save").addEventListener("click",function(){
-      status("Salvando…");
-      lampApi("save",{lamps:{
-        region:$("lamps-region").value,
-        clientId:$("lamps-client").value.trim(),
-        secret:$("lamps-secret").value.trim(),
-        salaId:$("lamps-sala").value.trim(),
-        cozinhaId:$("lamps-cozinha").value.trim(),
-        quartoId:$("lamps-quarto").value.trim()}}).then(function(j){
-        if(j&&j.success){$("lamps-secret").value="";
-          status("Lâmpadas salvas. Teste cada cômodo ou bata palmas: 1 sala, 2 cozinha, 3 quarto.");}
-        else status((j&&j.error)||"Não consegui salvar.");
-      }).catch(function(){status("Não consegui falar com o servidor agora.");});
-    });
-    box.querySelectorAll("[data-lamp-test]").forEach(function(btn){
-      btn.addEventListener("click",function(){
-        status("Acionando "+btn.getAttribute("data-lamp-test")+"…");
-        lampCommandRun(btn.getAttribute("data-lamp-test"),"toggle",{speak:false})
-          .then(function(j){
-            status(j&&j.ok?"Funcionou: lâmpada da "+j.room+" "+j.action+".":
-              ((j&&j.error)||"Não confirmou."));
-          });
-      });
-    });
   }
   function techWavePath(time,shift,scale){
     var d="",n=28,i,idx,s,y;
@@ -11519,7 +11263,6 @@
   }
   function techAskAndSpeakInner(heard,gen,spec){
     // 1.0.206: ele falou — qualquer palma pendente era a fala dele.
-    try{lampClapCancel();}catch(e){}
     maybeAdaptSpeechLanguage(heard);
     // Nome no começo/fim dentro da conversa: remove só o nome.
     try{var wex=wakeExtract(heard,wakeTargetNow());
@@ -11560,15 +11303,6 @@
         techNavRecord(heard,textMsg);
         setTechState("speaking","Falando…");
         return instantSpeak(textMsg);
-      }
-      // Lâmpadas do Davi por voz (sala/cozinha/quarto).
-      var lampCmd=isDaviAccount()?lampVoiceCommand(heard):null;
-      if(lampCmd){
-        if(spec)spec.cancel();
-        setTechState("processing","Lâmpada da "+lampCmd.room+"…");
-        return lampCommandRun(lampCmd.room,lampCmd.command,
-          {color:lampCmd.color,value:lampCmd.value}).then(function(){
-          setTechState("","Ouvindo…");});
       }
       // Resposta automática local (1.0.203): fala comum responde
       // na hora, sem IA/rede/cota. Confirmações pendentes (acima
@@ -13090,7 +12824,7 @@
     ["◉","Ver minha tela (PC)","Diga “ver minha tela” e escolha a tela/janela no seletor do navegador: ela vê fotos a cada poucos segundos e guia por voz onde clicar, sem salvar nada. Pare dizendo “parar de ver minha tela”. Não compartilhe tela com senha ou banco."],
     ["✉","Adicionar conta do Google (seguro)","Diga ou escreva “adicione a conta nome@gmail.com no Google”: com a extensão companheira autorizada, ela abre outra janela na página oficial do Google, preenche o e-mail, clica em avançar e para na tela da senha para você digitar. Senha nunca passa pelo KorweBot: não mande senha na conversa. Sem extensão, abre a página e deixa o e-mail copiado para colar."],
     ["⧉","Telas separadas (outro monitor/TV)","No Modo tecnologia, Biblioteca e Configurações abrem em janelas próprias para arrastar a outro monitor ou à TV, enquanto esta janela mantém o Modo tecnologia. A janela filha usa o mesmo perfil e as mudanças sincronizam entre as janelas; se o navegador bloquear a abertura automática, aparece botão grande para abrir a segunda janela com um clique."],
-    ["⧉","Texto da conversa em outro monitor","O texto do que você fala e da resposta fica na parte inferior direita. Com as peças destravadas no cadeado, arraste pelo cabeçalho para outro canto — a posição fica salva. Botão Janela no painel, voz 'separar texto' ou arrastar até a borda separa o texto em janela própria para levar a outro monitor: o texto surge lá palavra por palavra junto com a voz, que continua na tela principal. Fechar a janela traz o texto de volta. Chamar só pelo nome responde a saudação na hora; 'desativa o sistema de escuta' desativa e para a fala. Na conta do dono, palmas fortes comandam as lâmpadas: 1 sala, 2 cozinha, 3 quarto."]
+    ["⧉","Texto da conversa em outro monitor","O texto do que você fala e da resposta fica na parte inferior direita. Com as peças destravadas no cadeado, arraste pelo cabeçalho para outro canto — a posição fica salva. Botão Janela no painel, voz 'separar texto' ou arrastar até a borda separa o texto em janela própria para levar a outro monitor: o texto surge lá palavra por palavra junto com a voz, que continua na tela principal. Fechar a janela traz o texto de volta. Chamar só pelo nome responde a saudação na hora; 'desativa o sistema de escuta' desativa e para a fala."]
   ];
   function openTechCapabilities(){
     var box=$("tech-caps"),grid=$("tech-caps-grid");if(!box||!grid)return;
@@ -17156,8 +16890,6 @@
     ["Abrindo as configurações de voz, {chefe}.","Voz nas configurações, {chefe}. Sua escolha manual continua mandando.","Aqui você troca minha voz, {chefe}."],"open-dest:voice-settings"],
   ["abrir_treino","Abrir respostas automáticas","abre as respostas automáticas|mostra as respostas automáticas|abre o banco treinado|mostra o banco treinado|quero ver o banco de respostas|abre o treinamento|mostra o treinamento",
     ["Abrindo o banco de respostas automáticas, {chefe}. Ele já vem pronto; treinar é opcional.","Banco treinado na tela, {chefe}. Você não precisa escrever nada.","Aqui estão as respostas automáticas, {chefe}."],"open-training"],
-  ["abrir_lampadas","Abrir lâmpadas e palmas","abre as lâmpadas|mostra as lâmpadas|abre lâmpadas e palmas|mostra lâmpadas e palmas|configurações das lâmpadas|abre a configuração das lâmpadas",
-    ["Abrindo lâmpadas e palmas, {chefe}.","Configuração das lâmpadas na tela, {chefe}.","Aqui estão lâmpadas e palmas, {chefe}."],"open-lamps"],
   ["musica_estado","Estado da música","a música está tocando|tem música tocando|qual música está tocando|o que está tocando|música está pausada|estado da música|está tocando alguma música",
     ["Estado da música agora: {musica}, {chefe}.","Neste momento, {musica}, {chefe}.","Pelo tocador desta tela: {musica}, {chefe}."]],
   ["musica_pausar","Pausar música","pausa a música|pausar a música|pausa música|pausar música|pausa o vídeo|pausar o youtube|segura a música|congela a música",
@@ -17196,22 +16928,6 @@
     ["Uso o servidor quando a pergunta não está no banco treinado ou quando fico em dúvida, {chefe}.","Pergunta conhecida eu respondo aqui; pergunta nova eu mando processar, {chefe}.","Só processo no servidor o que não tenho resposta pronta e confiante, {chefe}."]],
   ["nao_sabe_tudo","Limite honesto","você sabe tudo|você responde qualquer coisa|você sabe responder tudo|você nunca erra|você acerta sempre|você sabe todas as respostas",
     ["Não sei tudo, {chefe}. O banco cobre o que foi treinado; o resto eu processo ou admito que não sei.","Não acerto sempre, {chefe}. Prefiro cair no caminho normal a fingir certeza.","Tenho muitas respostas prontas, {chefe}, mas pergunta nova continua precisando do servidor."]],
-  ["palmas_estado","Palmas e lâmpadas","como funcionam as palmas|palmas das lâmpadas estão ligadas|quantas palmas para cada lâmpada|o que as palmas fazem|palma acende qual lâmpada|como uso palmas nas lâmpadas",
-    ["Dentro do Modo, com escuta ativada: uma palma sala, duas cozinha, três quarto, {chefe}. Agora as palmas estão {palmas}.","O esquema é um, dois e três palmas para sala, cozinha e quarto, {chefe}. Estado agora: {palmas}.","Palmas só valem com escuta ativada no Modo, {chefe}; neste momento estão {palmas}."]],
-  ["lampada_sala_ligar","Acender sala","acende a sala|acender a sala|liga a sala|ligar a sala|acende a lâmpada da sala|liga a luz da sala|acende a luz da sala",
-    ["Vou acender a sala, {chefe}.","Pedindo para ligar a lâmpada da sala, {chefe}.","Sala, ligando pelo comando, {chefe}."],"lamp:sala:on"],
-  ["lampada_sala_desligar","Apagar sala","apaga a sala|apagar a sala|desliga a sala|desligar a sala|apaga a lâmpada da sala|desliga a luz da sala|apaga a luz da sala",
-    ["Vou apagar a sala, {chefe}.","Pedindo para desligar a lâmpada da sala, {chefe}.","Sala, desligando pelo comando, {chefe}."],"lamp:sala:off"],
-  ["lampada_cozinha_ligar","Acender cozinha","acende a cozinha|acender a cozinha|liga a cozinha|ligar a cozinha|acende a lâmpada da cozinha|liga a luz da cozinha|acende a luz da cozinha",
-    ["Vou acender a cozinha, {chefe}.","Pedindo para ligar a lâmpada da cozinha, {chefe}.","Cozinha, ligando pelo comando, {chefe}."],"lamp:cozinha:on"],
-  ["lampada_cozinha_desligar","Apagar cozinha","apaga a cozinha|apagar a cozinha|desliga a cozinha|desligar a cozinha|apaga a lâmpada da cozinha|desliga a luz da cozinha|apaga a luz da cozinha",
-    ["Vou apagar a cozinha, {chefe}.","Pedindo para desligar a lâmpada da cozinha, {chefe}.","Cozinha, desligando pelo comando, {chefe}."],"lamp:cozinha:off"],
-  ["lampada_quarto_ligar","Acender quarto","acende o quarto|acender o quarto|liga o quarto|ligar o quarto|acende a lâmpada do quarto|liga a luz do quarto|acende a luz do quarto",
-    ["Vou acender o quarto, {chefe}.","Pedindo para ligar a lâmpada do quarto, {chefe}.","Quarto, ligando pelo comando, {chefe}."],"lamp:quarto:on"],
-  ["lampada_quarto_desligar","Apagar quarto","apaga o quarto|apagar o quarto|desliga o quarto|desligar o quarto|apaga a lâmpada do quarto|desliga a luz do quarto|apaga a luz do quarto",
-    ["Vou apagar o quarto, {chefe}.","Pedindo para desligar a lâmpada do quarto, {chefe}.","Quarto, desligando pelo comando, {chefe}."],"lamp:quarto:off"],
-  ["lampada_como","Como usar lâmpadas","como controlo as lâmpadas|como acendo as lâmpadas|como mudo a cor da lâmpada|como funciona a lâmpada inteligente|o que preciso para as lâmpadas funcionarem",
-    ["Com as lâmpadas pareadas e salvas, peça “acende a sala”, “apaga o quarto” ou “sala azul”, {chefe}.","Primeiro pareie no Smart Life e salve em Lâmpadas e palmas; depois eu comando por voz ou palmas, {chefe}.","Sem pareamento e códigos salvos eu não envio comando nenhum, {chefe}; com tudo salvo, é só pedir o cômodo."]],
   ["fechar_tela","Fechar tela","fecha isso|fechar isso|fecha a tela|fechar a tela|fecha essa janela|tira isso da tela|fecha o painel|esconde isso",
     ["Fechando, {chefe}.","Tirei da tela, {chefe}.","Pronto, fechei o que estava aberto, {chefe}."],"close-screen"],
   ["voltar_tela","Voltar tela","volta|voltar|volta a tela|retorna|volta para trás|tela anterior|volta uma tela",
@@ -17423,9 +17139,7 @@
   ["tema_escuro", "Tema escuro", "tema escuro|modo escuro|tela clara demais|tema claro", ["Tema se troca nas configurações de aparência, {chefe}.", "Escuro cansa menos à noite, {chefe}.", "Seus painéis já são azuis escuros, {chefe}, do seu jeito."]],
   ["fonte_tamanho", "Tamanho da letra", "letra muito pequena|aumenta a letra|fonte maior|não enxergo o texto", ["Zoom do navegador aumenta tudo na hora, {chefe}: controle e mais.", "Letra maior ajuda leitura longa, {chefe}.", "Ajusta o zoom até ficar confortável, {chefe}."]],
   ["brilho_tela", "Brilho da tela", "tela muito clara|diminui o brilho|brilho da tela|tela escura demais", ["Brilho se ajusta nas teclas do notebook ou nas configurações do sistema, {chefe}.", "À noite, brilho menor descansa o olho, {chefe}.", "De dia, brilho maior vence o reflexo, {chefe}."]],
-  ["economia_energia", "Economia de energia", "economizar energia|conta de luz alta|gastar menos luz|lâmpada econômica", ["LED e apagar o que não usa cortam a conta, {chefe}.", "Aparelho em espera também consome, {chefe}. Desliga da tomada o que der.", "Luz natural de dia é grátis, {chefe}."]],
-  ["lampada_cor", "Cor da lâmpada", "muda a cor da lâmpada|lâmpada azul|sala azul|cor da luz da sala", ["Com a lâmpada pareada e salva, peça o cômodo e a cor, {chefe}, que eu comando de verdade.", "Cor só muda com lâmpada configurada, {chefe}. Sem pareamento eu não finjo.", "Exemplo: sala azul, cozinha branca, quarto vermelho, {chefe}."]],
-  ["casa_inteligente", "Casa inteligente", "casa inteligente como funciona|automatizar a casa|controle da casa por voz|aparelhos inteligentes", ["Casa inteligente é aparelho conectado recebendo comando, {chefe}: luz, tomada, TV.", "Começa por um cômodo só, {chefe}, e expande quando funcionar.", "Voz controlando luz você já tem o caminho, {chefe}."]],
+  ["economia_energia", "Economia de energia", "economizar energia|conta de luz alta|gastar menos luz", ["LED e apagar o que não usa cortam a conta, {chefe}.", "Aparelho em espera também consome, {chefe}. Desliga da tomada o que der.", "Luz natural de dia é grátis, {chefe}."]],
   ["tv_controlar", "Controlar TV", "controla a tv|liga a tv por voz|muda o canal|volume da tv", ["TV eu controlo se ela estiver conectada e configurada, {chefe}; sem isso, não finjo.", "Sua TV hoje é tela do notebook pelo HDMI, {chefe}. Comando nela depende de integração.", "Me diz o modelo e a ligação, {chefe}, que eu vejo o caminho real."]],
   ["ar_condicionado", "Ar-condicionado", "liga o ar|ar condicionado por voz|esfriar o quarto|ventilador liga", ["Ar e ventilador por voz pedem aparelho inteligente ou controle infravermelho configurado, {chefe}.", "Sem integração salva, eu não envio comando, {chefe}. Honestidade primeiro.", "Com o aparelho certo pareado, vira comando simples, {chefe}."]],
   ["fechadura", "Fechadura", "fechadura inteligente|tranca por voz|abrir a porta por voz|segurança da porta", ["Porta é segurança séria, {chefe}: fechadura inteligente exige instalação e cuidado redobrado.", "Abrir porta por voz sem confirmação forte é risco, {chefe}. Não recomendo.", "Se um dia fizer, que seja com trava e registro, {chefe}."]],
@@ -17622,9 +17336,6 @@
       }else if(cat.action==="rate-down"){
         var nr2=Math.max(0.5,Math.round(((ctx.rate||1.3)-0.15)*100)/100);
         action={type:"rate",value:nr2};ctx=Object.assign({},ctx,{rate:nr2});
-      }else if(cat.action.indexOf("lamp:")===0){
-        var parts=cat.action.split(":");
-        action={type:"lamp",room:parts[1],command:parts[2]};
       }else if(cat.action.indexOf("open-dest:")===0){
         action={type:"open-dest",dest:cat.action.slice(10)};
       }else action={type:cat.action};
@@ -17833,9 +17544,7 @@
       techOn:techOn(),evOn:evVisible()||!!evChildKind,
       listenOn:listenSystemOn(),musicState:musicState,musicLabel:musicLabel,
       panelsLabel:panelsLabel,
-      clapsLabel:lampClapsMode()?"ativas agora no Modo com escuta ligada":
-        p&&p.settings.lampClapsEnabled===false?"desligadas nas configurações":
-        "aguardando o Modo Tecnologia com escuta ativada",
+      clapsLabel:"duas palmas fora do Modo abrem o Modo Tecnologia",
       voiceLabel:voiceLabel,version:WEB_VERSION,
       displayName:p&&p.settings.displayNameExplicit?
         String(p.settings.displayName||"").trim():"",
@@ -17928,9 +17637,6 @@
         if(evChildKind)evPostCommand("training-open");
         else openOwnerAutoAnswersSettings();
       }
-      else if(a.type==="open-lamps"){
-        if(evChildKind)evPostCommand("lamps-open");else openLampsConfig();
-      }
       else if(a.type==="open-camera"){
         var camBtn=$("ev-camera-open");
         if(camBtn)camBtn.click();
@@ -17939,9 +17645,6 @@
           a.type==="music-stop"){
         youtubeMusicAnswer({action:a.type==="music-pause"?"pause":
           a.type==="music-resume"?"resume":"stop"});
-      }
-      else if(a.type==="lamp"){
-        lampCommandRun(a.room,a.command,{});
       }
       else if(a.type==="open-map")setEvMapMode("mapa");
       else if(a.type==="map-robot")setEvMapMode("robo");
@@ -19546,12 +19249,22 @@
       var energy=0;
       for(var i=0;i<frame;i++)energy+=samples[start+i]*samples[start+i];
       if(Math.sqrt(energy/frame)<0.02)continue;
-      var bestLag=0,bestVal=0;
+      var vals=[],bestVal=0;
       for(var lag=minLag;lag<=maxLag;lag++){
         var sum=0;
         for(var j=0;j<frame-lag;j++)sum+=samples[start+j]*samples[start+j+lag];
-        var val=sum/energy;
-        if(val>bestVal){bestVal=val;bestLag=lag;}
+        var val=sum/energy;vals.push(val);
+        if(val>bestVal)bestVal=val;
+      }
+      // 1.0.234: primeiro pico perto do máximo, senão o eco da
+      // amostra fazia a autocorrelação escolher o dobro do
+      // período (tom uma oitava abaixo do real).
+      var bestLag=0;
+      for(var li=0;li<vals.length;li++){
+        if(vals[li]>=bestVal*0.92&&
+          (li===0||vals[li]>=vals[li-1])&&
+          (li===vals.length-1||vals[li]>=vals[li+1])){
+          bestLag=minLag+li;break;}
       }
       if(bestLag&&bestVal>0.45)pitches.push(sampleRate/bestLag);
     }
@@ -19559,14 +19272,18 @@
     var pitch=pitches.length?pitches[Math.floor(pitches.length/2)]:120;
     pitch=Math.max(65,Math.min(320,pitch));
     var bright=totE>0?Math.sqrt(diffE/totE):0.35;
+    // 1.0.234: brilho antigo caía no piso 0,6 e encolhia todos
+    // os formantes (voz abafada/inaudível). Faixa estreita agora.
     return {pitch:Math.round(pitch*10)/10,
-      brightness:Math.max(0.6,Math.min(1.5,bright*2.2)),
+      brightness:Math.max(0.9,Math.min(1.12,0.85+bright*0.8)),
       voicedFrames:pitches.length};
   }
   function localCloneSynth(text,profile){
     var sr=22050,ph=localClonePhonemes(text);
-    var basePitch=(profile&&profile.pitch)||120;
-    var bright=(profile&&profile.brightness)||1;
+    // Perfil antigo guardado pode ter brilho/tom fora da faixa:
+    // limita aqui também, sem precisar reimportar o MP3.
+    var basePitch=Math.max(80,Math.min(300,(profile&&profile.pitch)||120));
+    var bright=Math.max(0.9,Math.min(1.12,(profile&&profile.brightness)||1));
     var formants={a:[730,1090,2440],e:[530,1840,2480],i:[270,2290,3010],
       o:[570,840,2410],u:[300,870,2240],A:[650,1000,2400],
       E:[500,1700,2450],I:[280,2100,2900],O:[520,800,2350],U:[320,820,2200]};
@@ -19590,42 +19307,73 @@
     if(!segs.length)segs.push({c:"a",dur:0.1,type:"voiced",f:formants.a});
     var total=0;segs.forEach(function(sg){total+=Math.round(sg.dur*sr);});
     var out=new Float32Array(total);
-    // Três ressoadores de formante com coeficientes suavizados.
-    var res=[0,1,2].map(function(){return{y1:0,y2:0,coef:0,r:0.96};});
+    // 1.0.234: síntese refeita. A antiga tinha deslocamento DC
+    // na excitação (-0,12 constante) que saturava os
+    // ressoadores: 95% da energia abaixo de 300 Hz, zumbido
+    // clipado e inaudível. Agora: fonte glotal sem DC, formantes
+    // em cascata com ganho normalizado, passa-altas e volume
+    // normalizado por RMS (audível, sem estourar).
+    var res=[0,1,2].map(function(){return{y1:0,y2:0};});
     var curF=[500,1200,2500],phase=0,seed=22222,pos=0;
+    var glot1=0,glot2=0,hpX=0,hpY=0,noiseLp=0,lp1=0,lp2=0;
     var question=/\?\s*$/.test(String(text||""));
     segs.forEach(function(sg,si){
       var n=Math.round(sg.dur*sr);
       var target=sg.f||curF;
       for(var k=0;k<n;k++,pos++){
         var frac=total?pos/total:0;
-        var pitch=basePitch*(1.04-0.1*frac+(question?0.16*Math.max(0,frac-0.75)*4:0));
+        var pitch=basePitch*(1.03-0.08*frac+(question?0.14*Math.max(0,frac-0.75)*4:0));
         phase+=pitch/sr;if(phase>=1)phase-=1;
         seed=(seed*1103515245+12345)&0x7fffffff;
         var noise=seed/0x40000000-1;
         var exc=0;
-        if(sg.type==="voiced")exc=(phase<pitch/sr*2?1:0)-0.12+noise*0.03;
-        else if(sg.type==="fricative")exc=noise*0.7;
-        else if(sg.type==="plosive")exc=(k>n*0.55&&k<n*0.8)?noise*0.9:0;
-        var env=Math.min(1,k/(sr*0.012),(n-k)/(sr*0.015));
-        if(sg.type==="silence")env=0;
-        var y=0;
-        for(var m=0;m<3;m++){
-          curF[m]+=(target[m]*bright-curF[m])*0.004;
-          var bw=[90,110,140][m];
-          var R=Math.exp(-Math.PI*bw/sr);
-          var coef=2*R*Math.cos(2*Math.PI*Math.min(curF[m],sr*0.45)/sr);
-          var amp=[1,0.55,0.28][m];
-          var v=exc*amp+coef*res[m].y1-R*R*res[m].y2;
-          res[m].y2=res[m].y1;res[m].y1=v;y+=v*(1-R)*2.2;
+        if(sg.type==="voiced"){
+          // Trem de pulsos glotais suavizado (sem DC, amplitude
+          // comparável às fricativas: vogal audível).
+          var pulse=phase<pitch/sr?1:0;
+          var a=1-Math.exp(-2*Math.PI*2500/sr);
+          glot1+=a*(pulse-glot1);glot2+=a*(glot1-glot2);
+          exc=glot2*6+noise*0.01;
+        }else if(sg.type==="fricative"){
+          noiseLp+=0.25*(noise-noiseLp);
+          exc=(noise-noiseLp)*1.2;
+        }else if(sg.type==="plosive"){
+          noiseLp+=0.25*(noise-noiseLp);
+          exc=(k>n*0.5&&k<n*0.85)?(noise-noiseLp)*1.6:0;
         }
-        if(sg.type==="fricative")y+=noise*0.12;
-        out[pos]=Math.max(-0.92,Math.min(0.92,y*env*0.8));
+        var env=Math.min(1,k/(sr*0.008),(n-k)/(sr*0.01));
+        if(sg.type==="silence")env=0;
+        var y=exc;
+        for(var m=0;m<3;m++){
+          curF[m]+=(target[m]*bright-curF[m])*0.01;
+          var bw=[80,100,130][m];
+          var R=Math.exp(-Math.PI*bw/sr);
+          var F=Math.min(curF[m],sr*0.45);
+          var coef=2*R*Math.cos(2*Math.PI*F/sr);
+          var A=(1-R*R)*[1,1.5,1.3][m];
+          var v=A*y+coef*res[m].y1-R*R*res[m].y2;
+          res[m].y2=res[m].y1;res[m].y1=v;y=v;
+        }
+        if(sg.type==="fricative")y+=exc*0.04;
+        // Passa-altas 60 Hz: mata qualquer DC/zumbido grave.
+        var hpA=1/(1+2*Math.PI*60/sr);
+        hpY=hpA*(hpY+y-hpX);hpX=y;
+        // Inclinação espectral de voz: corta o chiado acima de ~4 kHz.
+        var lpA=1-Math.exp(-2*Math.PI*3800/sr);
+        lp1+=lpA*(hpY-lp1);lp2+=lpA*(lp1-lp2);
+        out[pos]=lp2*env;
       }
     });
-    // Normaliza sem estourar.
-    var peak=0;for(var q=0;q<out.length;q++)peak=Math.max(peak,Math.abs(out[q]));
-    if(peak>0.01){var g=0.85/peak;for(var w=0;w<out.length;w++)out[w]*=g;}
+    // Volume normal: RMS alvo audível, pico limitado sem clipar.
+    var peak=0,sum=0;
+    for(var q=0;q<out.length;q++){peak=Math.max(peak,Math.abs(out[q]));sum+=out[q]*out[q];}
+    var rms=out.length?Math.sqrt(sum/out.length):0;
+    if(rms>0.0001){
+      // RMS alvo + limitador suave: picos de consoante não
+      // podem deixar a voz inteira baixa.
+      var g=0.17/rms;
+      for(var w=0;w<out.length;w++)out[w]=Math.tanh(out[w]*g)*0.92;
+    }
     return {samples:out,sampleRate:sr,phonemes:ph,duration:out.length/sr};
   }
   function localCloneWav(samples,sampleRate){
@@ -19711,6 +19459,13 @@
       return new Promise(function(r){setTimeout(r,0);}).then(function(){
         var genStarted=performance.now();
         var result=localCloneSynth(chunk,rec);
+        var chkPeak=0,chkSum=0;
+        for(var ci=0;ci<result.samples.length;ci++){
+          chkPeak=Math.max(chkPeak,Math.abs(result.samples[ci]));
+          chkSum+=result.samples[ci]*result.samples[ci];}
+        var chkRms=result.samples.length?Math.sqrt(chkSum/result.samples.length):0;
+        if(!(chkPeak>0.05&&chkRms>0.01))
+          throw new Error("a voz importada gerou áudio inaudível neste PC");
         var genMs=performance.now()-genStarted;
         var blob=localCloneWav(result.samples,result.sampleRate);
         if(raf)cancelAnimationFrame(raf);

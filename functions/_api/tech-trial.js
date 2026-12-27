@@ -157,123 +157,6 @@ function stateFrom(start, now) {
     : { state: "expired", trialStart: start, remainingMs: 0 };
 }
 
-const lampStr = (v, n) => String(v || "").trim().slice(0, n);
-// 1.0.205: lâmpadas da casa do Davi (sala/cozinha/quarto) dentro
-// desta função — o plano Hobby limita 12 funções, sem função nova.
-// Configuração separada da Juliana; segredo Tuya cifrado.
-const OWNER_LAMPS_KEY = "korwe:owner:lamps";
-const OWNER_LAMP_ROOMS = { sala: "salaId", cozinha: "cozinhaId", quarto: "quartoId" };
-function ownerEmptyLamps() {
-  return { region: "us", clientId: "", secretEnc: "",
-    salaId: "", cozinhaId: "", quartoId: "" };
-}
-async function ownerLoadLamps() {
-  const raw = await redis(["GET", OWNER_LAMPS_KEY]);
-  if (!raw) return ownerEmptyLamps();
-  try { return { ...ownerEmptyLamps(), ...JSON.parse(String(raw)) }; }
-  catch { return ownerEmptyLamps(); }
-}
-async function ownerLampEncKey() {
-  const base = String(process.env.FEEDBACK_TOKEN || "");
-  if (!base) return null;
-  const raw = await crypto.subtle.digest("SHA-256",
-    new TextEncoder().encode("davi-lamps:" + base));
-  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
-}
-async function ownerLampEncrypt(text) {
-  const key = await ownerLampEncKey(); if (!key) return null;
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key,
-    new TextEncoder().encode(text));
-  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
-  return b64(iv) + "." + b64(ct);
-}
-async function ownerLampDecrypt(enc) {
-  const key = await ownerLampEncKey(); if (!key || !enc) return "";
-  try {
-    const [ivB, ctB] = String(enc).split(".");
-    const un = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0));
-    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: un(ivB) }, key, un(ctB));
-    return new TextDecoder().decode(pt);
-  } catch { return ""; }
-}
-// Tuya OpenAPI (Smart Life): assinatura HMAC-SHA256 oficial.
-const OWNER_TUYA_HOSTS = { us: "https://openapi.tuyaus.com", eu: "https://openapi.tuyaeu.com",
-  cn: "https://openapi.tuyacn.com", in: "https://openapi.tuyain.com" };
-async function ownerLampHmac(secret, text) {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text));
-  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
-}
-async function ownerLampTuyaCall(lamps, secret, method, path, body, accessToken) {
-  const host = OWNER_TUYA_HOSTS[lamps.region] || OWNER_TUYA_HOSTS.us;
-  const t = String(Date.now());
-  const bodyStr = body ? JSON.stringify(body) : "";
-  const contentHash = await sha256(bodyStr);
-  const stringToSign = [method, contentHash, "", path].join("\n");
-  const sign = await ownerLampHmac(secret, lamps.clientId + (accessToken || "") + t + stringToSign);
-  const res = await fetch(host + path, { method,
-    headers: { client_id: lamps.clientId, sign, t, sign_method: "HMAC-SHA256",
-      ...(accessToken ? { access_token: accessToken } : {}),
-      ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? bodyStr : undefined, signal: AbortSignal.timeout(10000) });
-  return res.json().catch(() => null);
-}
-async function ownerLampCommand(lamps, cmd) {
-  const room = OWNER_LAMP_ROOMS[cmd.room] ? cmd.room : "sala";
-  const deviceId = lamps[OWNER_LAMP_ROOMS[room]];
-  if (!lamps.clientId || !lamps.secretEnc || !deviceId)
-    return { configured: false, room,
-      error: "Lâmpada da " + room + " ainda não configurada, nenhum comando foi enviado. " +
-        "Pareie a lâmpada no Smart Life, cadastre o projeto Tuya e o código dela em Funções > Lâmpadas e palmas." };
-  const secret = await ownerLampDecrypt(lamps.secretEnc);
-  if (!secret) return { configured: true, room,
-    error: "Não consegui ler o segredo salvo. Cadastre de novo em Funções > Lâmpadas e palmas." };
-  const tok = await ownerLampTuyaCall(lamps, secret, "GET", "/v1.0/token?grant_type=1", null, "");
-  const accessToken = tok?.result?.access_token;
-  if (!tok?.success || !accessToken)
-    return { configured: true, room,
-      error: "A Tuya recusou a entrada: " + lampStr(tok?.msg || "sem resposta", 160) +
-        ". Confira Client ID, segredo e região." };
-  let action = cmd.action;
-  if (action === "toggle") {
-    const st = await ownerLampTuyaCall(lamps, secret, "GET",
-      `/v1.0/devices/${encodeURIComponent(deviceId)}`, null, accessToken);
-    const result = st?.result || {};
-    if (st?.success && result.online === false)
-      return { configured: true, room, online: false,
-        error: "A lâmpada da " + room + " está offline: confira se o interruptor da parede " +
-          "está ligado (desligado = sem energia, não consigo acender) e o Wi-Fi 2.4 GHz." };
-    const status = Array.isArray(result.status) ? result.status : [];
-    const sw = status.find((x) => x && x.code === "switch_led");
-    action = sw && sw.value ? "off" : "on";
-  }
-  const commands = [];
-  if (action === "on" || action === "off")
-    commands.push({ code: "switch_led", value: action === "on" });
-  if (action === "brightness")
-    commands.push({ code: "switch_led", value: true },
-      { code: "bright_value_v2", value: Math.round(Math.min(100, Math.max(1, cmd.value || 50)) * 10) });
-  if (action === "color") {
-    const colors = { vermelho: 0, verde: 120, azul: 240, amarelo: 60, rosa: 330, roxo: 270, laranja: 30, branco: null };
-    const h = colors[cmd.color];
-    commands.push({ code: "switch_led", value: true });
-    if (h === null || h === undefined) commands.push({ code: "work_mode", value: "white" });
-    else commands.push({ code: "work_mode", value: "colour" },
-      { code: "colour_data_v2", value: { h, s: 1000, v: 1000 } });
-  }
-  if (!commands.length) return { configured: true, room,
-    error: "Comando não reconhecido. Diga acender, apagar, uma cor ou o brilho." };
-  const res = await ownerLampTuyaCall(lamps, secret, "POST",
-    `/v1.0/devices/${encodeURIComponent(deviceId)}/commands`, { commands }, accessToken);
-  if (!res?.success)
-    return { configured: true, room,
-      error: "A lâmpada da " + room + " não confirmou: " + lampStr(res?.msg || "sem resposta da Tuya", 160) +
-        ". Confira se ela está ligada no interruptor da parede e no Wi-Fi 2.4 GHz." };
-  return { configured: true, room, ok: true, action };
-}
-
 async function handler(req) {
   const origin = req.headers.get("origin") || "";
   if (!originAllowed(req, origin)) {
@@ -303,7 +186,7 @@ async function handler(req) {
     body = JSON.parse(raw || "{}");
     if (!body || typeof body !== "object" || Array.isArray(body)) body = {};
   } catch { body = {}; }
-  const action = ["start", "claim-owner", "setup-owner", "set-plan", "set-profile-notes", "link-account", "downloads", "voice-import", "voice-import-status", "voice-import-delete", "voice-import-speak", "cloned-file-import", "cloned-file-list", "cloned-file-delete", "cloned-file-speak", "phrase-bank-status", "phrase-bank-prepare-one", "phrase-bank-get", "phrase-bank-clear", "lamps-get", "lamps-save", "lamps-lamp"].includes(body?.action)
+  const action = ["start", "claim-owner", "setup-owner", "set-plan", "set-profile-notes", "link-account", "downloads", "voice-import", "voice-import-status", "voice-import-delete", "voice-import-speak", "cloned-file-import", "cloned-file-list", "cloned-file-delete", "cloned-file-speak", "phrase-bank-status", "phrase-bank-prepare-one", "phrase-bank-get", "phrase-bank-clear"].includes(body?.action)
     ? body.action : "status";
   const email = String(body?.email || "").trim().toLowerCase().slice(0, 254);
   const deviceId = String(body?.deviceId || "").slice(0, 160);
@@ -542,41 +425,6 @@ async function handler(req) {
       : cloud?.email === JULIANA_EMAIL ? { evVisual: true, julianaVisual: true }
       : ownerVisualPart(false);
     const julianaPart = { julianaTools: cloud?.email === JULIANA_EMAIL };
-
-    // 1.0.205: lâmpadas do Davi — só dono autorizado, config própria.
-    if (action.startsWith("lamps-")) {
-      if (!evAuthorized)
-        return json(403, { success: false,
-          error: "Lâmpadas e palmas são só da conta do dono verificada. Nenhum comando foi enviado." }, origin);
-      const prevLamps = await ownerLoadLamps();
-      if (action === "lamps-get") {
-        const { secretEnc, ...pub } = prevLamps;
-        return json(200, { success: true,
-          lamps: { ...pub, secretSaved: Boolean(secretEnc) } }, origin);
-      }
-      if (action === "lamps-save") {
-        const lm = body?.lamps || {};
-        const d = { region: ["us", "eu", "cn", "in"].includes(lm.region) ? lm.region : "us",
-          clientId: lampStr(lm.clientId, 80), secretEnc: prevLamps.secretEnc || "",
-          salaId: lampStr(lm.salaId, 80), cozinhaId: lampStr(lm.cozinhaId, 80),
-          quartoId: lampStr(lm.quartoId, 80) };
-        const secret = lampStr(lm.secret, 120);
-        if (secret) {
-          const enc = await ownerLampEncrypt(secret);
-          if (!enc) return json(503, { success: false,
-            error: "Servidor sem chave para guardar o segredo com segurança." }, origin);
-          d.secretEnc = enc;
-        }
-        await redis(["SET", OWNER_LAMPS_KEY, JSON.stringify(d)]);
-        const { secretEnc, ...pub } = d;
-        return json(200, { success: true,
-          lamps: { ...pub, secretSaved: Boolean(secretEnc) } }, origin);
-      }
-      const r = await ownerLampCommand(prevLamps, {
-        room: lampStr(body?.room, 20), action: lampStr(body?.command, 20),
-        color: lampStr(body?.color, 20).toLowerCase(), value: Number(body?.value) });
-      return json(200, { success: Boolean(r.ok), ...r }, origin);
-    }
 
     // 1.0.200: banco de frases da voz clonada/importada.
     // Frase gerada fica guardada para sempre no Redis (teto com
