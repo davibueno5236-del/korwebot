@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.255", WEB_VERSION_CODE = 256;
+  var WEB_VERSION = "1.0.256", WEB_VERSION_CODE = 257;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -2932,7 +2932,6 @@
     // 1.0.183: sistema de vozes removido a pedido do Davi.
     // Limpa a escolha antiga para ninguém ficar preso nela;
     // a voz manual do navegador (William/Francisca) fica intacta.
-    delete p.settings.kokoroVoice;delete p.settings.kokoroVoiceVersion;
     p.scheduledEvents=sanitizeScheduledEvents(p.scheduledEvents);
     p.savedLinks=sanitizeSavedLinks(p.savedLinks);
     p.youtubeMusics=sanitizeYoutubeMusics(p.youtubeMusics);
@@ -21383,15 +21382,18 @@
       return conselheiraSpeak(text,queued,opts).catch(function(err){
         if(!conselheiraVoiceOn())return;
         var motivo=(err&&err.message)?String(err.message):"erro desconhecido";
+        // 1.0.256: sem modelo importado (ou com falha), ela
+        // avisa o motivo exato na tela e NÃO fala com outra
+        // voz fingindo ser a Conselheira.
         conselheiraSetStatus("Conselheira indisponível: "+motivo+
-          " Sua escolha continua salva.");
+          " Ela não vai falar com outra voz. Sua escolha "+
+          "continua salva.");
         if(Date.now()-conselheiraFallbackToastAt>30000){
           conselheiraFallbackToastAt=Date.now();
           toast("Conselheira indisponível agora: "+motivo+
-            " Usando a voz do navegador como reserva.");
+            " Ela não vai falar com outra voz.");
         }
-        return browserSpeakNative(text,queued,
-          Object.assign({},opts||{},{__importedFallback:true}));
+        return Promise.resolve();
       });
     }
     if(trainedVoiceOn()&&!(opts&&opts.__importedFallback)){
@@ -22005,43 +22007,16 @@
     return chain.then(function(r){ytDuck(false);globalSpeakEnd();return r;},
       function(err){ytDuck(false);globalSpeakEnd();throw err;});
   }
-  // ---------- Conselheira: voz da Dora neste PC (1.0.253) ----------
-  // Segunda IA do dono (não substitui a Víck): Kokoro pf_dora
-  // (Apache-2.0) rodando no navegador via ONNX Runtime Web +
-  // espeak-ng pt-BR, com o acabamento aprovado pelo Davi na
-  // amostra dora-mais-fina-107.mp3: velocidade 1,30, pitch
-  // líquido 0,97 x 1,07 (mais fina, sem robótico), grave leve
-  // (120/300 Hz), dinâmica preservada (sem achatar a voz),
-  // volume normalizado e eco leve de sala grande e quase vazia
-  // (70/130 ms, decaimentos 0,14/0,08 — oficina do Tony, sem
-  // exagerar). Só na conta do dono. O modelo leve (89 MB) só
-  // baixa quando a Conselheira é escolhida, com aviso e
-  // progresso, e fica em cache neste navegador para não baixar
-  // de novo. Público/Juliana inalterados; nenhuma voz removida.
-  var CONSELHEIRA_MODEL_URL="https://huggingface.co/onnx-community/"+
-    "Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model_quantized.onnx";
-  var CONSELHEIRA_VOICE_URL="https://huggingface.co/onnx-community/"+
-    "Kokoro-82M-v1.0-ONNX/resolve/main/voices/pf_dora.bin";
-  var CONSELHEIRA_VOCAB={";":1,":":2,",":3,".":4,"!":5,"?":6,"—":9,
-    "…":10,"\"":11,"(":12,")":13,"“":14,"”":15," ":16,"̃":17,
-    "ʣ":18,"ʥ":19,"ʦ":20,"ʨ":21,"ᵝ":22,"ꭧ":23,"A":24,"I":25,
-    "O":31,"Q":33,"S":35,"T":36,"W":39,"Y":41,"ᵊ":42,"a":43,
-    "b":44,"c":45,"d":46,"e":47,"f":48,"h":50,"i":51,"j":52,
-    "k":53,"l":54,"m":55,"n":56,"o":57,"p":58,"q":59,"r":60,
-    "s":61,"t":62,"u":63,"v":64,"w":65,"x":66,"y":67,"z":68,
-    "ɑ":69,"ɐ":70,"ɒ":71,"æ":72,"β":75,"ɔ":76,"ɕ":77,"ç":78,
-    "ɖ":80,"ð":81,"ʤ":82,"ə":83,"ɚ":85,"ɛ":86,"ɜ":87,"ɟ":90,
-    "ɡ":92,"ɥ":99,"ɨ":101,"ɪ":102,"ʝ":103,"ɯ":110,"ɰ":111,
-    "ŋ":112,"ɳ":113,"ɲ":114,"ɴ":115,"ø":116,"ɸ":118,"θ":119,
-    "œ":120,"ɹ":123,"ɾ":125,"ɻ":126,"ʁ":128,"ɽ":129,"ʂ":130,
-    "ʃ":131,"ʈ":132,"ʧ":133,"ʊ":135,"ʋ":136,"ʌ":138,"ɣ":139,
-    "ɤ":140,"χ":142,"ʎ":143,"ʒ":147,"ʔ":148,"ˈ":156,"ˌ":157,
-    "ː":158,"ʰ":162,"ʲ":164,"↓":169,"→":171,"↗":172,"↘":173,
-    "ᵻ":177};
+  // ---------- Conselheira: voz treinada do Colab (1.0.256) ----------
+  // Segunda IA do dono (não substitui a Víck). Usa SÓ a voz
+  // treinada do Colab com o acabamento aprovado (pitch total
+  // 0,92, grave/compressor/eco de sala grande da voz antiga,
+  // sem rouquidão), quando o modelo estiver importado neste
+  // PC. Sem modelo importado, avisa na tela com o motivo
+  // exato e não fala com outra voz fingindo ser ela. Só na
+  // conta do dono; público/Juliana inalterados.
   var conselheiraStatusText="",conselheiraStatusListeners=[];
-  var conselheiraSession=null,conselheiraSessionPromise=null,
-      conselheiraFallbackToastAt=0,conselheiraLastPerf="";
-  var conselheiraAudioCache=new Map();
+  var conselheiraFallbackToastAt=0,conselheiraLastPerf="";
   function conselheiraSetStatus(t){
     conselheiraStatusText=t||"";
     conselheiraStatusListeners.slice().forEach(function(fn){
@@ -22052,273 +22027,27 @@
     return !!(p&&p.settings.voiceSource==="conselheira"&&
       typeof isDaviAccount==="function"&&isDaviAccount());
   }
-  function conselheiraFetchCached(url,label){
-    function download(){
-      return fetch(url).then(function(res){
-        if(!res.ok)throw new Error("download de "+label+
-          " recusado (HTTP "+res.status+")");
-        var total=Number(res.headers.get("x-linked-size"))||
-          Number(res.headers.get("content-length"))||0;
-        if(!res.body||!res.body.getReader)return res.arrayBuffer();
-        var reader=res.body.getReader(),chunks=[],got=0,lastPct=-1;
-        function step(){
-          return reader.read().then(function(r){
-            if(r.done){
-              var out=new Uint8Array(got),off=0;
-              chunks.forEach(function(c){out.set(c,off);off+=c.length;});
-              return out.buffer;
-            }
-            chunks.push(r.value);got+=r.value.length;
-            if(total>0){
-              var pct=Math.floor(got/total*100);
-              if(pct!==lastPct&&pct%5===0){lastPct=pct;
-                conselheiraSetStatus("Baixando "+label+": "+pct+
-                  "% de "+(total/1024/1024).toFixed(0).replace(".",",")+
-                  " MB (só na primeira vez; depois fica em cache "+
-                  "neste navegador)…");}
-            }
-            return step();
-          });
-        }
-        return step();
-      });
-    }
-    if(typeof caches==="undefined")return download();
-    return caches.open("korwebot-conselheira-v1").then(function(cache){
-      return cache.match(url).then(function(hit){
-        if(hit)return hit.arrayBuffer();
-        return download().then(function(buf){
-          return cache.put(url,new Response(buf.slice(0))).then(
-            function(){return buf;},function(){return buf;});
-        });
-      });
-    }).catch(function(){return download();});
-  }
-  function conselheiraEnsureSession(){
-    if(conselheiraSession)return Promise.resolve(conselheiraSession);
-    if(conselheiraSessionPromise)return conselheiraSessionPromise;
-    conselheiraSetStatus("Preparando a Conselheira neste PC: "+
-      "baixando o modelo leve da Dora (89 MB, só porque você "+
-      "escolheu; depois fica em cache)…");
-    conselheiraSessionPromise=Promise.all([
-      trainedLoadRuntime(),
-      conselheiraFetchCached(CONSELHEIRA_MODEL_URL,"o modelo da Dora"),
-      conselheiraFetchCached(CONSELHEIRA_VOICE_URL,"a voz da Dora")
-    ]).then(function(parts){
-      var runtime=parts[0];
-      conselheiraSetStatus("Modelo baixado. Abrindo a Conselheira…");
-      return runtime.ort.InferenceSession.create(
-        new Uint8Array(parts[1]),
-        {executionProviders:["wasm"],graphOptimizationLevel:"all"})
-      .then(function(session){
-        conselheiraSession={ort:runtime.ort,ESpeakNg:runtime.ESpeakNg,
-          session:session,style:new Float32Array(parts[2])};
-        if(conselheiraSession.style.length<256)
-          throw new Error("arquivo da voz da Dora veio incompleto");
-        return conselheiraSession;
-      });
-    }).catch(function(err){
-      conselheiraSessionPromise=null;throw err;});
-    return conselheiraSessionPromise;
-  }
-  function conselheiraFinish(samples,rate){
-    // Acabamento aprovado (amostra dora-mais-fina-107.mp3), sem
-    // robótico e mais natural/menos artificial (1.0.253): pitch
-    // líquido 0,97 x 1,07 por reamostragem cúbica (Catmull-Rom,
-    // preserva o brilho que a linear apagava), grave leve
-    // 120 Hz +3,5 dB / 300 Hz +2 dB e ar +1,5 dB em 6,5 kHz
-    // (biquads), eco leve de sala grande 70/130 ms (0,14/0,08)
-    // com as repetições suavizadas como numa sala de verdade,
-    // dinâmica preservada (ganho por pico, limitador só nos
-    // picos acima de 0,85) e fade curto nas pontas contra
-    // cliques entre trechos.
-    var pitch=0.97*1.07;
-    var n=Math.max(1,Math.floor(samples.length/pitch));
-    var x=new Float32Array(n);
-    function at(idx){
-      return samples[Math.max(0,Math.min(idx,samples.length-1))]||0;
-    }
-    for(var i=0;i<n;i++){
-      var pos=i*pitch,i0=Math.floor(pos),f=pos-i0;
-      var p0=at(i0-1),p1=at(i0),p2=at(i0+1),p3=at(i0+2);
-      x[i]=0.5*((2*p1)+(-p0+p2)*f+(2*p0-5*p1+4*p2-p3)*f*f+
-        (-p0+3*p1-3*p2+p3)*f*f*f);
-    }
-    function biquad(x,f0,gainDb,type){
-      var A=Math.pow(10,gainDb/40),w=2*Math.PI*f0/rate,
-          cw=Math.cos(w),sw=Math.sin(w),alpha=sw/(2*0.9);
-      var b0,b1,b2,a0,a1,a2;
-      if(type==="lowshelf"){
-        var sq=2*Math.sqrt(A)*alpha;
-        b0=A*((A+1)-(A-1)*cw+sq);b1=2*A*((A-1)-(A+1)*cw);
-        b2=A*((A+1)-(A-1)*cw-sq);a0=(A+1)+(A-1)*cw+sq;
-        a1=-2*((A-1)+(A+1)*cw);a2=(A+1)+(A-1)*cw-sq;
-      }else if(type==="highshelf"){
-        var sq2=2*Math.sqrt(A)*alpha;
-        b0=A*((A+1)+(A-1)*cw+sq2);b1=-2*A*((A-1)+(A+1)*cw);
-        b2=A*((A+1)+(A-1)*cw-sq2);a0=(A+1)-(A-1)*cw+sq2;
-        a1=2*((A-1)-(A+1)*cw);a2=(A+1)-(A-1)*cw-sq2;
-      }else{
-        b0=1+alpha*A;b1=-2*cw;b2=1-alpha*A;
-        a0=1+alpha/A;a1=-2*cw;a2=1-alpha/A;
-      }
-      var y=new Float32Array(x.length),x1=0,x2=0,y1=0,y2=0;
-      for(var i=0;i<x.length;i++){
-        var v=(b0*x[i]+b1*x1+b2*x2-a1*y1-a2*y2)/a0;
-        x2=x1;x1=x[i];y2=y1;y1=v;y[i]=v;
-      }
-      return y;
-    }
-    x=biquad(x,120,3.5,"lowshelf");
-    x=biquad(x,300,2,"peaking");
-    x=biquad(x,6500,1.5,"highshelf");
-    var d1=Math.round(rate*0.070),d2=Math.round(rate*0.130);
-    var y=new Float32Array(x.length+d2);
-    // Repetições do eco passam por um passa-baixas suave de um
-    // polo: numa sala grande e quase vazia a cauda volta mais
-    // macia que a voz direta, sem o brilho metálico artificial.
-    var lpA=1-Math.exp(-2*Math.PI*3800/rate),lp1=0,lp2=0;
-    for(var j=0;j<x.length;j++){
-      y[j]+=x[j]*0.8;
-      lp1+=lpA*(x[j]-lp1);
-      y[j+d1]+=lp1*0.8*0.14;
-      lp2+=lpA*(x[j]-lp2);
-      y[j+d2]+=lp2*0.8*0.08;
-    }
-    // Dinâmica preservada: ganho mirando volume médio natural,
-    // limitado pelo pico; o limitador suave só encosta nos
-    // picos acima de 0,85, sem achatar a voz inteira.
-    var sum=0,peak=0;
-    for(var k=0;k<y.length;k++){
-      sum+=y[k]*y[k];
-      var av=Math.abs(y[k]);if(av>peak)peak=av;
-    }
-    var rms=Math.sqrt(sum/Math.max(1,y.length))||1;
-    var gain=Math.min(4,0.17/rms,peak>0?0.92/peak:4);
-    var fade=Math.min(Math.round(rate*0.005),
-      Math.floor(y.length/2));
-    for(var m=0;m<y.length;m++){
-      var v=y[m]*gain,av2=Math.abs(v);
-      if(av2>0.85)
-        v=(v<0?-1:1)*(0.85+(av2-0.85)/(1+(av2-0.85)/0.07));
-      if(fade>0&&m<fade)v*=m/fade;
-      if(fade>0&&m>=y.length-fade)v*=(y.length-1-m)/fade;
-      y[m]=v;
-    }
-    return y;
-  }
-  function conselheiraSynthesizeChunk(chunk){
-    var key=normalizePhraseClient(chunk)+"|"+
-      speechRateSetting().toFixed(2)+"|f107";
-    if(conselheiraAudioCache.has(key))
-      return Promise.resolve(conselheiraAudioCache.get(key));
-    return conselheiraEnsureSession().then(function(env){
-      var spoken=spokenPronunciation(chunk,"",BROWSER_SPEECH_LANG);
-      return trainedPhonemize(env.ESpeakNg,spoken,"pt-br")
-        .then(function(phonemes){
-          var punct=(String(chunk).match(/[.!?,;:]\\s*$/)||[""])[0].trim();
-          var ph=String(phonemes||"").replace(/[\\u200c\\u200d]/g,"")
-            .replace(/\\s+/g," ").trim();
-          if(punct&&CONSELHEIRA_VOCAB[punct]&&ph.slice(-1)!==punct)
-            ph+=punct;
-          var ids=[];
-          Array.from(ph).forEach(function(ch){
-            var id=CONSELHEIRA_VOCAB[ch];
-            if(id)ids.push(id);
-          });
-          if(ids.length<2)
-            throw new Error("não consegui fonemizar esse trecho em pt-BR");
-          if(ids.length>500)ids=ids.slice(0,500);
-          var tokens=[0].concat(ids,[0]);
-          var row=Math.min(509,Math.max(0,ids.length-1));
-          var style=env.style.slice(row*256,row*256+256);
-          if(style.length<256){
-            var padded=new Float32Array(256);padded.set(style);
-            style=padded;
-          }
-          var ort=env.ort;
-          // 1,30 aprovado, já descontando o pitch líquido do
-          // acabamento; a velocidade escolhida nas configurações
-          // multiplica por cima (1,30 = o aprovado).
-          var speed=Math.max(0.4,Math.min(2.2,
-            (1.3/(0.97*1.07))*(speechRateSetting()/1.3)));
-          var feeds={
-            tokens:new ort.Tensor("int64",
-              BigInt64Array.from(tokens.map(function(v){
-                return BigInt(v);})),[1,tokens.length]),
-            style:new ort.Tensor("float32",style,[1,256]),
-            speed:new ort.Tensor("float32",
-              Float32Array.from([speed]),[1])
-          };
-          return env.session.run(feeds).then(function(out){
-            var first=out.audio||out[Object.keys(out)[0]];
-            var data=first&&first.data;
-            if(!data||!data.length)
-              throw new Error("o modelo da Dora não gerou áudio");
-            var finished=conselheiraFinish(
-              Float32Array.from(data),24000);
-            var blob=localCloneWav(finished,24000);
-            if(conselheiraAudioCache.size>60)
-              conselheiraAudioCache.clear();
-            conselheiraAudioCache.set(key,blob);
-            return blob;
-          });
-        });
-    });
-  }
-  function conselheiraDoraSpeak(text,queued,opts){
-    var mySeq=voiceSpeakSeq;
-    var chunks=importedChunks(text);
-    if(!chunks.length)return Promise.resolve();
-    noteSpoken(String(text).replace(/[#*`>]/g,"").slice(0,1200));
-    try{techWrittenAppend(String(text).replace(/[#*`>]/g,""));}catch(e){}
-    globalSpeakBegin();ytDuck(true);
-    var started=Date.now(),first=true,chain=Promise.resolve();
-    chunks.forEach(function(chunk){
-      chain=chain.then(function(){
-        if(mySeq!==voiceSpeakSeq||!conselheiraVoiceOn())return;
-        return conselheiraSynthesizeChunk(chunk).then(function(blob){
-          if(first){
-            first=false;
-            conselheiraLastPerf="Conselheira pronta: primeiro áudio "+
-              "em "+((Date.now()-started)/1000).toFixed(1)
-                .replace(".",",")+"s neste PC (modelo em cache "+
-              "depois da primeira vez; frases repetidas vêm do "+
-              "cache).";
-            conselheiraSetStatus(conselheiraLastPerf);
-          }
-          if(mySeq!==voiceSpeakSeq||!conselheiraVoiceOn())return;
-          // Eco já vai no acabamento (sala grande 70/130 ms);
-          // sem eco extra do tocador, para não exagerar.
-          return playVoiceBlob(blob,{playbackRate:1});
-        });
-      });
-    });
-    return chain.then(function(r){ytDuck(false);globalSpeakEnd();return r;},
-      function(err){ytDuck(false);globalSpeakEnd();throw err;});
-  }
+  // Limpeza única: apaga o cache do modelo da voz removida
+  // que versões anteriores baixaram neste navegador.
+  try{
+    if(typeof caches!=="undefined")
+      caches.delete("korwebot-conselheira-v1").catch(function(){});
+  }catch(e){}
   function conselheiraSpeak(text,queued,opts){
-    // 1.0.255 (pedido do Davi): por enquanto a Conselheira
-    // usa a voz treinada do Colab com o acabamento aprovado
-    // (pitch total 0,92, grave/compressor/eco da voz antiga,
-    // sem rouquidão), quando o modelo estiver importado
-    // neste PC. Sem modelo importado (ou se ele falhar),
-    // avisa na tela e usa a Dora como reserva anunciada —
-    // nunca silencioso, e a Dora não foi removida.
+    // 1.0.256 (pedido do Davi): a Conselheira usa só a voz
+    // treinada do Colab com o acabamento aprovado (pitch
+    // total 0,92, grave/compressor/eco da voz antiga, sem
+    // rouquidão), quando o modelo estiver importado neste
+    // PC. Sem modelo importado (ou se ele falhar), o erro
+    // exato sobe para o aviso na tela e ela não fala com
+    // outra voz fingindo ser a Conselheira.
     return trainedLoadRecord().then(function(rec){
       if(!rec||!rec.onnxBlob){
-        var aviso="Conselheira: o modelo da voz treinada do "+
-          "Colab ainda não foi importado neste PC. Importe "+
-          "os arquivos .onnx e .onnx.json do seu Drive "+
-          "(pasta treino-vick) em Configurações > Voz > "+
-          "Voz treinada (neste PC). Enquanto isso, ela fala "+
-          "com a voz da Dora como reserva.";
-        conselheiraSetStatus(aviso);
-        if(Date.now()-conselheiraFallbackToastAt>30000){
-          conselheiraFallbackToastAt=Date.now();
-          toast(aviso);
-        }
-        return conselheiraDoraSpeak(text,queued,opts);
+        throw new Error("o modelo da voz treinada do Colab "+
+          "ainda não foi importado neste PC. Importe os "+
+          "arquivos .onnx e .onnx.json do seu Drive (pasta "+
+          "treino-vick) em Configurações > Voz > Voz "+
+          "treinada (neste PC)");
       }
       var mySeq=voiceSpeakSeq;
       var chunks=importedChunks(text);
@@ -22353,14 +22082,7 @@
           if(mySeq!==voiceSpeakSeq||!conselheiraVoiceOn())return;
           var motivo=(err&&err.message)?String(err.message):
             "erro desconhecido";
-          var aviso2="Conselheira: a voz treinada falhou ("+
-            motivo+"). Usando a voz da Dora como reserva.";
-          conselheiraSetStatus(aviso2);
-          if(Date.now()-conselheiraFallbackToastAt>30000){
-            conselheiraFallbackToastAt=Date.now();
-            toast(aviso2);
-          }
-          return conselheiraDoraSpeak(text,queued,opts);
+          throw new Error("a voz treinada falhou ("+motivo+")");
         });
     });
   }
@@ -24266,12 +23988,12 @@
         '<button class="btn" id="vs-speaker-delete" type="button">Apagar cadastro</button></div></div>'+
         ((typeof evVisualAuthorized!=="undefined"&&evVisualAuthorized&&!(typeof julianaVisual!=="undefined"&&julianaVisual))?
         '<div class="card"><h3>Escolher a IA</h3>'+
-        '<p class="hint">Duas IAs, sem uma substituir a outra. <strong>Víck</strong> fala com a voz da Thalita. <strong>Conselheira</strong> é a segunda IA. Por enquanto ela usa a <strong>voz treinada do Colab</strong> com o acabamento que você aprovou: mais grossa, natural, eco de sala grande e sem rouquidão — para isso, importe o modelo do seu Drive (pasta <strong>treino-vick</strong>, arquivos .onnx e .onnx.json) no cartão <strong>Voz treinada (neste PC)</strong> abaixo. Sem o modelo importado, ela avisa na tela e fala com a voz da Dora como reserva (a Dora continua aqui, não foi removida). Ao ativar cada uma, ela se apresenta com a voz dela.</p>'+
+        '<p class="hint">Duas IAs, sem uma substituir a outra. <strong>Víck</strong> fala com a voz da Thalita. <strong>Conselheira</strong> é a segunda IA. Por enquanto ela usa a <strong>voz treinada do Colab</strong> com o acabamento que você aprovou: mais grossa, natural, eco de sala grande e sem rouquidão — para isso, importe o modelo do seu Drive (pasta <strong>treino-vick</strong>, arquivos .onnx e .onnx.json) no cartão <strong>Voz treinada (neste PC)</strong> abaixo. Sem o modelo importado, ela avisa na tela com o motivo exato e não fala com outra voz fingindo ser ela. Ao ativar cada uma, ela se apresenta com a voz dela.</p>'+
         '<div class="row"><button class="btn primary2" id="vs-ai-vick" type="button">Ativar a Víck (voz da Thalita)</button>'+
         '<button class="btn primary2" id="vs-ai-conselheira" type="button">Ativar a Conselheira (voz treinada do Colab)</button></div>'+
         '<div class="field"><label for="vs-ai-rate">Velocidade da voz da IA: <span id="vs-ai-rate-label"></span></label>'+
         '<input type="range" id="vs-ai-rate" min="0.5" max="3" step="0.05" aria-label="Velocidade da voz da IA"></div>'+
-        '<p class="hint">De 0,50× (bem devagar) até 3,00× (bem rápido). Vale para a Víck (Thalita) e para a Conselheira (voz treinada do Colab; Dora de reserva) — 1,30× é o ritmo que você aprovou; aumentar aqui acelera a Conselheira sem mudar o acabamento dela. Solte o controle para ouvir o teste na velocidade nova; fica salvo na sua conta.</p>'+
+        '<p class="hint">De 0,50× (bem devagar) até 3,00× (bem rápido). Vale para a Víck (Thalita) e para a Conselheira (voz treinada do Colab) — 1,30× é o ritmo que você aprovou; aumentar aqui acelera a Conselheira sem mudar o acabamento dela. Solte o controle para ouvir o teste na velocidade nova; fica salvo na sua conta.</p>'+
         '<p class="hint" id="vs-ai-status"></p></div>':"")+
         '<div class="card"><h3>Voz do aparelho/navegador</h3>'+
         '<p class="hint">É esta voz que fala no modo servidor gratuito. Todas as vozes de antes voltaram à lista, inclusive as mais de 120 de outros idiomas. Nas masculinas estrangeiras, como William, tentamos mudar para português brasileiro no idioma da fala e na pronúncia cirúrgica; honestidade: o navegador pode manter parte do sotaque próprio da voz. No Edge, a automática prioriza a Microsoft Francisca Natural em português brasileiro, quando disponível. A voz do Narrador do Windows não entra no navegador. A voz que você escolher fica salva e fixa ao sair e voltar ao site, fechar e reabrir o navegador e entrar no Modo Tecnologia; só volta para a automática se você escolher Automática aqui.</p>'+
@@ -24608,8 +24330,9 @@
       elevenPrefill();
 
 
-      // 1.0.252: escolher a IA (só conta do dono) — Víck com a
-      // voz da Thalita ou Conselheira com a voz da Dora local.
+      // 1.0.252/1.0.256: escolher a IA (só conta do dono) —
+      // Víck com a voz da Thalita ou Conselheira com a voz
+      // treinada do Colab neste PC.
       // Ativar cada uma toca a demonstração com a voz dela.
       var aiVickBtn=body.querySelector("#vs-ai-vick"),
           aiConsBtn=body.querySelector("#vs-ai-conselheira"),
@@ -24626,7 +24349,7 @@
           "Ativar a Conselheira (voz treinada do Colab)";
         if(aiStatusEl&&!conselheiraStatusText)
           aiStatusEl.textContent=cons?
-            "IA ativa agora: Conselheira, com a voz treinada do Colab neste PC (Dora de reserva se o modelo não estiver importado).":
+            "IA ativa agora: Conselheira, com a voz treinada do Colab neste PC (sem o modelo importado, ela avisa na tela e não fala com outra voz).":
             "IA ativa agora: Víck, com a voz da Thalita.";
       }
       if(aiVickBtn||aiConsBtn){
@@ -24637,9 +24360,9 @@
       // 1.0.254: velocidade visível no cartão Escolher a IA —
       // mesmo ajuste único (0,50×–3,00×, padrão/aprovado 1,30×),
       // sincronizado com o controle do cartão da voz do
-      // navegador; vale para Víck e Conselheira (na Dora
-      // multiplica a velocidade do modelo, sem tocar no
-      // acabamento aprovado). Soltar toca o teste na IA ativa.
+      // navegador; vale para Víck e Conselheira (na voz
+      // treinada ajusta o ritmo sem tocar no acabamento
+      // aprovado). Soltar toca o teste na IA ativa.
       var aiRateInput=body.querySelector("#vs-ai-rate"),
           aiRateLabel=body.querySelector("#vs-ai-rate-label");
       function drawAiRate(){
@@ -24716,8 +24439,7 @@
         conselheiraSetStatus("Conselheira ativa. Preparando a "+
           "demonstração com a voz treinada do Colab neste PC…");
         toast("Conselheira ativa, com a voz treinada do Colab "+
-          "neste PC (Dora de reserva se o modelo não estiver "+
-          "importado).");
+          "neste PC.");
         browserSpeak("Olá, chefe. Eu sou a Conselheira, com a voz "+
           "treinada do Colab. Estou ouvindo você. No que posso ser útil hoje?",
           false,{allowRepeat:true});

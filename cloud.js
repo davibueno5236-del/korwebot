@@ -448,7 +448,7 @@
     }
     // Sistema de vozes removido (1.0.183): limpa escolha antiga
     // vinda da nuvem para ninguém ficar preso nela.
-    delete settings.kokoroVoice; delete settings.kokoroVoiceVersion; delete settings.mordomoVoice;
+    delete settings.mordomoVoice;
     // Estudo do histórico removido a pedido do Davi (1.0.221):
     // o aprendido não volta da nuvem; histórico/configurações ficam.
     delete settings.ownerAutoLearnEnabled; delete settings.ownerAutoLearned;
