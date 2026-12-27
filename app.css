@@ -2901,3 +2901,32 @@ body.ev-anim-paused .ev-topbar *{animation-play-state:paused!important}
   body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-system{grid-column:1;grid-row:4}
   body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-robot3d{grid-column:2;grid-row:4}
   body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-info{grid-column:1/-1;grid-row:5}}
+
+/* 1.0.245: grade da foto manda de verdade (print do Davi 23:37:
+   painéis sobrepostos/cortados). Shell cabe na tela sem estourar,
+   dock circular acima de tudo, painéis nunca cortados embaixo. */
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-shell,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child).ev-photo-mounted .ev-shell{
+  height:100dvh;box-sizing:border-box;overflow:hidden;
+  padding:116px 14px 80px;gap:12px;
+  grid-template-rows:44px minmax(0,1.25fr) minmax(0,.9fr)}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-panel{
+  min-height:0;min-width:0;max-height:100%}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-hud-body,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-function-grid,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-system-lines,
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-info-lines{
+  overflow:auto;min-height:0}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock{z-index:30}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-topbar{z-index:20}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) #ev-reset-layout-top{
+  margin-left:auto;white-space:nowrap}
+body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-map::before{
+  width:min(52vh,520px)}
+@media(max-height:760px){
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-shell{
+    padding-top:104px;padding-bottom:72px;
+    grid-template-rows:38px minmax(0,1.2fr) minmax(0,.85fr)}
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock button,
+  body.tech-ev:not(.juliana-visual):not(.tech-ev-child) .ev-photo-dock a{
+    width:46px;height:46px}}

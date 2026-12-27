@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.244", WEB_VERSION_CODE = 245;
+  var WEB_VERSION = "1.0.245", WEB_VERSION_CODE = 246;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -6138,13 +6138,33 @@
   // salvar lugares continua valendo normalmente.
   function evPhotoLayoutOnce(){
     if(evChildKind||julianaVisual)return;
-    var p=profile();if(!p||p.settings.evPhotoLayout1215)return;
+    var p=profile();if(!p)return;
+    // 1.0.245: a grade da foto (1.0.244) manda na entrada. Lugares
+    // salvos de antes dela sobrepunham/cortavam os painéis (print do
+    // Davi 2026-12-26 23:37); uma vez, vão para backup e o padrão
+    // da foto entra limpo. Depois, mover/salvar volta a valer.
+    if(p.settings.evPhotoLayout1245)return;
     p.settings.evPhotoLayout1215=true;
+    p.settings.evPhotoLayout1245=true;
     if(p.settings.evLayout&&Object.keys(p.settings.evLayout).length)
-      p.settings.evLayoutBackup1215=p.settings.evLayout;
+      p.settings.evLayoutBackup1245=p.settings.evLayout;
     p.settings.evLayout={};delete p.settings.evVoiceButton;
     try{localStorage.removeItem(evPanelPlacesKey());}catch(e){}
+    document.querySelectorAll(".ev-panel.expanded").forEach(function(el){
+      el.classList.remove("expanded");});
     persist();
+  }
+  // 1.0.245: lugar salvo incompatível (fora da tela ou tamanho que
+  // estoura a grade) é ignorado em vez de sobrepor/cortar painel.
+  function evPlaceOk(pos){
+    if(!pos)return false;
+    var vw=window.innerWidth||1280,vh=window.innerHeight||800;
+    var x=Number(pos.x)||0,y=Number(pos.y)||0;
+    if(!isFinite(x)||!isFinite(y))return false;
+    if(Math.abs(x)>vw*.55||Math.abs(y)>vh*.55)return false;
+    if(pos.w&&(!isFinite(pos.w)||pos.w<160||pos.w>vw*.62))return false;
+    if(pos.h&&(!isFinite(pos.h)||pos.h<80||pos.h>vh*.78))return false;
+    return true;
   }
   function applyEvLayout(){
     // 1.0.165: na janela separada o painel preenche a janela inteira;
@@ -6157,6 +6177,7 @@
     var layout=evLoadPanelPlaces();
     Object.keys(EV_PANELS).forEach(function(kind){
       var panel=$(EV_PANELS[kind]),pos=layout[kind];if(!panel)return;
+      if(pos&&!evPlaceOk(pos))pos=null;
       panel.style.transform=pos?"translate("+(pos.x||0)+"px,"+(pos.y||0)+"px)":"";
       panel.style.width=pos&&pos.w?pos.w+"px":"";
       panel.style.height=pos&&pos.h?pos.h+"px":"";
@@ -7411,6 +7432,10 @@
     var reset=$("ev-reset-layout");if(reset)reset.addEventListener("click",evAction("reset-layout",function(){
       var pp=profile();if(pp){pp.settings.evLayout={};delete pp.settings.evVoiceButton;try{localStorage.removeItem(evPanelPlacesKey());}catch(e){}persist();applyEvLayout();var vb=$("ev-voice-float");if(vb){vb.style.left="";vb.style.top="";vb.style.right="";vb.style.bottom="";}}
       var b=$("tech-reset-layout");if(b)b.click();
+    }));
+    var resetTop=$("ev-reset-layout-top");if(resetTop)resetTop.addEventListener("click",evAction("reset-layout",function(){
+      var pp=profile();if(pp){pp.settings.evLayout={};delete pp.settings.evVoiceButton;try{localStorage.removeItem(evPanelPlacesKey());}catch(e){}persist();applyEvLayout();}
+      toast("Lugares voltaram ao padrão da foto.");
     }));
     var music=$("ev-music-stop");if(music)music.addEventListener("click",evAction("music-stop",function(){youtubeMusicAnswer({action:"stop"}).then(function(r){toast(r);});renderEvVisual(true);}));
     var musicPause=$("ev-music-pause");if(musicPause)musicPause.addEventListener("click",evAction("music-pause",function(){youtubeMusicAnswer({action:"pause"}).then(function(r){toast(r);});}));

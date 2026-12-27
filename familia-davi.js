@@ -33,6 +33,8 @@ function css(){
   "#familia-painel input{width:100%;font-size:18px;padding:11px;margin:6px 0 12px;border-radius:10px;border:1px solid rgba(96,200,255,.65);background:rgba(8,30,54,.92);color:#f2faff;box-sizing:border-box}"+
   "#familia-painel input:focus{outline:2px solid #57c8ff;outline-offset:1px}"+
   "#familia-painel button,.fam-notificacao button{font-size:17px;font-weight:600;padding:11px 15px;margin:4px;border-radius:10px;border:1px solid rgba(120,215,255,.55);background:linear-gradient(180deg,#1668b8,#0f4f92);color:#fff;cursor:pointer;min-height:48px}"+
+  "#familia-painel.fam-min{width:auto;padding:8px}"+
+  "#familia-painel.fam-min #familia-raiz,#familia-painel.fam-min #familia-arrastar{display:none}"+
   "#familia-painel .fam-topo{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border-bottom:1px solid rgba(96,200,255,.35);padding-bottom:10px;margin-bottom:10px}"+
   "#familia-painel .fam-topo b{font-size:22px;color:#bfe6ff;margin-right:auto;letter-spacing:.3px}"+
   "#familia-painel #fam-eu{background:rgba(20,70,120,.35);border:1px solid rgba(96,200,255,.35);border-radius:12px;padding:10px 12px}"+
@@ -100,9 +102,21 @@ function tentar(){
   if(window.__familiaDavi!==true)return; // só conta verificada do Davi
   montado=true;css();
   var d=document.createElement("div");d.id="familia-painel";
-  d.innerHTML='<div id="familia-arrastar" title="Segure e arraste para mover o painel do Voxcall" '+
+  // 1.0.245: Voxcall fechado por padrão (botãozinho no canto);
+  // abre no clique e sozinho quando chega chamada.
+  d.className="fam-min";
+  d.innerHTML='<button type="button" id="familia-toggle" '+
+    'title="Abrir/fechar o painel do Voxcall">Voxcall</button>'+
+    '<div id="familia-arrastar" title="Segure e arraste para mover o painel do Voxcall" '+
     'style="cursor:grab;font-size:14px;opacity:.8;padding:2px 0 8px;user-select:none">⠿ arrastar painel</div>'+
     '<div id="familia-raiz"></div>';
+  d.querySelector("#familia-toggle").addEventListener("click",function(){
+    d.classList.toggle("fam-min");
+  });
+  setInterval(function(){
+    var c=document.getElementById("fam-chamada");
+    if(c&&c.style.display!=="none")d.classList.remove("fam-min");
+  },1000);
   document.body.appendChild(d);
   tornarMovel(d);
   window.FAMILIA_MODO="davi";
