@@ -1,0 +1,226 @@
+// KorweBot — câmera do notebook no site do PC (1.0.292).
+// Ordem do dono: programa só no notebook, nada para instalar no
+// PC. O site é HTTPS e o navegador bloqueia imagem HTTP da rede
+// local, então o notebook manda quadros JPEG espaçados para esta
+// ponte e o painel Câmera (só conta verificada do dono) busca o
+// quadro mais novo. Pareamento por código de 6 dígitos de uso
+// único (10 min); depois o notebook usa um token de sessão.
+// Só o quadro mais novo fica guardado, por 20 segundos — nada é
+// gravado nem vira histórico.
+import { storeConfigured, redis as redisReal, originAllowed, tokensMatch } from "../_lib.js";
+
+let redisImpl = redisReal;
+export function __setRedisForTest(fn) { redisImpl = fn || redisReal; }
+const redis = (cmd) => redisImpl(cmd);
+
+const OWNER_EMAIL = "davibueno5236@gmail.com";
+const PAIR_TTL = 600;
+const TOKEN_TTL = 4 * 60 * 60;
+const FRAME_TTL = 20;
+const MAX_FRAME_CHARS = 240000;
+
+function json(status, body, cors) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      ...(cors ? { "Access-Control-Allow-Origin": "*", Vary: "Origin" } : {}),
+    },
+  });
+}
+function cleanString(value, maxLength) {
+  return String(value ?? "").trim().slice(0, maxLength);
+}
+async function sha256(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(text)));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function normalizeCode(value) {
+  return String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+function randomHex(bytes) {
+  const buf = new Uint8Array(bytes);
+  crypto.getRandomValues(buf);
+  return [...buf].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function verifiedCloudIdentity(idToken) {
+  const apiKey = process.env.FIREBASE_API_KEY;
+  const token = String(idToken || "").trim();
+  if (!apiKey || !token || token.length > 8192) return null;
+  try {
+    const res = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken: token }),
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    const user = Array.isArray(data?.users) ? data.users[0] : null;
+    const uid = String(user?.localId || "");
+    if (!uid) return null;
+    return { uid, email: String(user?.email || "").trim().toLowerCase() };
+  } catch {
+    return null;
+  }
+}
+// Mesmo critério do pedido de atualização: dono de verdade, nunca
+// e-mail digitado sozinho.
+async function isOwnerRequest(body) {
+  const cloud = await verifiedCloudIdentity(body?.idToken);
+  if (cloud && cloud.email === OWNER_EMAIL) return true;
+  const email = String(body?.email || "").trim().toLowerCase();
+  const device = normalizeCode(body?.deviceId);
+  if (cloud && cloud.uid) {
+    const mark = await redis(["GET", `korwe:owner:uid:${await sha256(cloud.uid)}`]);
+    if (mark) return true;
+  }
+  if (email === OWNER_EMAIL && device.length >= 8 && device.length <= 128) {
+    const mark = await redis(["GET", `korwe:owner:dev:${await sha256(device)}`]);
+    if (mark && tokensMatch(String(mark), await sha256(email))) return true;
+  }
+  return false;
+}
+async function sessionForToken(token) {
+  const clean = cleanString(token, 128);
+  if (!/^[a-f0-9]{32,128}$/.test(clean)) return null;
+  const session = await redis(["GET", `korwe:camnb:tok:${await sha256(clean)}`]);
+  return session ? String(session) : null;
+}
+
+export async function handler(req) {
+  const origin = req.headers.get("origin") || "";
+  // O programa do notebook abre como arquivo/localhost: origem
+  // "null" ou localhost, autenticado por código/token. As ações
+  // do dono continuam só de origem permitida + conta verificada.
+  const notebookOrigin = !origin || origin === "null" || originAllowed(req, origin);
+  if (req.method === "OPTIONS") {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type",
+      },
+    });
+  }
+  if (req.method !== "POST") {
+    return json(405, { success: false, error: "Método não permitido.", code: "method_not_allowed" }, true);
+  }
+  let body = {};
+  try {
+    const raw = await req.text();
+    if (new TextEncoder().encode(raw).byteLength > 320 * 1024) {
+      return json(413, { success: false, error: "Quadro grande demais.", code: "body_too_large" }, true);
+    }
+    body = JSON.parse(raw || "{}");
+    if (!body || typeof body !== "object" || Array.isArray(body)) body = {};
+  } catch { body = {}; }
+
+  if (!storeConfigured() && redisImpl === redisReal) {
+    return json(503, { success: false, error: "Ponte da câmera ainda não ativada no servidor.", code: "camera_bridge_not_configured" }, true);
+  }
+  const action = cleanString(body.action, 32);
+  try {
+    // Notebook: parear com o código mostrado no site do PC.
+    if (action === "pair-join") {
+      if (!notebookOrigin) return json(403, { success: false, error: "Origem não permitida.", code: "origin_not_allowed" }, true);
+      const code = cleanString(body.code, 16).replace(/\D/g, "");
+      if (!/^\d{6}$/.test(code)) {
+        return json(400, { success: false, error: "Digite o código de 6 números mostrado no site do PC.", code: "bad_code" }, true);
+      }
+      const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "sem-ip";
+      const attemptsKey = `korwe:camnb:tentativas:${await sha256(ip)}`;
+      const attempts = Number(await redis(["INCR", attemptsKey])) || 0;
+      if (attempts === 1) await redis(["EXPIRE", attemptsKey, "600"]);
+      if (attempts > 20) {
+        return json(429, { success: false, error: "Muitas tentativas de código. Espere 10 minutos e gere um código novo no site.", code: "too_many_attempts" }, true);
+      }
+      const pairKey = `korwe:camnb:pair:${await sha256(code)}`;
+      const session = await redis(["GET", pairKey]);
+      if (!session) {
+        return json(404, { success: false, error: "Código não encontrado ou vencido. Gere um código novo no painel Câmera do site e tente de novo.", code: "pair_not_found" }, true);
+      }
+      await redis(["DEL", pairKey]); // uso único
+      const token = randomHex(32);
+      await redis(["SET", `korwe:camnb:tok:${await sha256(token)}`, String(session), "EX", String(TOKEN_TTL)]);
+      return json(200, { success: true, token, session: String(session) }, true);
+    }
+    // Notebook: mandar o quadro mais novo (só ele fica guardado).
+    if (action === "frame-push") {
+      if (!notebookOrigin) return json(403, { success: false, error: "Origem não permitida.", code: "origin_not_allowed" }, true);
+      const session = await sessionForToken(body.token);
+      if (!session) {
+        return json(401, { success: false, error: "Sessão da câmera vencida. Gere um código novo no site e pareie de novo.", code: "session_expired" }, true);
+      }
+      const frame = String(body.frame || "");
+      if (!frame.startsWith("data:image/jpeg;base64,") || frame.length > MAX_FRAME_CHARS) {
+        return json(400, { success: false, error: "Quadro inválido ou grande demais.", code: "bad_frame" }, true);
+      }
+      await redis(["SET", `korwe:camnb:frame:${session}`,
+        JSON.stringify({ frame, at: Date.now() }), "EX", String(FRAME_TTL)]);
+      return json(200, { success: true }, true);
+    }
+    // Notebook ou dono: desligar apaga quadro e sessão.
+    if (action === "stop") {
+      const session = await sessionForToken(body.token);
+      if (session) {
+        await redis(["DEL", `korwe:camnb:frame:${session}`]);
+        await redis(["DEL", `korwe:camnb:tok:${await sha256(cleanString(body.token, 128))}`]);
+        return json(200, { success: true }, true);
+      }
+      // cai para a checagem do dono abaixo
+    }
+
+    // Dono: gerar código, buscar quadro, desligar.
+    if (origin && origin !== "null" && !originAllowed(req, origin)) {
+      return json(403, { success: false, error: "Origem não permitida.", code: "origin_not_allowed" }, false);
+    }
+    if (action !== "pair-create" && action !== "frame-get" && action !== "stop") {
+      return json(400, { success: false, error: "Ação inválida.", code: "bad_request" }, true);
+    }
+    if (!(await isOwnerRequest(body))) {
+      return json(403, {
+        success: false,
+        error: "Só a conta verificada do dono pode usar a câmera do notebook.",
+        code: "owner_required",
+      }, false);
+    }
+    if (action === "pair-create") {
+      const session = randomHex(16);
+      let code = "";
+      for (let i = 0; i < 5; i++) {
+        code = String(Math.floor(100000 + Math.random() * 900000));
+        const taken = await redis(["GET", `korwe:camnb:pair:${await sha256(code)}`]);
+        if (!taken) break;
+        code = "";
+      }
+      if (!code) return json(502, { success: false, error: "Não consegui gerar o código agora. Tente de novo.", code: "pair_failed" }, false);
+      await redis(["SET", `korwe:camnb:pair:${await sha256(code)}`, session, "EX", String(PAIR_TTL)]);
+      return json(200, { success: true, code, session, expiresInSec: PAIR_TTL }, false);
+    }
+    const session = cleanString(body.session, 64);
+    if (!/^[a-f0-9]{16,64}$/.test(session)) {
+      return json(400, { success: false, error: "Sessão inválida.", code: "bad_session" }, false);
+    }
+    if (action === "stop") {
+      await redis(["DEL", `korwe:camnb:frame:${session}`]);
+      return json(200, { success: true }, false);
+    }
+    const raw = await redis(["GET", `korwe:camnb:frame:${session}`]);
+    if (!raw) return json(200, { success: true, waiting: true, frame: null }, false);
+    let record = null;
+    try { record = JSON.parse(String(raw)); } catch {}
+    if (!record || !record.frame) return json(200, { success: true, waiting: true, frame: null }, false);
+    return json(200, {
+      success: true, waiting: false, frame: record.frame,
+      ageMs: Math.max(0, Date.now() - Number(record.at || Date.now())),
+    }, false);
+  } catch {
+    return json(502, { success: false, error: "Não foi possível falar com a ponte da câmera agora.", code: "camera_bridge_failed" }, true);
+  }
+}

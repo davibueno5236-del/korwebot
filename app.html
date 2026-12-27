@@ -566,12 +566,15 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
           <button class="ev-mini" type="button" data-ev-window="ev-camera" aria-label="Abrir câmera em janela separada">⧉</button><button class="ev-mini" type="button" id="ev-camera-close" aria-label="Fechar painel da câmera">✕</button></div>
         <div class="ev-camera-body">
           <video id="ev-camera-video" muted playsinline aria-label="Imagem ao vivo da webcam"></video>
+          <img id="ev-camera-notebook-img" alt="Imagem da câmera do notebook" hidden style="width:100%;border-radius:8px">
           <label class="ev-camera-label" for="ev-camera-select">Webcam do notebook</label>
           <select id="ev-camera-select" aria-label="Escolher webcam"><option value="">Webcam do notebook (automática)</option></select>
           <div class="ev-camera-actions">
             <button type="button" id="ev-camera-toggle">Ligar câmera</button>
             <button type="button" id="ev-camera-ask">O que você está vendo?</button>
+            <button type="button" id="ev-camera-notebook">Câmera do notebook</button>
           </div>
+          <p class="ev-camera-status" id="ev-camera-notebook-code" hidden></p>
           <p class="ev-camera-status" id="ev-camera-status" role="status">Desligada. Toque em Ligar câmera e permita a webcam do notebook no navegador. Nada é gravado; com ela ligada, quadros espaçados são analisados para saber presença, postura e mudanças, com alguns segundos de atraso.</p>
           <p class="ev-camera-desc" id="ev-camera-desc" aria-live="polite"></p>
         </div>
@@ -924,7 +927,7 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
 <script src="no-visit.js" defer></script>
 <script src="feedback.js" defer></script>
 <script src="cloud.js?v=1.0.265" defer></script>
-<script src="webapp.js?v=1.0.291" defer></script>
+<script src="webapp.js?v=1.0.292" defer></script>
 <script src="app-installed.js" defer></script>
 <script src="rating.js" defer></script>
 <script src="familia-davi.js?v=1.0.265" defer></script>
