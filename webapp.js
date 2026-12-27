@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.252", WEB_VERSION_CODE = 253;
+  var WEB_VERSION = "1.0.253", WEB_VERSION_CODE = 254;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -21904,14 +21904,14 @@
     return chain.then(function(r){ytDuck(false);globalSpeakEnd();return r;},
       function(err){ytDuck(false);globalSpeakEnd();throw err;});
   }
-  // ---------- Conselheira: voz da Dora neste PC (1.0.252) ----------
+  // ---------- Conselheira: voz da Dora neste PC (1.0.253) ----------
   // Segunda IA do dono (não substitui a Víck): Kokoro pf_dora
   // (Apache-2.0) rodando no navegador via ONNX Runtime Web +
   // espeak-ng pt-BR, com o acabamento aprovado pelo Davi na
-  // amostra dora-mais-fina.mp3: velocidade 1,30, pitch líquido
-  // 0,97 x 1,04 (um pouquinho mais fino, sem robótico), grave
-  // reforçado (120/300 Hz), compressor/limitador, volume
-  // normalizado e eco leve de sala grande e quase vazia
+  // amostra dora-mais-fina-107.mp3: velocidade 1,30, pitch
+  // líquido 0,97 x 1,07 (mais fina, sem robótico), grave leve
+  // (120/300 Hz), dinâmica preservada (sem achatar a voz),
+  // volume normalizado e eco leve de sala grande e quase vazia
   // (70/130 ms, decaimentos 0,14/0,08 — oficina do Tony, sem
   // exagerar). Só na conta do dono. O modelo leve (89 MB) só
   // baixa quando a Conselheira é escolhida, com aviso e
@@ -22021,19 +22021,27 @@
     return conselheiraSessionPromise;
   }
   function conselheiraFinish(samples,rate){
-    // Acabamento aprovado (amostra dora-mais-fina.mp3), sem
-    // robótico: pitch líquido 0,97 x 1,04 por reamostragem,
-    // grave 120 Hz +6 dB / 300 Hz +4 dB (biquads), eco leve de
-    // sala grande 70/130 ms (0,14/0,08), normalização e
-    // limitador suave.
-    var pitch=0.97*1.04;
+    // Acabamento aprovado (amostra dora-mais-fina-107.mp3), sem
+    // robótico e mais natural/menos artificial (1.0.253): pitch
+    // líquido 0,97 x 1,07 por reamostragem cúbica (Catmull-Rom,
+    // preserva o brilho que a linear apagava), grave leve
+    // 120 Hz +3,5 dB / 300 Hz +2 dB e ar +1,5 dB em 6,5 kHz
+    // (biquads), eco leve de sala grande 70/130 ms (0,14/0,08)
+    // com as repetições suavizadas como numa sala de verdade,
+    // dinâmica preservada (ganho por pico, limitador só nos
+    // picos acima de 0,85) e fade curto nas pontas contra
+    // cliques entre trechos.
+    var pitch=0.97*1.07;
     var n=Math.max(1,Math.floor(samples.length/pitch));
     var x=new Float32Array(n);
+    function at(idx){
+      return samples[Math.max(0,Math.min(idx,samples.length-1))]||0;
+    }
     for(var i=0;i<n;i++){
-      var pos=i*pitch,i0=Math.floor(pos),frac=pos-i0;
-      var a=samples[Math.min(i0,samples.length-1)]||0;
-      var b=samples[Math.min(i0+1,samples.length-1)]||0;
-      x[i]=a+(b-a)*frac;
+      var pos=i*pitch,i0=Math.floor(pos),f=pos-i0;
+      var p0=at(i0-1),p1=at(i0),p2=at(i0+1),p3=at(i0+2);
+      x[i]=0.5*((2*p1)+(-p0+p2)*f+(2*p0-5*p1+4*p2-p3)*f*f+
+        (-p0+3*p1-3*p2+p3)*f*f*f);
     }
     function biquad(x,f0,gainDb,type){
       var A=Math.pow(10,gainDb/40),w=2*Math.PI*f0/rate,
@@ -22044,6 +22052,11 @@
         b0=A*((A+1)-(A-1)*cw+sq);b1=2*A*((A-1)-(A+1)*cw);
         b2=A*((A+1)-(A-1)*cw-sq);a0=(A+1)+(A-1)*cw+sq;
         a1=-2*((A-1)+(A+1)*cw);a2=(A+1)+(A-1)*cw-sq;
+      }else if(type==="highshelf"){
+        var sq2=2*Math.sqrt(A)*alpha;
+        b0=A*((A+1)+(A-1)*cw+sq2);b1=-2*A*((A-1)+(A+1)*cw);
+        b2=A*((A+1)+(A-1)*cw-sq2);a0=(A+1)-(A-1)*cw+sq2;
+        a1=2*((A-1)-(A+1)*cw);a2=(A+1)-(A-1)*cw-sq2;
       }else{
         b0=1+alpha*A;b1=-2*cw;b2=1-alpha*A;
         a0=1+alpha/A;a1=-2*cw;a2=1-alpha/A;
@@ -22055,27 +22068,47 @@
       }
       return y;
     }
-    x=biquad(x,120,6,"lowshelf");
-    x=biquad(x,300,4,"peaking");
+    x=biquad(x,120,3.5,"lowshelf");
+    x=biquad(x,300,2,"peaking");
+    x=biquad(x,6500,1.5,"highshelf");
     var d1=Math.round(rate*0.070),d2=Math.round(rate*0.130);
     var y=new Float32Array(x.length+d2);
+    // Repetições do eco passam por um passa-baixas suave de um
+    // polo: numa sala grande e quase vazia a cauda volta mais
+    // macia que a voz direta, sem o brilho metálico artificial.
+    var lpA=1-Math.exp(-2*Math.PI*3800/rate),lp1=0,lp2=0;
     for(var j=0;j<x.length;j++){
       y[j]+=x[j]*0.8;
-      y[j+d1]+=x[j]*0.8*0.14;
-      y[j+d2]+=x[j]*0.8*0.08;
+      lp1+=lpA*(x[j]-lp1);
+      y[j+d1]+=lp1*0.8*0.14;
+      lp2+=lpA*(x[j]-lp2);
+      y[j+d2]+=lp2*0.8*0.08;
     }
-    var sum=0;for(var k=0;k<y.length;k++)sum+=y[k]*y[k];
+    // Dinâmica preservada: ganho mirando volume médio natural,
+    // limitado pelo pico; o limitador suave só encosta nos
+    // picos acima de 0,85, sem achatar a voz inteira.
+    var sum=0,peak=0;
+    for(var k=0;k<y.length;k++){
+      sum+=y[k]*y[k];
+      var av=Math.abs(y[k]);if(av>peak)peak=av;
+    }
     var rms=Math.sqrt(sum/Math.max(1,y.length))||1;
-    var gain=Math.min(4,0.20/rms);
+    var gain=Math.min(4,0.17/rms,peak>0?0.92/peak:4);
+    var fade=Math.min(Math.round(rate*0.005),
+      Math.floor(y.length/2));
     for(var m=0;m<y.length;m++){
-      var v=y[m]*gain;
-      y[m]=v/Math.sqrt(1+v*v/0.79);
+      var v=y[m]*gain,av2=Math.abs(v);
+      if(av2>0.85)
+        v=(v<0?-1:1)*(0.85+(av2-0.85)/(1+(av2-0.85)/0.07));
+      if(fade>0&&m<fade)v*=m/fade;
+      if(fade>0&&m>=y.length-fade)v*=(y.length-1-m)/fade;
+      y[m]=v;
     }
     return y;
   }
   function conselheiraSynthesizeChunk(chunk){
     var key=normalizePhraseClient(chunk)+"|"+
-      speechRateSetting().toFixed(2);
+      speechRateSetting().toFixed(2)+"|f107";
     if(conselheiraAudioCache.has(key))
       return Promise.resolve(conselheiraAudioCache.get(key));
     return conselheiraEnsureSession().then(function(env){
@@ -22107,7 +22140,7 @@
           // acabamento; a velocidade escolhida nas configurações
           // multiplica por cima (1,30 = o aprovado).
           var speed=Math.max(0.4,Math.min(2.2,
-            (1.3/(0.97*1.04))*(speechRateSetting()/1.3)));
+            (1.3/(0.97*1.07))*(speechRateSetting()/1.3)));
           var feeds={
             tokens:new ort.Tensor("int64",
               BigInt64Array.from(tokens.map(function(v){
@@ -24065,7 +24098,7 @@
         '<button class="btn" id="vs-speaker-delete" type="button">Apagar cadastro</button></div></div>'+
         ((typeof evVisualAuthorized!=="undefined"&&evVisualAuthorized&&!(typeof julianaVisual!=="undefined"&&julianaVisual))?
         '<div class="card"><h3>Escolher a IA</h3>'+
-        '<p class="hint">Duas IAs, sem uma substituir a outra. <strong>Víck</strong> fala com a voz da Thalita. <strong>Conselheira</strong> é a segunda IA, com a voz da Dora rodando <strong>só neste PC</strong>, ilimitada e sem crédito, com o acabamento que você aprovou: um pouquinho mais fina, sem robótico e com eco leve de sala grande. Na primeira vez que você ativar a Conselheira, o navegador baixa o modelo leve dela (<strong>89 MB</strong>) e guarda em cache neste navegador; nas próximas, não baixa de novo. Ao ativar cada uma, ela se apresenta com a voz dela.</p>'+
+        '<p class="hint">Duas IAs, sem uma substituir a outra. <strong>Víck</strong> fala com a voz da Thalita. <strong>Conselheira</strong> é a segunda IA, com a voz da Dora rodando <strong>só neste PC</strong>, ilimitada e sem crédito, com o acabamento que você aprovou: mais fina e natural, sem robótico e com eco leve de sala grande. Na primeira vez que você ativar a Conselheira, o navegador baixa o modelo leve dela (<strong>89 MB</strong>) e guarda em cache neste navegador; nas próximas, não baixa de novo. Ao ativar cada uma, ela se apresenta com a voz dela.</p>'+
         '<div class="row"><button class="btn primary2" id="vs-ai-vick" type="button">Ativar a Víck (voz da Thalita)</button>'+
         '<button class="btn primary2" id="vs-ai-conselheira" type="button">Ativar a Conselheira (voz da Dora)</button></div>'+
         '<p class="hint" id="vs-ai-status"></p></div>':"")+
