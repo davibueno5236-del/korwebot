@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.273", WEB_VERSION_CODE = 274;
+  var WEB_VERSION = "1.0.274", WEB_VERSION_CODE = 275;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -18434,7 +18434,7 @@
       return Promise.resolve();
     }
     voiceTimeMark("wakeSpeakFallback");
-    return browserSpeakNative(text,false,{fast:true,allowRepeat:true,
+    return browserSpeak(text,false,{fast:true,allowRepeat:true,
       onStart:function(){voiceTimeMark("wakeSpeak");}});
   }
   function wakeGreetSpeak(){
@@ -19665,7 +19665,8 @@
     }
     return decision.text;
   }
-  // Caminho de voz: aplica a ação e fala na hora (Microsoft).
+  // Caminho de voz: aplica a ação e fala na hora na voz escolhida
+  // (Conselheira ativa = voz dela também no banco, 1.0.274).
   function autoReplySpeak(heard){
     var d=autoReplyDecision(heard,autoReplyContext());
     if(!d)return null;
@@ -22743,17 +22744,17 @@
       function(err){ytDuck(false);globalSpeakEnd();throw err;});
   }
 
-  // ---------- Conselheira: voz brasileira tiny-voca (1.0.273) ----------
+  // ---------- Conselheira: voz brasileira tiny-voca (1.0.274) ----------
   // Pedido do dono (2026-12-27): a Conselheira fala com a voz
-  // brasileira tiny-voca-ptbr (F_s4) no ajuste FININHO que ele
-  // aprovou pelo ouvido (amostra humana 3 / Sexta-Feira fina).
+  // brasileira tiny-voca-ptbr (F_s4) no ajuste MAIS GROSSO que ele
+  // aprovou pelo ouvido (amostra Sexta-Feira, 2026-12-27).
   // Na amostra, o modelo gerou com pitch base ~0,85 por trecho
-  // e o x0,96 final foi PÓS-PROCESSADO no áudio gerado
+  // e o x0,92 final foi PÓS-PROCESSADO no áudio gerado
   // (rubberband, duração preservada), depois do acabamento
-  // humano. Na 1.0.272 o x0,96 entrou na entrada nativa do
-  // modelo e o timbre mudou — ele ouviu e disse que não estava
-  // parecida. Na 1.0.273 o processo é o da amostra: modelo com
-  // pitch base por trecho, acabamento humano, pitch x0,96 no
+  // humano. Na 1.0.274 ele escolheu exatamente essa voz
+  // também para a resposta automática do banco: o caminho
+  // rápido (instantSpeak) chamava a voz nativa direto e
+  // voltava para a Thalita; agora passa pela voz escolhida.
   // áudio gerado (tinyVocaPitchPost) e volume normalizado.
   // Velocidade base 1,45 tendo o controle dele como base
   // (1,30x = aprovado), geração por trechos com variação leve
@@ -22769,7 +22770,7 @@
   var TINYVOCA_BASE=
     "https://semfence-tiny-voca-ptbr-demo.static.hf.space/assets/";
   var TINYVOCA_CACHE="korwebot-conselheira-tinyvoca-v1";
-  var TINYVOCA_PITCH=0.85,TINYVOCA_PITCH_POST=0.96,
+  var TINYVOCA_PITCH=0.85,TINYVOCA_PITCH_POST=0.92,
     TINYVOCA_SPEED=1.45;
   var tinyVocaPromise=null,tinyVocaEnv=null;
   var tinyVocaAudioCache=new Map();
@@ -22781,12 +22782,12 @@
   // pitch e entonação mudam um pouquinho a cada trecho, com
   // pausa curta entre eles — sem soar mecânica.
   function tinyVocaChunkParams(index,rate){
-    var speeds=[1.40,1.47,1.42],pitches=[0.855,0.845,0.86],
-        ranges=[1.12,1.06,1.15],i=((index||0)%3+3)%3;
+    var speeds=[1.40,1.45],pitches=[0.855,0.85],
+        ranges=[1.12,1.15],i=((index||0)%2+2)%2;
     return {speed:tinyVocaSpeedValue(rate)*speeds[i]/TINYVOCA_SPEED,
       pitch:pitches[i],pitchRange:ranges[i],pauseMs:120};
   }
-  // Pitch final x0,96 PÓS-PROCESSADO no áudio gerado, igual
+  // Pitch final x0,92 PÓS-PROCESSADO no áudio gerado, igual
   // à amostra aprovada (rubberband): baixa o tom preservando
   // a duração. Reamostra cúbica (tom cai, áudio alonga) e
   // comprime de volta ao tamanho original com WSOLA
@@ -22887,7 +22888,7 @@
       y[j+d1]+=x[j]*0.8*0.06;
       y[j+d2]+=x[j]*0.8*0.03;
     }
-    // x0,96 no áudio gerado, como na amostra (depois do
+    // x0,92 no áudio gerado, como na amostra (depois do
     // acabamento e do eco, antes de normalizar o volume).
     y=tinyVocaPitchPost(y,rate,TINYVOCA_PITCH_POST);
     var sum=0,peak=0;
@@ -23029,7 +23030,7 @@
   }
   function tinyVocaSynthesizeChunk(chunk,index){
     var prm=tinyVocaChunkParams(index,speechRateSetting());
-    var key=normalizePhraseClient(chunk)+"|fininha-pos096|"+
+    var key=normalizePhraseClient(chunk)+"|grossa-pos092|"+
       prm.speed.toFixed(3)+"|"+prm.pitch.toFixed(3)+"|"+
       prm.pitchRange.toFixed(2);
     if(tinyVocaAudioCache.has(key))
@@ -23088,7 +23089,7 @@
           if(first){
             first=false;
             conselheiraLastPerf="Conselheira com a voz brasileira "+
-              "tiny-voca fininha e mais humana, do jeito que "+
+              "tiny-voca mais grossa e mais humana, do jeito que "+
               "você aprovou, rodando neste PC. Primeiro áudio em "+
               ((Date.now()-started)/1000).toFixed(1)
                 .replace(".",",")+"s.";
@@ -23158,14 +23159,14 @@
   }catch(e){}
   function conselheiraSpeak(text,queued,opts){
     // 1.0.272 (pedido do Davi): a Conselheira fala com a voz
-    // brasileira tiny-voca fininha e mais humana; a Thalita fica
+    // brasileira tiny-voca mais grossa e mais humana; a Thalita fica
     // só como reserva anunciada se o modelo falhar (e continua
     // sendo a voz da Víck). A voz treinada importada continua
     // disponível no interruptor do cartão Escolher a IA.
     var pp=profile();
     if(!(pp&&pp.settings.conselheiraTrainedVoice)){
       // 1.0.272 (pedido do Davi): voz brasileira tiny-voca
-      // fininha (pitch total 0,816, velocidade 1,45 sobre o
+      // mais grossa (pitch total ~0,782, velocidade 1,45 sobre o
       // controle dele, acabamento humano por trechos). Se o modelo
       // falhar, avisa na tela com o motivo e usa a Thalita
       // como reserva anunciada — nunca calado, nunca fingindo.
@@ -25139,7 +25140,7 @@
         '<button class="btn" id="vs-speaker-delete" type="button">Apagar cadastro</button></div></div>'+
         ((typeof evVisualAuthorized!=="undefined"&&evVisualAuthorized&&!(typeof julianaVisual!=="undefined"&&julianaVisual))?
         '<div class="card"><h3>Escolher a IA</h3>'+
-        '<p class="hint">Duas IAs, sem uma substituir a outra. <strong>Víck</strong> fala com a voz da Thalita. <strong>Conselheira</strong> é a segunda IA. Ela fala com a <strong>voz brasileira tiny-voca</strong> fininha e mais humana, do jeito que você aprovou, rodando <strong>só neste PC</strong> (modelo de 21,4 MB, baixa só quando ela é escolhida e fica em cache; se falhar, ela avisa na tela e usa a Thalita como reserva anunciada, sem fingir). Crédito da voz: <strong>tiny-voca-ptbr, por SemFence (Gustavo Toledo), CC BY 4.0</strong> — <a href=\"https://huggingface.co/semfence/tiny-voca-ptbr\" target=\"_blank\" rel=\"noopener\">huggingface.co/semfence/tiny-voca-ptbr</a>. A <strong>voz treinada do Colab</strong>, com o acabamento que você aprovou, continua disponível: ligue o interruptor abaixo e importe o modelo do seu Drive (pasta <strong>treino-vick</strong>) no cartão <strong>Voz treinada (neste PC)</strong>. Com o interruptor ligado e sem o modelo importado, ela avisa na tela com o motivo exato e não fala com outra voz fingindo ser ela. Ao ativar cada uma, ela se apresenta com a voz dela.</p>'+
+        '<p class="hint">Duas IAs, sem uma substituir a outra. <strong>Víck</strong> fala com a voz da Thalita. <strong>Conselheira</strong> é a segunda IA. Ela fala com a <strong>voz brasileira tiny-voca</strong> mais grossa e mais humana, do jeito que você aprovou, rodando <strong>só neste PC</strong> (modelo de 21,4 MB, baixa só quando ela é escolhida e fica em cache; se falhar, ela avisa na tela e usa a Thalita como reserva anunciada, sem fingir). Crédito da voz: <strong>tiny-voca-ptbr, por SemFence (Gustavo Toledo), CC BY 4.0</strong> — <a href=\"https://huggingface.co/semfence/tiny-voca-ptbr\" target=\"_blank\" rel=\"noopener\">huggingface.co/semfence/tiny-voca-ptbr</a>. A <strong>voz treinada do Colab</strong>, com o acabamento que você aprovou, continua disponível: ligue o interruptor abaixo e importe o modelo do seu Drive (pasta <strong>treino-vick</strong>) no cartão <strong>Voz treinada (neste PC)</strong>. Com o interruptor ligado e sem o modelo importado, ela avisa na tela com o motivo exato e não fala com outra voz fingindo ser ela. Ao ativar cada uma, ela se apresenta com a voz dela.</p>'+
         '<div class="row"><button class="btn primary2" id="vs-ai-vick" type="button">Ativar a Víck (voz da Thalita)</button>'+
          '<button class="btn primary2" id="vs-ai-conselheira" type="button">Ativar a Conselheira (voz brasileira)</button></div>'+
         '<label class="switch-row"><span class="grow"><strong>Conselheira com a voz treinada importada</strong><br><span class="hint">Desligado: voz brasileira tiny-voca. Ligado: voz treinada do Colab neste PC, quando o treino avançar.</span></span>'+
@@ -25509,7 +25510,7 @@
           aiStatusEl.textContent=cons?
             (p.settings.conselheiraTrainedVoice?
               "IA ativa agora: Conselheira, com a voz treinada do Colab neste PC (sem o modelo importado, ela avisa na tela e não fala com outra voz).":
-              "IA ativa agora: Conselheira, com a voz brasileira tiny-voca fininha e mais humana, do jeito aprovado, rodando neste PC."):
+              "IA ativa agora: Conselheira, com a voz brasileira tiny-voca mais grossa e mais humana, do jeito aprovado, rodando neste PC."):
             "IA ativa agora: Víck, com a voz da Thalita.";
       }
       if(aiVickBtn||aiConsBtn){
@@ -25593,7 +25594,7 @@
         persist();conselheiraStatusText="";drawAiChoice();
         toast(p.settings.conselheiraTrainedVoice?
           "Conselheira com a voz treinada importada (importe o modelo no cartão Voz treinada se ainda não importou).":
-          "Conselheira com a voz brasileira tiny-voca fininha e mais humana.");
+          "Conselheira com a voz brasileira tiny-voca mais grossa e mais humana.");
         if(p.settings.aiPersona==="conselheira"&&
            p.settings.voiceSource==="conselheira")
           browserSpeak(p.settings.conselheiraTrainedVoice?
