@@ -3394,3 +3394,125 @@ body.ev-anim-paused #ev-foto .ev-foto-scan,
 body.ev-anim-paused #ev-foto .ev-foto-sun{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){
   #ev-foto .ev-foto-particles{display:none}}
+
+/* 1.0.250: tela exatamente como a NOVA foto do Davi (00:04) —
+   topo com fileira de medidores/ícones, esquerda anel grande +
+   anéis menores + painéis técnicos, centro reator brilhante com
+   circuito, direita clima no topo + coluna de dados + mini
+   painéis, embaixo gráfico de onda, medidores e linhas técnicas
+   por toda a tela. MUITA animação visível, mas não muito pesada:
+   só transform/opacity/traço, sem animar filtro/sombra, 36
+   partículas. Pausa aba escondida, respeita movimento reduzido. */
+#ev-foto{animation:evFotoGridDrift 12s linear infinite}
+#ev-foto::before{animation:evPhotoCircuit 1.2s linear infinite;opacity:.9}
+#ev-foto::after{animation:evPhotoSweep 7s ease-in-out infinite}
+.ev-foto-circuit path{animation:evHudDash 1.3s linear infinite}
+.ev-foto-circuit path.efc-2{animation-duration:2s}
+.ev-foto-circuit circle{animation:evFotoNodePulse 1.6s ease-in-out infinite}
+.ev-foto-scan{animation:evFotoScanDown 7s linear infinite;opacity:.8}
+#ev-foto .fr-spin{animation:evPhotoSpin 8s linear infinite}
+#ev-foto .fr-spin-rev{animation:evPhotoSpinRev 10s linear infinite}
+#ev-foto .fr-spin-slow{animation:evPhotoSpin 14s linear infinite}
+.fr-sweep{animation:evPhotoSpin 4s linear infinite}
+.fr-circuit{animation:evHudDash 1.1s linear infinite}
+.fr-nucleus{animation:evHudPulse 1.8s ease-in-out infinite}
+.ev-foto-center{animation:none;filter:drop-shadow(0 0 30px rgba(0,200,255,.4));
+  width:min(52dvh,540px,44vw);top:46%}
+.ev-foto-center::before{animation:evPhotoSpinRev 11s linear infinite}
+.ev-foto-center::after{animation:evPhotoSpin 9s linear infinite}
+.ev-foto-dock{top:64px;gap:12px}
+.ev-foto-dock button,.ev-foto-dock a{width:54px;height:54px;animation:none}
+.ev-foto-dock button::before,.ev-foto-dock a::before{animation:evPhotoSpin 5s linear infinite}
+.ev-foto-dock button::after,.ev-foto-dock a::after{animation:evPhotoSpinRev 7s linear infinite}
+.ev-foto-dock i{animation:evFotoNodePulse 1.8s ease-in-out infinite}
+/* topo: fileira de medidores com números reais + régua técnica */
+.ev-foto-topstrip{position:absolute;left:22px;right:22px;top:12px;z-index:4;
+  display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.ev-foto-topgauge{position:relative;width:64px;height:64px;flex:none;text-align:center}
+.ev-foto-topgauge.alt{margin-top:10px}
+.ev-foto-topgauge svg{width:100%;height:100%;display:block;overflow:visible}
+.ev-foto-topgauge circle{fill:none;stroke-linecap:round}
+.ev-foto-topgauge strong{position:absolute;left:0;right:0;top:19px;font-size:13px;
+  color:#f2fcff;text-shadow:0 0 10px rgba(56,214,255,.6)}
+.ev-foto-topgauge span{position:absolute;left:0;right:0;top:37px;font-size:7.5px;
+  letter-spacing:.1em;text-transform:uppercase;color:#9fdcf2}
+.ev-foto-ruler{position:absolute;left:0;right:0;top:-6px;height:8px;pointer-events:none;
+  background:repeating-linear-gradient(90deg,rgba(120,230,255,.75) 0 1px,transparent 1px 14px),
+    repeating-linear-gradient(90deg,rgba(120,230,255,.4) 0 1px,transparent 1px 70px);
+  background-size:14px 5px,70px 8px;background-repeat:repeat-x;
+  animation:evFotoRulerSlide 3s linear infinite}
+.ev-foto-ruler.bottom{top:auto;bottom:-10px}
+@keyframes evFotoRulerSlide{to{background-position:14px 0,70px 0}}
+/* esquerda: anéis menores + linhas técnicas sob os painéis */
+.ev-foto-left{top:15%;width:264px;gap:10px}
+.ev-foto-gauge{width:196px;height:196px}
+.ev-foto-gauge::after{animation:evPhotoSpin 9s linear infinite}
+.ev-foto-left-rings{display:flex;gap:12px;justify-content:center;width:100%}
+.ev-foto-miniring{position:relative;width:76px;height:76px;flex:none;text-align:center}
+.ev-foto-miniring svg{width:100%;height:100%;display:block;overflow:visible}
+.ev-foto-miniring circle{fill:none;stroke-linecap:round}
+.ev-foto-miniring strong{position:absolute;left:0;right:0;top:22px;font-size:16px;
+  color:#f2fcff;text-shadow:0 0 10px rgba(56,214,255,.6)}
+.ev-foto-miniring span{position:absolute;left:0;right:0;top:44px;font-size:7.5px;
+  letter-spacing:.1em;text-transform:uppercase;color:#9fdcf2}
+.ev-foto-techlines{width:100%;display:flex;flex-direction:column;gap:5px}
+.ev-foto-techlines i{display:block;height:2px;border-radius:2px;
+  background:linear-gradient(90deg,rgba(90,225,255,.85),rgba(90,225,255,.12) 70%,transparent);
+  transform-origin:left;animation:evFotoTechLine 2.6s ease-in-out infinite alternate}
+.ev-foto-techlines i:nth-child(2){width:82%;animation-delay:.3s}
+.ev-foto-techlines i:nth-child(3){width:64%;animation-delay:.6s}
+.ev-foto-techlines i:nth-child(4){width:90%;animation-delay:.9s}
+.ev-foto-techlines i:nth-child(5){width:52%;animation-delay:1.2s}
+.ev-foto-techlines i:nth-child(6){width:74%;animation-delay:1.5s}
+@keyframes evFotoTechLine{from{transform:scaleX(.72);opacity:.55}to{transform:scaleX(1);opacity:1}}
+.ev-foto-left-rows div::after{animation:evFotoRowSweep 3s ease-in-out infinite}
+.ev-foto-segs i.on{animation:evFotoNodePulse 1.8s ease-in-out infinite}
+/* direita: clima no topo, coluna de dados, mini painéis */
+.ev-foto-right{top:128px;width:340px;max-height:calc(100dvh - 232px)}
+.ev-foto-sun{animation:evFotoSunSpin 12s linear infinite}
+.ev-foto-row::before{animation:evFotoNodePulse 1.6s ease-in-out infinite}
+.ev-foto-minipanels{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}
+.ev-foto-minipanel{position:relative;overflow:hidden;padding:7px 9px;
+  border:1px solid rgba(110,225,255,.4);border-radius:4px;background:rgba(2,18,38,.72)}
+.ev-foto-minipanel span{display:block;font-size:8.5px;letter-spacing:.12em;
+  text-transform:uppercase;color:#7fd8ef;margin-bottom:2px}
+.ev-foto-minipanel b{display:block;font-size:11px;font-weight:600;color:#eaf9ff;
+  overflow-wrap:anywhere;line-height:1.3}
+.ev-foto-minipanel::after{content:"";position:absolute;top:0;bottom:0;left:0;width:36px;
+  pointer-events:none;background:linear-gradient(90deg,transparent,rgba(120,235,255,.16),transparent);
+  transform:translateX(-44px);animation:evFotoRowSweep 3.6s ease-in-out infinite}
+/* embaixo: gráfico de onda animado + anéis menores + régua */
+.ev-foto-wave{position:absolute;left:50%;transform:translateX(-50%);bottom:196px;
+  width:min(560px,44vw);z-index:3;pointer-events:none;text-align:center}
+.ev-foto-wave-label{display:block;font-size:8.5px;letter-spacing:.22em;
+  text-transform:uppercase;color:#8fe6ff;margin-bottom:5px;
+  animation:evFotoNodePulse 2.4s ease-in-out infinite}
+.ev-foto-wave-bars{display:flex;align-items:flex-end;gap:2px;height:56px;
+  padding:6px 8px;border:1px solid rgba(110,225,255,.35);border-radius:4px;
+  background:rgba(2,14,30,.62)}
+.ev-foto-wave-bars i{flex:1;min-height:8%;border-radius:2px 2px 0 0;
+  background:linear-gradient(180deg,#aef4ff,#1fb9e8 65%,rgba(0,140,220,.35));
+  transform-origin:bottom;animation:evFotoWaveBar 1.5s ease-in-out infinite alternate}
+@keyframes evFotoWaveBar{from{transform:scaleY(.45);opacity:.65}to{transform:scaleY(1);opacity:1}}
+.ev-foto-bottom{bottom:92px}
+.ev-foto-small::after{animation:evPhotoSpinRev 6.5s linear infinite}
+.ev-foto-corner{animation:evFotoNodePulse 2.8s ease-in-out infinite}
+.ev-foto-hint{animation:evFotoNodePulse 2.2s ease-in-out infinite}
+@media(max-width:1250px){
+  .ev-foto-topgauge{width:54px;height:54px}.ev-foto-topgauge strong{top:15px;font-size:11px}
+  .ev-foto-topgauge span{top:31px}
+  .ev-foto-left{width:228px}.ev-foto-gauge{width:168px;height:168px}
+  .ev-foto-miniring{width:64px;height:64px}.ev-foto-miniring strong{top:17px;font-size:14px}
+  .ev-foto-miniring span{top:37px}
+  .ev-foto-right{width:300px}.ev-foto-wave{width:min(460px,40vw)}}
+@media(max-height:760px){
+  .ev-foto-dock{top:56px}.ev-foto-dock button,.ev-foto-dock a{width:46px;height:46px}
+  .ev-foto-left{top:14%}.ev-foto-gauge{width:150px;height:150px}
+  .ev-foto-right{top:112px;max-height:calc(100dvh - 206px)}
+  .ev-foto-wave{bottom:176px}.ev-foto-wave-bars{height:42px}}
+body.ev-anim-paused #ev-foto .ev-foto-wave-bars i,
+body.ev-anim-paused #ev-foto .ev-foto-techlines i,
+body.ev-anim-paused #ev-foto .ev-foto-ruler{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){
+  #ev-foto .ev-foto-wave-bars i,#ev-foto .ev-foto-techlines i,
+  #ev-foto .ev-foto-ruler{animation:none!important}}

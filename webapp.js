@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.249", WEB_VERSION_CODE = 250;
+  var WEB_VERSION = "1.0.250", WEB_VERSION_CODE = 251;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -5796,7 +5796,8 @@
   }
   function renderEvFoto(d){
     var left=$("ev-foto-left"),center=$("ev-foto-center"),
-        right=$("ev-foto-right"),bottom=$("ev-foto-bottom");
+        right=$("ev-foto-right"),bottom=$("ev-foto-bottom"),
+        topstrip=$("ev-foto-topstrip"),wave=$("ev-foto-wave");
     if(!left||!center||!right||!bottom||!d)return;
     var now=d.now;
     var time=now.toLocaleTimeString(langTag(),{hour:"2-digit",minute:"2-digit"});
@@ -5825,7 +5826,12 @@
       evFotoMeter("volume da voz",Math.max(0,Math.min(200,Number(d.s.voiceVolume)||0))+"%",(Number(d.s.voiceVolume)||0)/200)+
       evFotoMeter("velocidade",d.s.browserVoiceRate+"×",(Number(d.s.browserVoiceRate)-.5)/2.5)+
       evFotoMeter("sensibilidade mic",(d.s.micSensitivity||0)+"%",(d.s.micSensitivity||0)/400)+
-      evFotoMeter("segundos",Math.floor(sec)+"s",sec/60)+'</div>';
+      evFotoMeter("segundos",Math.floor(sec)+"s",sec/60)+'</div>'+
+      '<div class="ev-foto-left-rings">'+
+      '<div class="ev-foto-miniring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="fs-track" cx="50" cy="50" r="44"/><g class="fr-spin"><circle class="fs-seg" cx="50" cy="50" r="44"/></g><circle class="fs-inner" cx="50" cy="50" r="32"/></svg><strong>'+d.p.conversations.length+'</strong><span>conversas</span></div>'+
+      '<div class="ev-foto-miniring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="fs-track" cx="50" cy="50" r="44"/><g class="fr-spin-rev"><circle class="fs-seg" cx="50" cy="50" r="44"/></g><circle class="fs-inner" cx="50" cy="50" r="32"/></svg><strong>'+d.p.files.length+'</strong><span>arquivos</span></div>'+
+      '<div class="ev-foto-miniring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="fs-track" cx="50" cy="50" r="44"/><g class="fr-spin"><circle class="fs-seg" cx="50" cy="50" r="44"/></g><circle class="fs-inner" cx="50" cy="50" r="32"/></svg><strong>'+(d.p.savedLinks||[]).length+'</strong><span>links</span></div></div>'+
+      '<div class="ev-foto-techlines" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>';
     if(left.__fotoHtml!==leftHtml){left.__fotoHtml=leftHtml;left.innerHTML=leftHtml;}
     var fg=left.querySelector(".fg-val");
     if(fg)fg.style.strokeDasharray=arc+" 552.9";
@@ -5873,6 +5879,11 @@
       return '<div class="ev-foto-row"><span><i class="ev-foto-row-icon">'+
         esc(rowIcons[r[0]]||"◆")+'</i>'+esc(r[0])+'</span><b>'+esc(String(r[1]))+'</b></div>';
     }).join("")+'</div>'+
+    '<div class="ev-foto-minipanels">'+
+      '<div class="ev-foto-minipanel"><span>música agora</span><b>'+esc(evFotoMusicLabel())+'</b></div>'+
+      '<div class="ev-foto-minipanel"><span>próximo</span><b>'+esc(d.next?(d.next.title+" · "+d.next.dt.toLocaleString(langTag())):"nenhum agendamento")+'</b></div>'+
+      '<div class="ev-foto-minipanel"><span>rede</span><b>'+esc(d.signal.label)+'</b></div>'+
+      '<div class="ev-foto-minipanel"><span>energia</span><b>'+esc(batteryShort)+'</b></div></div>'+
     '<div class="ev-foto-actions">'+
       '<button type="button" data-foto-action="voxcall">Voxcall</button>'+
       '<button type="button" data-foto-action="update">Pedir atualização</button>'+
@@ -5908,6 +5919,33 @@
       smallRing("settings",(d.p.scheduledEvents||[]).length,"agendamentos")+
       smallRing("help",WEB_VERSION,"versão");
     if(bottom.__fotoHtml!==bottomHtml){bottom.__fotoHtml=bottomHtml;bottom.innerHTML=bottomHtml;}
+    // topo: fileira de medidores com números reais, como a foto
+    if(topstrip){
+      var gauges=[[time,"hora"],[d.p.conversations.length,"conversas"],
+        [d.p.files.length,"arquivos"],[(d.p.savedLinks||[]).length,"links"],
+        [(d.p.youtubeMusics||[]).length,"músicas"],[(d.p.memories||[]).length,"memórias"],
+        [(d.p.scheduledEvents||[]).length,"agenda"],[WEB_VERSION,"versão"]];
+      var topHtml='<span class="ev-foto-ruler" aria-hidden="true"></span>'+
+        gauges.map(function(g,i){
+          return '<div class="ev-foto-topgauge'+(i%2?" alt":"")+'"><svg viewBox="0 0 100 100" aria-hidden="true">'+
+            '<circle class="fs-track" cx="50" cy="50" r="44"/><g class="'+(i%2?"fr-spin-rev":"fr-spin")+
+            '"><circle class="fs-seg" cx="50" cy="50" r="44"/></g>'+
+            '<circle class="fs-inner" cx="50" cy="50" r="32"/></svg>'+
+            '<strong>'+esc(String(g[0]))+'</strong><span>'+esc(g[1])+'</span></div>';
+        }).join("");
+      if(topstrip.__fotoHtml!==topHtml){topstrip.__fotoHtml=topHtml;topstrip.innerHTML=topHtml;}
+    }
+    // embaixo: gráfico de onda animado + linhas técnicas, como a foto
+    if(wave&&!wave.children.length){
+      var bars="";
+      for(var bi=0;bi<72;bi++){
+        var bh=18+Math.round(58*Math.abs(Math.sin(bi*.55))*Math.abs(Math.cos(bi*.21)));
+        bars+='<i style="height:'+bh+'%;animation-delay:'+(-(bi%24)/8).toFixed(2)+'s"></i>';
+      }
+      wave.innerHTML='<span class="ev-foto-wave-label">música · voz · rede</span>'+
+        '<div class="ev-foto-wave-bars">'+bars+'</div>'+
+        '<span class="ev-foto-ruler bottom" aria-hidden="true"></span>';
+    }
   }
   var evFotoWired=false;
   function wireEvFoto(){
@@ -5916,7 +5954,7 @@
     var pc=$("ev-foto-particles");
     if(pc&&!pc.children.length){
       var seed=7,ph="";
-      for(var pi=0;pi<64;pi++){
+      for(var pi=0;pi<36;pi++){
         seed=(seed*37+11)%997;
         var px=(seed%100),py=((seed*13)%100),pd=5+(seed%7),pl=-((seed%60)/10),ps=2+(seed%3);
         ph+='<i style="left:'+px+'%;top:'+py+'%;width:'+ps+'px;height:'+ps+
