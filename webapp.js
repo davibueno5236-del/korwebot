@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.262", WEB_VERSION_CODE = 263;
+  var WEB_VERSION = "1.0.263", WEB_VERSION_CODE = 264;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -6098,7 +6098,7 @@
       var ring=reactor.querySelector(".ev-foto-ring");
       if(ring)ring.setAttribute("class","ev-foto-ring "+(d.speaking?"speaking":(d.listening?"listening":"idle")));
     }
-    evFotoSet("center-state",voiceState+" · espaço grava · Enter envia");
+    evFotoSet("center-state",voiceState+" · Conselheira ou espaço grava · Enter ou silêncio envia");
     // música real
     var musicState=evFotoMusicState(),musicLabel=evFotoMusicLabel();
     var musicPanel=evFotoField("music-panel");
@@ -13559,7 +13559,8 @@
     errors:0,gen:0,mediaRec:null,chunks:[],peak:0,
     spec:null,specTimer:null,specRestarts:0,lastPartial:"",
     liveTimer:null,liveBusy:false,liveSeq:0,liveText:"",
-    liveCalls:0,lastSrAt:0,lastSrWords:0,lastLoudAt:0};
+    liveCalls:0,lastSrAt:0,lastSrWords:0,lastLoudAt:0,
+    byName:false,silenceTimer:null,lastTextAt:0,lastSoundAt:0};
   // 1.0.261: melhor parcial até agora (navegador x servidor) —
   // nunca volta para uma frase mais curta que a já mostrada.
   function techRecBestPartial(current,candidate){
@@ -13607,6 +13608,40 @@
     if(!st.finalText&&st.peak>0.01)return true;
     return false;
   }
+  // 1.0.263 (pedido do Davi): a palavra "Conselheira" vale como
+  // a tecla espaço na tela dele — dizer o nome abre a gravação
+  // igual ao espaço, e o que ele falar depois do nome é enviado
+  // com Enter OU com meio segundo de silêncio. Decisões puras:
+  function ownerNameExtract(text){
+    var words=flowWords(text);
+    for(var i=0;i<words.length;i++){
+      var n=flowNormWord(words[i]);
+      if(n==="conselheira"||n==="conselheiras"||n==="conselhera"||
+         n.indexOf("conselheir")===0)
+        return {found:true,after:words.slice(i+1).join(" ")
+          .replace(/^[\s,;:.-]+/,"").trim()};
+    }
+    return {found:false,after:""};
+  }
+  function ownerNameSilenceDecision(st){
+    if(!st||!st.byName||!st.active||st.closing)return "wait";
+    var text=String(st.text||"").trim();
+    if(!text)
+      return st.now-st.startedAt>=10000?"cancel-empty":"wait";
+    var last=Math.max(st.lastSoundAt||0,st.lastTextAt||0,
+      st.lastLoudAt||0,st.startedAt||0);
+    return st.now-last>=500?"send":"wait";
+  }
+  function ownerNameListenDecision(ctx){
+    if(!ctx||!ctx.owner||!ctx.tech||!ctx.enabled)return false;
+    if(ctx.recording||ctx.busy||ctx.speaking||ctx.processing)
+      return false;
+    if(ctx.captureOff||ctx.overlay||ctx.hidden||ctx.entry)
+      return false;
+    if(ctx.now<(ctx.guardUntil||0))return false;
+    if(ctx.now<(ctx.blockedUntil||0))return false;
+    return true;
+  }
   // Parcial do servidor só quando o navegador está segurando a
   // parcial (Edge entrega só o final em muita gravação): sem
   // parcial nova do navegador há >1,2s, com som captado e teto
@@ -13648,7 +13683,7 @@
         techRecBestPartial(techRec.liveText,
           (techRec.finalText+" "+techRec.interim).trim()),r.text);
       if(best===techRec.liveText)return;
-      techRec.liveText=best;
+      techRec.liveText=best;techRec.lastTextAt=Date.now();
       // Palavra por palavra no painelzinho, enquanto ele fala.
       flowLiveFeed(best,false,"rec",
         Math.max(0,flowWords(best).length-2));
@@ -13783,6 +13818,7 @@
           }
           if(peak>techRec.peak)techRec.peak=peak;
           if(peak>0.08)techRec.lastLoudAt=Date.now();
+          if(peak>0.04)techRec.lastSoundAt=Date.now();
           if(bar)bar.style.setProperty("--mic-level",
             Math.min(1,peak*2.2).toFixed(3));
           techRec.raf=requestAnimationFrame(loop);
@@ -13830,6 +13866,8 @@
       }
       techRec.interim=interim.trim();
       var srText=(techRec.finalText+" "+techRec.interim).trim();
+      if(srText&&srText!==techRec.lastSrText){
+        techRec.lastSrText=srText;techRec.lastTextAt=Date.now();}
       if(srText){
         techRec.lastSrAt=Date.now();
         techRec.lastSrWords=flowWords(srText).length;
@@ -13876,12 +13914,16 @@
   }
   function techRecFail(msg){
     techRecLiveStop();
+    if(techRec.silenceTimer){clearInterval(techRec.silenceTimer);
+      techRec.silenceTimer=null;}
+    techRec.byName=false;
     techRecSpecCancel();
     if(typeof liveCaptionClear==="function")liveCaptionClear();
     var wasActive=techRec.active;
     techRec.closing=false;
     if(techRec.closingTimer){clearTimeout(techRec.closingTimer);
       techRec.closingTimer=null;}
+    techRec.byName=false;
     techRec.active=false;techRec.gen++;
     if(techRec.rec){try{techRec.rec.abort();}catch(e){}techRec.rec=null;}
     techRecCleanup();techRecUi();
@@ -13893,8 +13935,10 @@
       setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");
     }
     if(msg)toast(msg);
+    if(typeof syncOwnerNameListener==="function")
+      setTimeout(syncOwnerNameListener,350);
   }
-  function startTechRecording(){
+  function startTechRecording(opts){
     if(ownerVisualOnly())return;
     if(techRec.active){stopTechRecording(true);return;}
     if(!techOn())return;
@@ -13926,6 +13970,9 @@
       heardTxt.innerHTML='<span class="tw-heard-word interim">Ouvindo… pode falar</span>';
       heardBox.hidden=false;
     }
+    if(opts&&opts.seed)
+      flowLiveFeed(String(opts.seed),false,"rec",
+        flowWords(String(opts.seed)).length);
     techWrittenShow();
     if(typeof liveCaptionClear==="function")liveCaptionClear();
     techVoiceBusy=true;pauseWakeListener();
@@ -13934,8 +13981,15 @@
     if(techRec.musicWasPlaying){try{ytCommand("pauseVideo");}catch(e){}
       if(entryMp3Player)entryMp3Player.audio.pause();}
     techRecSpecCancel();
-    techRec.active=true;techRec.finalText="";techRec.interim="";
-    techRec.liveText="";techRec.liveCalls=0;techRec.lastSrAt=0;
+    if(typeof stopOwnerNameListener==="function")
+      stopOwnerNameListener();
+    techRec.active=true;
+    techRec.byName=!!(opts&&opts.byName);
+    techRec.finalText=String((opts&&opts.seed)||"").trim();
+    techRec.interim="";
+    techRec.liveText=techRec.finalText;techRec.liveCalls=0;
+    techRec.lastSrAt=0;techRec.lastSrText=techRec.finalText;
+    techRec.lastTextAt=Date.now();techRec.lastSoundAt=0;
     techRec.lastLoudAt=0;
     techRec.lastSrWords=0;
     techRec.closing=false;techRec.closingTimer=null;
@@ -13943,14 +13997,48 @@
     var gen=++techRec.gen;
     techRecUi();techRecTime();
     techRec.timer=setInterval(techRecTime,250);
-    setTechState("listening",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Gravando… Enter envia":"Gravando… toque no microfone para enviar");
+    setTechState("listening",techRec.byName
+      ?"Gravando… Enter ou meio segundo de silêncio envia"
+      :(typeof ownerRecOnly==="function"&&ownerRecOnly())
+        ?"Gravando… Enter envia"
+        :"Gravando… toque no microfone para enviar");
     try{techSfxHover("mic-record");}catch(e){}
     techRecLevelStart();
     techRecStartSession(gen);
     techRecLiveStart(gen);
+    // 1.0.259/1.0.263: processa enquanto ele fala também no
+    // caminho pelo nome — banco local + servidor em segundo
+    // plano durante a fala; no envio, confere qual ficou pronta
+    // primeiro (techAskAndSpeak). A semente (o que ele já falou
+    // depois do nome) já entra na especulação.
+    if(techRec.finalText)techRecSpecArm(gen);
+    if(techRec.byName){
+      if(techRec.silenceTimer)clearInterval(techRec.silenceTimer);
+      techRec.silenceTimer=setInterval(function(){
+        if(gen!==techRec.gen||!techRec.active){
+          if(techRec.silenceTimer){
+            clearInterval(techRec.silenceTimer);
+            techRec.silenceTimer=null;}
+          return;
+        }
+        var text=techRecMergeText(
+          (techRec.finalText+" "+techRec.interim)
+            .replace(/\s+/g," ").trim(),techRec.liveText);
+        var d=ownerNameSilenceDecision({byName:techRec.byName,
+          active:techRec.active,closing:!!techRec.closing,
+          text:text,now:Date.now(),startedAt:techRec.startedAt,
+          lastSoundAt:techRec.lastSoundAt,
+          lastTextAt:techRec.lastTextAt,
+          lastLoudAt:techRec.lastLoudAt});
+        if(d==="send")stopTechRecording(true);
+        else if(d==="cancel-empty")stopTechRecording(false);
+      },100);
+    }
   }
   function stopTechRecording(send,silent){
     if(!techRec.active)return;
+    if(techRec.silenceTimer){clearInterval(techRec.silenceTimer);
+      techRec.silenceTimer=null;}
     // 1.0.258: Enter logo depois de falar cortava o fim da frase:
     // o trecho ainda provisório era enviado e o resultado final do
     // navegador, descartado. Com trecho provisório pendente, espera
@@ -14039,6 +14127,8 @@
       techVoiceBusy=false;resumeWakeListener();
       setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");
       if(send&&!text)toast("Não captei som nessa gravação (o nível do microfone ficou zerado). Confira o microfone escolhido no Windows e grave de novo.");
+      if(typeof syncOwnerNameListener==="function")
+        setTimeout(syncOwnerNameListener,350);
       return;
     }
     // Comando falado: resposta por voz + texto em fluxo (1.0.204).
@@ -14058,6 +14148,8 @@
       if(gen!==techVoiceGen||!techOn())return;
       setTechState("","Ouvindo…");
       setTimeout(function(){if(gen===techVoiceGen&&techOn())techTalk();},50);
+      if(typeof syncOwnerNameListener==="function")
+        setTimeout(syncOwnerNameListener,1600);
     });
   }
   function wireTechMicButton(){
@@ -14080,7 +14172,167 @@
         if(e.key==="Escape"&&techRec.active)stopTechRecording(false);
       });
     }
+    var nb=$("tech-name-listen-btn");
+    if(nb&&!nb.getAttribute("data-name-listen-wired")){
+      nb.setAttribute("data-name-listen-wired","1");
+      nb.addEventListener("click",function(e){
+        e.stopPropagation();toggleOwnerNameListener();
+      });
+    }
     techRecUi();
+    if(typeof ownerNameButtonSync==="function")
+      ownerNameButtonSync();
+  }
+  // 1.0.263 (pedido do Davi): escuta de fundo SÓ pelo nome
+  // "Conselheira" na tela dele — dizer o nome vale como apertar
+  // espaço (abre a mesma gravação, com painel palavra por
+  // palavra e processamento enquanto fala, 1.0.259); o que ele
+  // falar depois do nome envia com Enter ou 0,5s de silêncio.
+  // Botão visível na barra desliga; ela falando/processando, a
+  // escuta fica desligada (sem loop com a própria voz dela).
+  var ownerName={rec:null,restartTimer:null,blockedUntil:0,
+    errors:0,lastToast:0};
+  function ownerNameListenOn(){
+    var p=profile();
+    return !!(typeof isDaviAccount==="function"&&isDaviAccount()&&
+      techOn()&&!childScreen&&p&&p.settings.listenEnabled!==false);
+  }
+  function ownerNameButtonSync(){
+    var b=$("tech-name-listen-btn");if(!b)return;
+    var show=typeof isDaviAccount==="function"&&isDaviAccount()&&
+      techOn();
+    b.hidden=!show;
+    if(!show)return;
+    var on=ownerNameListenOn();
+    b.textContent=on?"👂 Conselheira":"🔇 Conselheira";
+    b.setAttribute("aria-pressed",on?"true":"false");
+    b.title=on
+      ?"Escuta pelo nome ligada: diga Conselheira para gravar (como apertar espaço). Toque para desligar."
+      :"Escuta pelo nome desligada. Toque para ligar e dizer Conselheira para gravar.";
+  }
+  function stopOwnerNameListener(){
+    if(ownerName.restartTimer){
+      clearTimeout(ownerName.restartTimer);
+      ownerName.restartTimer=null;}
+    if(ownerName.rec){var r=ownerName.rec;ownerName.rec=null;
+      r.onresult=r.onerror=r.onend=null;
+      try{r.abort();}catch(e){try{r.stop();}catch(e2){}}}
+  }
+  function ownerNameCanListen(){
+    var overlayOpen=!!(($("panel-overlay")&&
+        !$("panel-overlay").hidden)||
+      ($("auth-overlay")&&!$("auth-overlay").hidden));
+    return ownerNameListenDecision({
+      owner:typeof isDaviAccount==="function"&&isDaviAccount(),
+      tech:techOn(),enabled:ownerNameListenOn(),
+      recording:!!techRec.active,busy:!!techVoiceBusy,
+      speaking:techVoiceState==="speaking"||
+        (typeof globalSpeakDepth!=="undefined"&&
+          globalSpeakDepth>0),
+      processing:techVoiceState==="processing",
+      captureOff:typeof techAnyCaptureOff==="function"&&
+        techAnyCaptureOff(),
+      overlay:overlayOpen,
+      hidden:document.visibilityState!=="visible",
+      entry:!!(typeof techEntrySeq!=="undefined"&&
+        techEntrySeq.active),
+      now:Date.now(),
+      guardUntil:typeof globalSpeakGuardUntil!=="undefined"
+        ?globalSpeakGuardUntil:0,
+      blockedUntil:ownerName.blockedUntil});
+  }
+  function ownerNameTrigger(seed){
+    if(techRec.active||techVoiceBusy)return;
+    stopOwnerNameListener();
+    startTechRecording({byName:true,seed:seed||""});
+  }
+  function startOwnerNameListener(){
+    if(ownerName.rec||!ownerNameCanListen())return;
+    if(!SR){
+      if(Date.now()-ownerName.lastToast>300000){
+        ownerName.lastToast=Date.now();
+        toast("Escuta pelo nome não disponível neste navegador. Espaço continua gravando e Enter enviando.");}
+      return;
+    }
+    var rec;
+    try{rec=new SR();}catch(e){
+      ownerName.errors++;
+      ownerName.blockedUntil=Date.now()+
+        Math.min(30000,700*Math.pow(2,Math.min(ownerName.errors,5)));
+      return;
+    }
+    ownerName.rec=rec;
+    rec.lang=langTag();rec.continuous=true;
+    rec.interimResults=true;rec.maxAlternatives=3;
+    rec.onresult=function(ev){
+      if(ownerName.rec!==rec)return;
+      ownerName.errors=0;
+      if(!ownerNameCanListen()){stopOwnerNameListener();return;}
+      var lastRes=ev.results[ev.results.length-1];
+      if(!lastRes||!lastRes.length)return;
+      for(var j=0;j<lastRes.length;j++){
+        var heard=String(lastRes[j].transcript||"").trim();
+        if(!heard)continue;
+        var hit=ownerNameExtract(heard);
+        if(hit.found){ownerNameTrigger(hit.after);return;}
+      }
+    };
+    rec.onerror=function(ev){
+      if(ownerName.rec!==rec)return;
+      ownerName.rec=null;
+      if(ev.error==="not-allowed"||
+         ev.error==="service-not-allowed"){
+        ownerName.blockedUntil=Date.now()+60000;
+        if(Date.now()-ownerName.lastToast>300000){
+          ownerName.lastToast=Date.now();
+          toast("Microfone sem permissão neste site: a escuta pelo nome Conselheira não liga. Permita o microfone no cadeado da barra de endereço; espaço continua gravando.");}
+        return;
+      }
+      if(ev.error==="no-speech"||ev.error==="aborted")return;
+      ownerName.errors++;
+      ownerName.blockedUntil=Date.now()+
+        Math.min(30000,500*Math.pow(2,Math.min(ownerName.errors,6)));
+    };
+    rec.onend=function(){
+      if(ownerName.rec!==rec)return;
+      ownerName.rec=null;
+      if(ownerNameCanListen())
+        ownerName.restartTimer=setTimeout(function(){
+          ownerName.restartTimer=null;startOwnerNameListener();
+        },300);
+    };
+    try{rec.start();}
+    catch(e){
+      if(ownerName.rec===rec)ownerName.rec=null;
+      ownerName.errors++;
+      ownerName.blockedUntil=Date.now()+1500;
+    }
+  }
+  function syncOwnerNameListener(){
+    ownerNameButtonSync();
+    if(ownerNameCanListen())startOwnerNameListener();
+    else stopOwnerNameListener();
+  }
+  function toggleOwnerNameListener(){
+    var p=profile();if(!p)return;
+    var on=!ownerNameListenOn();
+    p.settings.listenEnabled=on;
+    p.settings.wakeListenerEnabled=on;
+    persist();
+    if(on){
+      toast("Escuta pelo nome ligada: diga Conselheira para gravar, como apertar espaço. Enter ou meio segundo de silêncio envia.");
+    }else{
+      stopOwnerNameListener();
+      toast("Escuta pelo nome desligada: não escuto o nome Conselheira. Espaço continua gravando e Enter enviando.");
+    }
+    ownerNameButtonSync();
+    if(typeof updateWakeUI==="function")updateWakeUI();
+    if(on)startOwnerNameListener();
+  }
+  if(typeof document!=="undefined"&&document.addEventListener){
+    setInterval(syncOwnerNameListener,700);
+    document.addEventListener("visibilitychange",
+      syncOwnerNameListener);
   }
   function techTalk(){
     if(!techOn())return;
@@ -18085,8 +18337,15 @@
   }
   function setListenSystem(on){
     var p=profile();if(!p)return;
-    if(on&&typeof ownerRecOnly==="function"&&ownerRecOnly()){
-      toast("Na sua versão não há escuta automática pelo nome: aperte espaço para gravar e Enter para enviar.");
+    if(typeof ownerRecOnly==="function"&&ownerRecOnly()){
+      // 1.0.263: na conta dele, o interruptor é a escuta só pelo
+      // nome Conselheira (nome = espaço); desligar não para a
+      // fala dela, só a escuta de fundo pelo nome.
+      p.settings.listenEnabled=!!on;
+      p.settings.wakeListenerEnabled=!!on;
+      persist();
+      if(typeof syncOwnerNameListener==="function")
+        syncOwnerNameListener();
       updateWakeUI();return;
     }
     p.settings.listenEnabled=!!on;
@@ -19464,10 +19723,14 @@
     [["voice-wake-toggle","voice-wake-status"],["vs-wake-toggle","vs-wake-status"]].forEach(function(ids){
       var btn=document.getElementById(ids[0]),st=document.getElementById(ids[1]);
       var recOnly=(typeof ownerRecOnly==="function"&&ownerRecOnly());
-      if(btn){btn.disabled=recOnly;
-        btn.textContent=recOnly?"Escuta automática desligada na sua versão":
-          (on?"Sistema de escuta ativado — desativar":"Ativar sistema de escuta (24h)");}
-      if(st)st.textContent=recOnly?"Na sua versão não há escuta automática pelo nome nem painelzinho de conversa por voz: aperte ESPAÇO para gravar o áudio e ENTER para enviar, ou toque no microfone ao lado da barra de texto.":
+      var nameOn=recOnly&&typeof ownerNameListenOn==="function"&&
+        ownerNameListenOn();
+      if(btn){btn.disabled=false;
+        btn.textContent=recOnly
+          ?(nameOn?"Escuta pelo nome Conselheira ativada — desativar"
+            :"Ativar escuta pelo nome Conselheira")
+          :(on?"Sistema de escuta ativado — desativar":"Ativar sistema de escuta (24h)");}
+      if(st)st.textContent=recOnly?"Na sua versão, dizer Conselheira vale como apertar ESPAÇO: abre a gravação e o que você falar depois do nome é enviado com ENTER ou meio segundo de silêncio, processando enquanto você fala. O botão 👂 Conselheira na barra desliga essa escuta. Espaço e o microfone continuam gravando como antes.":
         aiNameSigla()+(!wakeNameNow()
         ?"Sem nome de chamada escolhido: ela não acorda por nome nenhum. Escreva o nome (ex.: Víck) no campo Nome de chamada, salve, e ela passa a ouvir esse nome."
         :(on?("Escuta ativada 24h com o site aberto: ela transcreve e entende enquanto você fala e responde após meio segundo de pausa. Ouvindo o nome “"+name+"”: diga só o nome para ela responder e abrir a escuta, ou fale o nome antes ou depois da frase. Desativar para de escutar e de falar na hora. Mantenha esta aba aberta e permita o microfone."):"Sistema de escuta desativado: ela não escuta nada. Ative para escutar 24h com a aba aberta."));
@@ -20119,8 +20382,9 @@
   function toggleWakeListener(){
     var p=profile();if(!p)return;
     if(typeof ownerRecOnly==="function"&&ownerRecOnly()){
-      toast("Na sua versão não há escuta automática pelo nome: aperte espaço para gravar e Enter para enviar.");
-      updateWakeUI();return;
+      if(typeof toggleOwnerNameListener==="function")
+        toggleOwnerNameListener();
+      return;
     }
     if(listenSystemOn()){setListenSystem(false);return;}
     if(!wakeNameNow()){
