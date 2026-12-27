@@ -49,7 +49,7 @@
     document.body.classList.add("tech-child","tech-child-"+childScreen);
     document.title=({biblioteca:"Biblioteca de Arquivos",estudos:"Estudos de tecnologia",ajuda:"Ajuda e feedback",memoria:"Memória",rastreador:"Rastreador do meu celular",capacidades:"O que pode fazer","modo-tecnologia":"Modo tecnologia","ev-camera":"Câmera / webcam","ev-funcoes":"Funções","ev-mapa":"Mapa","ev-robo3d":"Robô 3D","texto":"Texto da conversa"}[childScreen]||"Configurações")+" — KorweBot";
   }
-  var WEB_VERSION = "1.0.257", WEB_VERSION_CODE = 258;
+  var WEB_VERSION = "1.0.258", WEB_VERSION_CODE = 259;
   // Modelos gratuitos do servidor (1.0.55): só Gemini, que é a chave
   // que o servidor tem. A pessoa troca ao lado da caixa de texto.
   var SERVER_MODELS=[
@@ -13519,6 +13519,13 @@
     };
     rec.onend=function(){
       if(gen!==techRec.gen||!techRec.active)return;
+      // 1.0.258: fechando pelo Enter, o fim da sessão entrega o
+      // trecho final e envia a frase inteira, sem reiniciar.
+      if(techRec.closing){
+        if(techRec.closingTimer){clearTimeout(techRec.closingTimer);
+          techRec.closingTimer=null;}
+        techRec.closing=false;stopTechRecording(true);return;
+      }
       // Reinício transparente: pausas longas não cortam a gravação.
       setTimeout(function(){techRecStartSession(gen);},180);
     };
@@ -13527,6 +13534,9 @@
   }
   function techRecFail(msg){
     var wasActive=techRec.active;
+    techRec.closing=false;
+    if(techRec.closingTimer){clearTimeout(techRec.closingTimer);
+      techRec.closingTimer=null;}
     techRec.active=false;techRec.gen++;
     if(techRec.rec){try{techRec.rec.abort();}catch(e){}techRec.rec=null;}
     techRecCleanup();techRecUi();
@@ -13567,6 +13577,7 @@
     if(techRec.musicWasPlaying){try{ytCommand("pauseVideo");}catch(e){}
       if(entryMp3Player)entryMp3Player.audio.pause();}
     techRec.active=true;techRec.finalText="";techRec.interim="";
+    techRec.closing=false;techRec.closingTimer=null;
     techRec.errors=0;techRec.startedAt=Date.now();
     var gen=++techRec.gen;
     techRecUi();techRecTime();
@@ -13578,6 +13589,23 @@
   }
   function stopTechRecording(send,silent){
     if(!techRec.active)return;
+    // 1.0.258: Enter logo depois de falar cortava o fim da frase:
+    // o trecho ainda provisório era enviado e o resultado final do
+    // navegador, descartado. Com trecho provisório pendente, espera
+    // a sessão fechar (no máximo 700ms) e envia a frase inteira.
+    if(send&&!silent&&techRec.interim&&techRec.rec&&!techRec.closing){
+      techRec.closing=true;
+      setTechState("processing","Fechando a transcrição…");
+      try{techRec.rec.stop();}catch(e){}
+      techRec.closingTimer=setTimeout(function(){
+        techRec.closingTimer=null;
+        if(techRec.closing){techRec.closing=false;stopTechRecording(true);}
+      },700);
+      return;
+    }
+    techRec.closing=false;
+    if(techRec.closingTimer){clearTimeout(techRec.closingTimer);
+      techRec.closingTimer=null;}
     techRec.active=false;techRec.gen++;
     var text=(techRec.finalText+" "+techRec.interim).replace(/\s+/g," ").trim();
     if(techRec.rec){
@@ -17891,7 +17919,8 @@
     // frase não pode cair numa variação genérica do banco.
     var filler={mim:1,ai:1,agora:1,hoje:1,falar:1,mostrar:1,
       favor:1,gentileza:1,so:1,mesmo:1,ne:1,ta:1,tipo:1,assim:1,
-      entao:1,sabe:1,viu:1,olha:1,escuta:1,rapidinho:1,chefe:1};
+      entao:1,sabe:1,viu:1,olha:1,escuta:1,rapidinho:1,chefe:1,
+      bem:1,coisa:1};
     var extra=hw.filter(function(w){return !qset[w];});
     var missing=qw.filter(function(w){return !hset[w];});
     if(common===qw.length&&extra.every(function(w){return filler[w];}))
@@ -17899,6 +17928,12 @@
     else if(common===hw.length&&hw.length>=2&&
         missing.every(function(w){return filler[w];}))
       score=Math.max(score,0.78-Math.min(0.16,missing.length*0.04));
+    // 1.0.258: casamento que cobre só parte da frase não responde
+    // metade do que ele falou. Sobrando 2+ palavras de conteúdo
+    // fora do gatilho, o banco não tem certeza: cai no caminho
+    // normal, que responde a frase inteira.
+    var extraReal=extra.filter(function(w){return !filler[w];});
+    if(extraReal.length>=2)score=Math.min(score,0.5);
     return score;
   }
   function ownerTrainedGuarded(t){
@@ -18627,6 +18662,47 @@
       return say(withT("Velocidade em "+String(rv).replace(".",",")+" vezes."),
         {type:"rate",value:rv});
     }
+    // Frase composta (1.0.258): "qual é o seu nome e que horas
+    // são" respondia só metade. Agora cada parte é respondida e
+    // as respostas se juntam; se alguma parte não está no banco,
+    // nada de responder metade — cai no caminho normal, que
+    // responde a frase inteira. Gatilho exato com "e" continua
+    // valendo como frase única.
+    if(ctx.ownerTrainedEnabled===true&&!ctx._clause&&
+        t.indexOf(" e ")>0){
+      var exactWhole=ownerTrainedInitialCategories().some(function(cat){
+        return cat.triggers.some(function(tr){return autoNorm(tr)===t;});
+      })||(Array.isArray(ctx.ownerTrainedEntries)&&
+        ctx.ownerTrainedEntries.some(function(en){
+          return en&&autoNorm(en.question||"")===t;}));
+      if(!exactWhole){
+        // "é" vira "e" na normalização, então tenta cada divisão:
+        // só junta quando os dois lados casam no banco.
+        var partialCompound=false,splitAt=-1;
+        while((splitAt=t.indexOf(" e ",splitAt+1))>=0){
+          var left=t.slice(0,splitAt).trim(),
+            right=t.slice(splitAt+3).trim();
+          if(left.split(" ").length<2||right.split(" ").length<2)continue;
+          var ld=autoReplyDecision(left,ctx),
+            rd=autoReplyDecision(right,ctx);
+          if(ld&&rd){
+            var parts=[ld,rd],joined=ld.text+" "+rd.text;
+            var acts=[];
+            parts.forEach(function(p){
+              if(Array.isArray(p.actions))acts=acts.concat(p.actions);
+              else if(p.action)acts.push(p.action);
+            });
+            return{text:joined,action:acts[0]||null,actions:acts,
+              source:"trained-bank",trainedKind:"inicial",parts:parts,
+              displayText:joined+"\n\n"+OWNER_TRAINED_MARKER};
+          }
+          if(ld||rd)partialCompound=true;
+        }
+        // Uma parte casa e a outra não: responder só a que casa é
+        // responder metade. Cai no caminho normal (frase inteira).
+        if(partialCompound)return null;
+      }
+    }
     // Banco do Davi (1.0.219): resposta treinada dele primeiro,
     // depois o banco inicial grande. Só combinação confiante e
     // sem empate responde local; dúvida/fora do banco segue o
@@ -18831,8 +18907,14 @@
   }
   function applyAutoReply(decision){
     if(!decision)return null;
-    ownerTrainedAdvance(decision);
-    var a=decision.action;
+    (function advanceAll(d){
+      if(Array.isArray(d.parts))d.parts.forEach(advanceAll);
+      else ownerTrainedAdvance(d);
+    })(decision);
+    var actionList=Array.isArray(decision.actions)&&decision.actions.length?
+      decision.actions:(decision.action?[decision.action]:[]);
+    for(var actionIdx=0;actionIdx<actionList.length;actionIdx++){
+    var a=actionList[actionIdx];
     if(a){
       if(a.type==="volume")setVoiceVolumePercent(a.value);
       else if(a.type==="rate")setSpeechRateValue(a.value);
@@ -18940,6 +19022,7 @@
         else if($("tech-link-panel")&&!$("tech-link-panel").hidden)closeTechLinkPanel();
         else toast("Nada aberto para fechar nesta tela.");
       }
+    }
     }
     return decision.text;
   }
@@ -22035,7 +22118,7 @@
       caches.delete("korwebot-conselheira-v1").catch(function(){});
   }catch(e){}
   function conselheiraSpeak(text,queued,opts){
-    // 1.0.257 (decisão do Davi): esperar o treino avançar;
+    // 1.0.258 (decisão do Davi): esperar o treino avançar;
     // por enquanto a Conselheira fala com a Thalita (mesmo
     // caminho/substituto Ava da Víck, sem fingir). A voz
     // treinada importada continua disponível no interruptor
