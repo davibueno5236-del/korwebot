@@ -174,7 +174,7 @@ export async function handler(req) {
   const messages = [];
   let total = 0;
   for (const m of raw) {
-    const content = String(m?.content ?? m?.text ?? "").slice(0, 20000).trim();
+    const content = String(m?.content ?? m?.text ?? "").slice(0, 120000).trim();
     // Anexos para análise (1.0.51): imagem/PDF em base64 vão ao Gemini
     // como inlineData (visão/leitura de documento). Só tipos seguros,
     // com teto de tamanho; texto/código/documento já vem no content.
