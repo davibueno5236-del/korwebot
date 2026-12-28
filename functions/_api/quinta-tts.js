@@ -49,6 +49,7 @@ async function edgeTts(text, ratePct) {
         "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 " +
         "Safari/537.36 Edg/131.0.0.0",
       Origin: "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold",
+      Cookie: "muid=" + crypto.randomUUID().replace(/-/g, "").toUpperCase() + ";",
     },
   });
   const ws = resp.webSocket;
