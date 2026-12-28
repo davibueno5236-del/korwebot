@@ -100,7 +100,7 @@ function withTimeout(promise, ms) {
     new Promise((_, reject) => setTimeout(() => reject(new Error("tempo-esgotado")), ms))]);
 }
 
-async function tryCloudflareWhisper(env, dataB64, language, hint, diag) {
+async function tryCloudflareWhisper(env, dataB64, language, hint, diag, partial) {
   const ai = env && env.AI;
   if (!ai || typeof ai.run !== "function") { diag.push("cloudflare:sem-binding"); return null; }
   const lang = String(language || "pt-BR").slice(0, 2).toLowerCase();
@@ -109,7 +109,10 @@ async function tryCloudflareWhisper(env, dataB64, language, hint, diag) {
   // é silêncio de verdade: NÃO cai no Whisper antigo sem idioma,
   // que inventava "Thank you for watching!" em ruído (1.0.315).
   let sawError = false;
-  for (const vad of [true, false]) {
+  // 1.0.319: parcial em tempo real faz UMA passagem só (com
+  // filtro de silêncio) — a segunda passagem sem filtro dobrava
+  // a espera de cada palavra na tela dele.
+  for (const vad of (partial ? [true] : [true, false])) {
     try {
       const input = {
         audio: dataB64, task: "transcribe",
@@ -302,7 +305,13 @@ export async function handler(req) {
   // e tentava tudo de novo — a transcrição "falhava" mesmo com
   // um caminho bom esperando na fila.
   const withinBudget = () => Date.now() - started < 18000;
-  let result = await tryCloudflareWhisper(env, data, language, hint, diag);
+  // 1.0.319: parcial em tempo real só usa o Whisper rápido; se
+  // ele não responder, devolve silêncio e a próxima volta (250ms)
+  // tenta de novo — reserva lenta aqui atrasaria cada palavra.
+  const partial = body?.partial === true;
+  let result = await tryCloudflareWhisper(env, data, language, hint, diag, partial);
+  if (partial && !result)
+    result = { silence: true, via: "cloudflare-whisper-large-v3-turbo" };
   if (!result && withinBudget())
     result = await tryOpenRouterAudioChat(env, data, mime, language, hint, diag);
   if (!result && withinBudget())
