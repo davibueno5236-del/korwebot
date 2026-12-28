@@ -606,7 +606,7 @@ async function handler(req) {
       };
       const sampleInfo = (sample) => sample ? {
         name: sample.name, bytes: sample.bytes,
-        transcript: sample.transcript || "", importedAt: sample.importedAt } : null;
+        transcript: sample.transcript || "", transcriptAuto: !!sample.transcriptAuto, importedAt: sample.importedAt } : null;
       if (action === "voice-import-status") {
         return json(200, { success: true, sample: sampleInfo(await readSample()) }, origin);
       }
@@ -624,10 +624,30 @@ async function handler(req) {
         const valid = validateMp3Base64(body?.audioBase64);
         if (!valid)
           return json(400, { success: false, error: "Arquivo inválido: envie um MP3 curto, até 2 MB.", code: "bad_mp3" }, origin);
+        let transcript = String(body?.transcript || "").trim().slice(0, 1000);
+        let transcriptAuto = false;
+        // 1.0.321 modelo de timbre sem treinar: o texto falado
+        // na amostra ajuda a semelhança; em branco, o site
+        // transcreve sozinho (Whisper da Cloudflare). Falhar
+        // aqui não bloqueia a importação.
+        if (!transcript && process.env.AI?.run) {
+          try {
+            const out = await Promise.race([
+              process.env.AI.run("@cf/openai/whisper-large-v3-turbo",
+                { audio: valid.base64, task: "transcribe", language: "pt", vad_filter: true }),
+              new Promise((_, reject) => setTimeout(() => reject(new Error("tempo-esgotado")), 15000)),
+            ]);
+            const auto = String(out?.text || out?.transcription || "")
+              .replace(/\s+/g, " ").trim().slice(0, 1000);
+            if (auto && !/^(thank you|obrigado por assistir)/i.test(auto)) {
+              transcript = auto; transcriptAuto = true;
+            }
+          } catch {}
+        }
         const sample = {
           name: String(body?.fileName || "voz-importada.mp3").slice(0, 80),
           audioBase64: valid.base64, bytes: valid.bytes,
-          transcript: String(body?.transcript || "").trim().slice(0, 1000),
+          transcript, transcriptAuto,
           consentAt: now, importedAt: now };
         await redis(["SET", sampleKey, JSON.stringify(sample)]);
         return json(200, { success: true, sample: sampleInfo(sample) }, origin);
