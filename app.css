@@ -348,11 +348,11 @@ body.tech .tech-extra{top:20px}
 body.tech{background:#00040a}
 body.tech .app{background:#00040a}
 body.tech .tech-hud{background:
-  radial-gradient(58vmin 58vmin at 50% 50%,rgba(0,110,255,.20),transparent 62%),
-  radial-gradient(40vmin 30vmin at 12% 8%,rgba(0,229,255,.10),transparent 65%),
-  radial-gradient(40vmin 30vmin at 88% 92%,rgba(0,140,255,.12),transparent 65%),
-  linear-gradient(rgba(0,200,255,.055) 1px,transparent 1px),
-  linear-gradient(90deg,rgba(0,200,255,.055) 1px,transparent 1px),#00040a;
+  radial-gradient(58vmin 58vmin at 50% 50%,rgba(0,157,255,.20),transparent 62%),
+  radial-gradient(40vmin 30vmin at 12% 8%,rgba(0,255,234,.10),transparent 65%),
+  radial-gradient(40vmin 30vmin at 88% 92%,rgba(0,187,255,.12),transparent 65%),
+  linear-gradient(rgba(0,247,255,.055) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(0,247,255,.055) 1px,transparent 1px),#00040a;
   background-size:auto,auto,auto,34px 34px,34px 34px;animation:techGrid 7s linear infinite}
 .hud-stars{position:absolute;inset:0;pointer-events:none;opacity:.8;
   background-image:radial-gradient(1.5px 1.5px at 22px 34px,rgba(190,245,255,.95),transparent 60%),
@@ -401,7 +401,7 @@ body.tech .tech-scan{z-index:1}
 .hud-panel{position:absolute;z-index:4;width:210px;padding:10px 12px 12px;pointer-events:none;
   border:1px solid rgba(0,229,255,.58);border-radius:5px;color:#bdf3ff;
   background:linear-gradient(155deg,rgba(0,42,66,.72),rgba(0,14,28,.66) 58%,rgba(0,30,58,.6));
-  box-shadow:0 0 18px rgba(0,190,255,.28),inset 0 0 26px rgba(0,229,255,.10);
+  box-shadow:0 0 18px rgba(0,190,255,.28),inset 0 0 26px rgba(0,255,234,.10);
   backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
   animation:hudPanelFloat 3.8s ease-in-out infinite alternate}
 .hud-panel::before,.hud-panel::after{content:"";position:absolute;width:16px;height:16px;pointer-events:none}
@@ -571,7 +571,7 @@ body.tech .tech-caps-btn:hover{color:#fff;border-color:#54e0ff!important}
   gap:13px;align-content:start;padding:6px 4px 10px;perspective:1100px}
 .tech-cap-card{position:relative;border:1px solid rgba(0,229,255,.6);border-radius:8px;padding:15px 14px 13px;
   background:linear-gradient(155deg,rgba(0,48,76,.78),rgba(0,16,34,.82));
-  box-shadow:0 0 16px rgba(0,190,255,.28),inset 0 0 22px rgba(0,229,255,.10);
+  box-shadow:0 0 16px rgba(0,190,255,.28),inset 0 0 22px rgba(0,255,234,.10);
   opacity:0;animation:hudCapIn .72s cubic-bezier(.18,1.35,.32,1) both;animation-delay:calc(var(--i)*.15s)}
 .tech-cap-card::before{content:"";position:absolute;left:-2px;top:-2px;width:15px;height:15px;
   border-left:3px solid #54e0ff;border-top:3px solid #54e0ff;filter:drop-shadow(0 0 6px #00e5ff)}
@@ -1520,7 +1520,7 @@ body.tech #yt-music-player.ytp-entrance .ytp-vol input{width:56px}
   width:min(300px,calc(100vw - 24px));padding:12px 14px;border-radius:10px;
   color:#d9fbff;border:1px solid rgba(0,229,255,.7);
   background:repeating-linear-gradient(0deg,rgba(0,229,255,.045) 0 1px,transparent 1px 4px),linear-gradient(160deg,rgba(0,40,66,.92),rgba(0,8,20,.95) 58%,rgba(0,30,58,.92));
-  box-shadow:0 0 34px rgba(0,190,255,.45),inset 0 0 34px rgba(0,229,255,.10);
+  box-shadow:0 0 34px rgba(0,190,255,.45),inset 0 0 34px rgba(0,255,234,.10);
   font-size:13px;animation:tlpIn .45s cubic-bezier(.18,1.25,.32,1) both}
 #tech-entry-check .tec-title{letter-spacing:.14em;font-size:11px;opacity:.85;margin-bottom:8px}
 #tech-entry-check .tec-item{display:flex;align-items:center;gap:8px;padding:2.5px 0;opacity:.45;transition:opacity .25s}
@@ -1544,7 +1544,7 @@ body.tech #yt-music-player.ytp-entrance .ytp-vol input{width:56px}
   border-radius:999px;color:#d9fbff;pointer-events:auto;
   border:1px solid rgba(0,229,255,.75);
   background:repeating-linear-gradient(0deg,rgba(0,229,255,.05) 0 1px,transparent 1px 4px),linear-gradient(160deg,rgba(0,40,66,.88),rgba(0,8,20,.94) 58%,rgba(0,30,58,.88));
-  box-shadow:0 0 28px rgba(0,190,255,.4),inset 0 0 26px rgba(0,229,255,.10);
+  box-shadow:0 0 28px rgba(0,190,255,.4),inset 0 0 26px rgba(0,255,234,.10);
   backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
   font-family:ui-monospace,Menlo,Consolas,monospace}
 body.tech .tech-textbar{display:flex;animation:tlpIn .5s cubic-bezier(.18,1.25,.32,1) both}
@@ -1566,7 +1566,7 @@ body.tech:has(>#yt-music-player:not(.ytp-entrance)) .tech-textbar:not(.tech-move
   border-radius:12px;color:#eaffff;overflow:hidden;
   border:1px solid rgba(0,229,255,.75);
   background:repeating-linear-gradient(0deg,rgba(0,229,255,.045) 0 1px,transparent 1px 4px),linear-gradient(160deg,rgba(0,40,66,.92),rgba(0,8,20,.96) 58%,rgba(0,30,58,.92));
-  box-shadow:0 0 38px rgba(0,190,255,.5),inset 0 0 34px rgba(0,229,255,.10);
+  box-shadow:0 0 38px rgba(0,190,255,.5),inset 0 0 34px rgba(0,255,234,.10);
   backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
   font-family:ui-monospace,Menlo,Consolas,monospace;
   opacity:0;transform:translateY(14px) scale(.97);filter:blur(4px) brightness(1.6);
@@ -3943,7 +3943,7 @@ body.ev-anim-paused #ev-foto::before,body.ev-anim-paused #ev-foto::after{
   padding:12px 20px 14px;border-radius:14px;text-align:center;
   color:#eaffff;background:linear-gradient(160deg,rgba(0,40,66,.94),rgba(0,8,20,.96) 58%,rgba(0,30,58,.94));
   border:1px solid rgba(0,229,255,.8);
-  box-shadow:0 0 42px rgba(0,190,255,.55),inset 0 0 34px rgba(0,229,255,.10);
+  box-shadow:0 0 42px rgba(0,190,255,.55),inset 0 0 34px rgba(0,255,234,.10);
   font-family:ui-monospace,Menlo,Consolas,monospace;
   opacity:0;transition:opacity .25s ease,transform .3s cubic-bezier(.18,1.25,.32,1)}
 #live-caption[hidden]{display:none!important}
@@ -4173,9 +4173,9 @@ body.tech-ev:not(.juliana-visual) .tech-written-panel .tw-word,body.tech-ev-chil
 body.tech-ev:not(.juliana-visual) .tech-written-panel .twp-cursor,body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .tech-written-panel .twp-cursor{background:#35fff3;box-shadow:0 0 12px rgba(0,255,234,.95)}
 body.tech-ev:not(.juliana-visual) .tech-written-panel .twp-scan,body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .tech-written-panel .twp-scan{background:linear-gradient(180deg,transparent,rgba(0,255,234,.16),transparent)}
 @keyframes tshDots-esverdeado{0%,100%{opacity:.25}50%{opacity:1;text-shadow:0 0 12px rgba(0,255,234,.95)}}
-body.tech-ev:not(.juliana-visual).tech-ev .ev-shell,body.tech-ev-child.ev-child-authorized:not(.juliana-visual).tech-ev .ev-shell{background:radial-gradient(circle at 50% 38%,rgba(0,166,255,.17),transparent 42%),
-  linear-gradient(rgba(0,217,255,.055) 1px,transparent 1px),
-  linear-gradient(90deg,rgba(0,217,255,.055) 1px,transparent 1px),#010a13;color:#c9fdff;background-size:auto,30px 30px,30px 30px}
+body.tech-ev:not(.juliana-visual).tech-ev .ev-shell,body.tech-ev-child.ev-child-authorized:not(.juliana-visual).tech-ev .ev-shell{background:radial-gradient(circle at 50% 38%,rgba(0,213,255,.17),transparent 42%),
+  linear-gradient(rgba(0,255,246,.055) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(0,255,246,.055) 1px,transparent 1px),#010a13;color:#c9fdff;background-size:auto,30px 30px,30px 30px}
 body.tech-ev:not(.juliana-visual).tech-ev.ev-screen-bg-on .ev-screen-bg,body.tech-ev-child.ev-child-authorized:not(.juliana-visual).tech-ev.ev-screen-bg-on .ev-screen-bg{background:#010a13}
 body.tech-ev:not(.juliana-visual).tech-ev.ev-screen-bg-on .ev-shell,body.tech-ev-child.ev-child-authorized:not(.juliana-visual).tech-ev.ev-screen-bg-on .ev-shell{background:rgba(1,10,19,.18)}
 body.tech-ev:not(.juliana-visual).tech-ev.ev-screen-bg-on .ev-screen-note,body.tech-ev-child.ev-child-authorized:not(.juliana-visual).tech-ev.ev-screen-bg-on .ev-screen-note{border:1px solid rgba(56,253,255,.55);background:rgba(1,22,34,.82);color:#dffffe}
@@ -4677,11 +4677,11 @@ body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .app{
 body.tech-ev:not(.juliana-visual) .tech-hud,
 body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .tech-hud{
   background:
-  radial-gradient(58vmin 58vmin at 50% 50%,rgba(0,110,255,.20),transparent 62%),
-  radial-gradient(40vmin 30vmin at 12% 8%,rgba(0,229,255,.10),transparent 65%),
-  radial-gradient(40vmin 30vmin at 88% 92%,rgba(0,140,255,.12),transparent 65%),
-  linear-gradient(rgba(0,200,255,.055) 1px,transparent 1px),
-  linear-gradient(90deg,rgba(0,200,255,.055) 1px,transparent 1px),#1a1e21;
+  radial-gradient(58vmin 58vmin at 50% 50%,rgba(0,157,255,.20),transparent 62%),
+  radial-gradient(40vmin 30vmin at 12% 8%,rgba(0,255,234,.10),transparent 65%),
+  radial-gradient(40vmin 30vmin at 88% 92%,rgba(0,187,255,.12),transparent 65%),
+  linear-gradient(rgba(0,247,255,.055) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(0,247,255,.055) 1px,transparent 1px),#1a1e21;
   background-size:auto,auto,auto,34px 34px,34px 34px}
 body.tech-ev:not(.juliana-visual) #ev-foto,
 body.tech-ev-child.ev-child-authorized:not(.juliana-visual) #ev-foto{
@@ -4694,9 +4694,9 @@ body.tech-ev-child.ev-child-authorized:not(.juliana-visual) #ev-foto{
   background-size:auto,auto,auto,26px 26px,26px 26px,26px 26px,auto}
 body.tech-ev:not(.juliana-visual).tech-ev .ev-shell,
 body.tech-ev-child.ev-child-authorized:not(.juliana-visual).tech-ev .ev-shell{
-  background:radial-gradient(circle at 50% 38%,rgba(0,166,255,.17),transparent 42%),
-  linear-gradient(rgba(0,217,255,.055) 1px,transparent 1px),
-  linear-gradient(90deg,rgba(0,217,255,.055) 1px,transparent 1px),#1d2124;
+  background:radial-gradient(circle at 50% 38%,rgba(0,213,255,.17),transparent 42%),
+  linear-gradient(rgba(0,255,246,.055) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(0,255,246,.055) 1px,transparent 1px),#1d2124;
   background-size:auto,30px 30px,30px 30px}
 
 
@@ -4722,7 +4722,7 @@ body.tech-ev-child #ev-camera-panel.ev-camera-fullscreen{inset:0!important;top:0
 .ev-approved-model-picker{display:block;width:calc(100% - 20px);margin:2px 0 6px;text-align:left}
 .ev-approved-model-picker span{display:block;font-size:9px;font-weight:800;letter-spacing:2px;color:#7fedef;margin-bottom:3px}
 .ev-approved-model-picker select{width:100%;box-sizing:border-box;background:rgba(0,26,44,.92);color:#eaffff;border:1px solid rgba(56,253,255,.65);border-radius:5px;padding:5px 6px;font:inherit;font-size:11px;cursor:pointer;outline:none}
-.ev-approved-model-picker select:focus{border-color:#54e0ff;box-shadow:0 0 14px rgba(0,220,255,.65)}
+.ev-approved-model-picker select:focus{border-color:#54ffff;box-shadow:0 0 14px rgba(0,255,243,.65)}
 .ev-approved-model-picker option{background:#02141f;color:#eaffff}
 
 /* 1.0.338 (ordem do Davi, foto de referência): cada painel azul
@@ -4746,13 +4746,41 @@ body.tech-ev:not(.juliana-visual) .ev-voice-float,
 body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-voice-float,
 body.tech-ev:not(.juliana-visual) .ev-child-status-card,
 body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-child-status-card{
-  box-shadow:0 0 14px rgba(0,190,255,.55),
-    0 0 38px rgba(0,140,255,.42),
-    0 0 84px rgba(0,100,255,.26),
-    0 0 140px rgba(0,80,255,.14),
-    inset 0 0 26px rgba(0,170,255,.20),
-    inset 0 0 64px rgba(0,120,255,.10)}
+  box-shadow:0 0 14px rgba(0,237,255,.55),
+    0 0 38px rgba(0,187,255,.42),
+    0 0 84px rgba(0,147,255,.26),
+    0 0 140px rgba(0,127,255,.14),
+    inset 0 0 26px rgba(0,217,255,.20),
+    inset 0 0 64px rgba(0,167,255,.10)}
 body.tech-ev:not(.juliana-visual) .ev-approved-gauge svg,
 body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-approved-gauge svg{
-  filter:drop-shadow(0 0 14px rgba(0,180,255,.65))
-    drop-shadow(0 0 42px rgba(0,120,255,.40))}
+  filter:drop-shadow(0 0 14px rgba(0,227,255,.65))
+    drop-shadow(0 0 42px rgba(0,167,255,.40))}
+
+/* 1.0.339 (ordem do Davi): nada de azul 100% na interface
+   exclusiva dele — toda a iluminação (luz embaçada dos painéis,
+   brilho dos medidores e do fundo) e todas as bordas azuis com
+   o mesmo toque esverdeado do meio da tela (matiz -11 graus,
+   como na 1.0.296). Só cor; layout, pontinhos, fundo
+   acinzentado e animações mantidos. Preso à tela dele sem
+   juliana-visual e às janelas filhas dele; público e Juliana
+   sem mudança. A cor das linhas do desenho que ele pede por
+   voz continua mandando no desenho. */
+body.tech-ev:not(.juliana-visual) .ev-panel,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-panel,
+body.tech-ev:not(.juliana-visual) .ev-approved-panel,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-approved-panel,
+body.tech-ev:not(.juliana-visual) .tech-agent-panel,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .tech-agent-panel,
+body.tech-ev:not(.juliana-visual) .tech-written-panel,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .tech-written-panel,
+body.tech-ev:not(.juliana-visual) .ev-voice-float,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-voice-float,
+body.tech-ev:not(.juliana-visual) .ev-child-status-card,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-child-status-card,
+body.tech-ev:not(.juliana-visual) .hud-panel,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .hud-panel{
+  border-color:rgba(0,255,234,.55)}
+body.tech-ev:not(.juliana-visual) .ev-approved-model-picker select:focus,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-approved-model-picker select:focus{
+  border-color:#54ffff;box-shadow:0 0 14px rgba(0,255,243,.65)}
