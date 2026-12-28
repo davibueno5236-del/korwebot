@@ -204,7 +204,7 @@ function escXml(s) {
       csBytes[i*4+2]=(w>>>16)&255;csBytes[i*4+3]=(w>>>24)&255;});
     return hexUpper(csBytes)+"-"+hexUpper(digest);
   }
-async function edgeTtsAttempt(url, text, ratePct, useLang) {
+async function edgeTtsAttempt(url, text, ratePct, useLang, voiceName) {
   const muid = [...crypto.getRandomValues(new Uint8Array(16))]
     .map((x) => x.toString(16).padStart(2, "0")).join("").toUpperCase();
   const resp = await fetch(url, {
@@ -281,7 +281,7 @@ async function edgeTtsAttempt(url, text, ratePct, useLang) {
     : escXml(text);
   const ssml = "<speak version='1.0' " +
     "xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>" +
-    "<voice name='en-US-AndrewMultilingualNeural'>" +
+    "<voice name='" + (voiceName || "en-US-AndrewMultilingualNeural") + "'>" +
     "<prosody pitch='+0Hz' rate='" + rate + "' volume='+0%'>" +
     inner + "</prosody></voice></speak>";
   ws.send("X-RequestId:" + crypto.randomUUID().replace(/-/g, "") + "\r\nContent-Type:application/ssml+xml\r\n" +
@@ -293,7 +293,7 @@ async function edgeTtsAttempt(url, text, ratePct, useLang) {
   for (const c of chunks) { out.set(c, off); off += c.length; }
   return out;
 }
-async function edgeTts(text, ratePct) {
+async function edgeTts(text, ratePct, voiceName) {
   // Token novo (v2) no endereço de sempre, com o idioma fixado
   // em pt-BR no SSML; se o serviço recusar o elemento <lang>,
   // tenta sem ele (o Andrew detecta o português do texto) e depois
@@ -321,12 +321,12 @@ async function edgeTts(text, ratePct) {
   let lastErr = null;
   for (const [url, useLang] of attempts) {
     try {
-      return await edgeTtsAttempt(url, text, ratePct, useLang);
+      return await edgeTtsAttempt(url, text, ratePct, useLang, voiceName);
     } catch (err) {
       lastErr = err;
     }
   }
-  throw new Error("Microsoft não gerou o Andrew em pt-BR: " +
+  throw new Error("Microsoft não gerou a voz " + (voiceName || "Andrew") + ": " +
     String((lastErr && lastErr.message) || lastErr || "recusado"));
 }
 export async function handler(req) {
@@ -352,8 +352,23 @@ export async function handler(req) {
       error: "texto vazio" }),
       { status: 400, headers: { "Content-Type": "application/json" } });
   const rate = Math.max(0.5, Math.min(2, Number(body.rate) || 1.3));
+  // 1.0.351: catálogo Microsoft fechado (conferido no serviço),
+  // para o seletor funcionar em qualquer navegador. Sem voz
+  // pedida, continua o Andrew do Álex em português brasileiro.
+  const VOICES = [
+    "pt-BR-FranciscaNeural","en-US-AvaMultilingualNeural",
+    "en-US-EmmaMultilingualNeural","en-IE-EmilyNeural",
+    "ga-IE-OrlaNeural","en-US-JennyNeural","en-AU-NatashaNeural",
+    "de-DE-TanjaNeural","en-GB-HollieNeural",
+    "en-US-AndrewMultilingualNeural","en-US-BrianMultilingualNeural",
+    "en-AU-WilliamMultilingualNeural","en-GB-OliverNeural",
+    "en-IE-ConnorNeural","en-US-ChristopherNeural",
+    "en-US-EricNeural","en-US-RogerNeural","en-US-SteffanNeural",
+    "pt-PT-DuarteNeural","pt-BR-AntonioNeural"];
+  const voiceName = VOICES.includes(String(body.voice || ""))
+    ? String(body.voice) : "en-US-AndrewMultilingualNeural";
   try {
-    const audio = await edgeTts(text, (rate - 1) * 100);
+    const audio = await edgeTts(text, (rate - 1) * 100, voiceName);
     return new Response(audio, {
       status: 200,
       headers: {
