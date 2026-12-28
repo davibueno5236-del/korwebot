@@ -106,7 +106,54 @@ export async function importedVoice(text, sample, opts = {}) {
       return { ok: false, status: timedOut ? 504 : 502 };
     } finally { clearTimeout(timer); }
   };
-  const models = ["fish-audio/s2.1-pro-free:free", "fish-audio/s3-pro:free"];
+  const attemptFishNative = async (fishKey) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    requests++;
+    try {
+      const res = await doFetch("https://api.fish.audio/v1/tts", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${fishKey}`,
+          "Content-Type": "application/json", "model": "s3-pro-free" },
+        body: JSON.stringify({ text, format: "mp3",
+          references: [{ audio: sample.audioBase64,
+            text: String(sample.transcript || "").slice(0, 1000) }] }),
+        signal: ctrl.signal });
+      if (!res.ok) {
+        diag.push("fish-direto:http-" + res.status);
+        try { await res.text(); } catch {}
+        return { ok: false, status: res.status };
+      }
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length < 1000) { diag.push("fish-direto:vazio"); return { ok: false, status: 502 }; }
+      diag.push("fish-direto:s3-pro-free:referencia-mp3-importada:" + (Date.now()-started) + "ms");
+      return { ok: true, result: { buf, mime: "audio/mpeg",
+        via: "fish-direto-s3-pro-free-voz-importada" } };
+    } catch (e) {
+      const timedOut = e?.name === "AbortError";
+      diag.push("fish-direto:" + (timedOut ? "timeout" : (e?.name || "rede")));
+      return { ok: false, status: timedOut ? 504 : 502 };
+    } finally { clearTimeout(timer); }
+  };
+  // 1.0.323 (ordem do Davi): melhor servidor gratuito com menos
+  // limite também no timbre. Com FISH_API_KEY no servidor, a rota
+  // direta do Fish (modelo s3-pro-free, uso justo, sem o teto de
+  // 50 pedidos/dia do OpenRouter gratuito) entra PRIMEIRO; sem a
+  // chave, segue o OpenRouter gratuito como antes. A chave é só
+  // variável de ambiente, nunca neste arquivo.
+  const fishKey = String(process.env.FISH_API_KEY || "").trim();
+  if (fishKey && !ownKey) {
+    const r = await attemptFishNative(fishKey);
+    if (r.ok)
+      return { result: r.result, diag: diag.slice(0, 6),
+        ms: Date.now() - started, requests, ownKey: false };
+    if (isQuotaStatus(r.status))
+      return { result: null, diag: diag.slice(0, 6),
+        ms: Date.now() - started, requests, limited: true,
+        status: r.status, ownKey: false };
+    // indisponível/timeout: cai pro OpenRouter gratuito abaixo.
+  }
+  const models = ["fish-audio/s3-pro:free", "fish-audio/s2.1-pro-free:free"];
   for (const model of models) {
     const r = await attempt(model);
     if (r.ok)

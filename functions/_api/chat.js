@@ -155,14 +155,17 @@ export async function handler(req) {
   // variáveis da Vercel — ela não existe hoje (1.0.58), então
   // nenhum modelo GPT entra no seletor do servidor. Com chave
   // própria, o ChatGPT continua disponível no modo chaves próprias.
-  const SERVER_MODELS = ["openrouter:openrouter/free", "openrouter:nvidia/nemotron-3.5-lightning:free", "gemini-3.5-flash-lite", "openrouter:google/gemma-4-31b-it:free", "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash-lite"];
-  // 1.0.311: padrão sem API é OpenRouter Free (Gemini Flash deu erro
-  // para o Davi); variável antiga GEMINI_MODEL não volta a mandar.
-  const defaultModel = "openrouter:openrouter/free";
+  const SERVER_MODELS = ["cloudflare:llama", "openrouter:openrouter/free", "openrouter:nvidia/nemotron-3.5-lightning:free", "gemini-3.5-flash-lite", "openrouter:google/gemma-4-31b-it:free", "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash-lite"];
+  // 1.0.323 (ordem do Davi): padrão sem API é o Workers AI da
+  // própria Cloudflare, gratuito com menos limite (10 mil
+  // neurônios/dia, renova 00:00 UTC, sem chave de terceiros).
+  // OpenRouter gratuito (50 pedidos/dia sem créditos) é a última
+  // reserva, não mais o padrão que queimava a cota do dia.
+  const defaultModel = "cloudflare:llama";
   // Conversa prioritária Plus (1.0.43): se o modelo principal bater
   // cota/limite (429/quota), aparelhos Plus/Mega Plus tentam este
   // modelo reserva antes de desistir. Gratuitos recebem o aviso atual.
-  const fallbackModel = "openrouter:nvidia/nemotron-3.5-lightning:free";
+  const fallbackModel = "cloudflare:llama";
 
   let body;
   try {
@@ -255,15 +258,20 @@ export async function handler(req) {
   // ela ficar sem responder.
   const attempts = [];
   const chain = hasAudioAtt
-    ? ["gemini-3.5-flash-lite", "openrouter:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
-       "gemini-2.5-flash-lite", model, "openrouter:openrouter/free",
-       "openrouter:nvidia/nemotron-3.5-lightning:free", "cloudflare:llama",
-       "openrouter:google/gemma-4-31b-it:free", "gemini-3.8-flash", "gemini-3.6-flash"]
-    : [model, "openrouter:openrouter/free",
-       "openrouter:nvidia/nemotron-3.5-lightning:free", "cloudflare:llama",
-       "openrouter:google/gemma-4-31b-it:free", "gemini-3.5-flash-lite",
+    ? ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", model,
+       "cloudflare:llama", "groq:openai/gpt-oss-120b",
+       "openrouter:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+       "gemini-3.8-flash", "gemini-3.6-flash",
+       "openrouter:openrouter/free",
+       "openrouter:nvidia/nemotron-3.5-lightning:free",
+       "openrouter:google/gemma-4-31b-it:free"]
+    : [model, "cloudflare:llama",
+       "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b",
+       "groq:qwen/qwen3.8-27b", "gemini-3.5-flash-lite",
        "gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash",
-       "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b"];
+       "openrouter:openrouter/free",
+       "openrouter:nvidia/nemotron-3.5-lightning:free",
+       "openrouter:google/gemma-4-31b-it:free"];
   for (const cand of chain) {
     if (!attempts.includes(cand)) attempts.push(cand);
   }
