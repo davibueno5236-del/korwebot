@@ -241,8 +241,21 @@ export async function handler(req) {
   // gratuitos do servidor antes de mostrar qualquer erro à pessoa.
   // Antes, o reserva só valia para Plus/404 — os demais ouviam
   // "desculpe, estou com problema" por qualquer falha passageira.
+  // 1.0.353 (bug do Davi): áudio em WebM chegava ao modelo e
+  // ele respondia "arquivo de áudio em formato não suportado",
+  // demorando na cadeia. Só formatos que o modelo aceita
+  // (WAV/MP3/OGG/AAC) seguem como áudio; o resto é retirado e
+  // a transcrição em texto responde pelo caminho rápido.
+  const SUPPORTED_AUDIO = ["audio/wav", "audio/x-wav", "audio/mpeg", "audio/mp3", "audio/ogg", "audio/aac"];
+  for (const m of messages) {
+    m.atts = (m.atts || []).filter((a) =>
+      !String(a.mime || "").startsWith("audio/") || SUPPORTED_AUDIO.includes(a.mime));
+  }
   const hasBinaryAtt = messages.some((m) => (m.atts || []).some((a) => !String(a.mime || "").startsWith("audio/")));
   const hasAudioAtt = messages.some((m) => (m.atts || []).some((a) => String(a.mime || "").startsWith("audio/")));
+  const badAudioReply = (reply) =>
+    /formato (de áudio |do áudio )?não suportado|arquivo de áudio|não consigo (ouvir|processar|analisar|ler) (o |esse |este )?áudio|unsupported (audio|format)/i
+      .test(String(reply || ""));
   // 1.0.316 (bug do Davi, 28/12 00:30): ela dizia "não consegui
   // responder agora" para TUDO. Causa ao vivo: a cadeia tinha só 3
   // modelos únicos (OpenRouter Free, Nemotron, Gemini 3.5 Flash-Lite)
@@ -322,14 +335,14 @@ export async function handler(req) {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${providerKey}` },
         body: JSON.stringify({ model: upstreamModel, messages: oaMessages, max_tokens: maxTokens, stream: !!stream, ...(isGroq && briefVoice ? { reasoning_effort: "low" } : {}) }),
-        signal: AbortSignal.timeout(briefVoice ? 9000 : stream ? 20000 : 18000),
+        signal: AbortSignal.timeout(briefVoice ? 6500 : stream ? 20000 : 18000),
       });
     } catch (e) { noteDiag(spec, e && e.name ? e.name : "rede"); return null; }
     if (!up.ok || !up.body) { noteDiag(spec, "http-" + up.status); try { await up.text(); } catch {} return null; }
     if (stream) return { streamBody: up.body, kind: "openai" };
     const data = await up.json().catch(() => null);
     const reply = String(data?.choices?.[0]?.message?.content || "").trim();
-    if (!reply) { noteDiag(spec, "vazio"); return null; }
+    if (!reply || badAudioReply(reply)) { noteDiag(spec, "vazio-ou-formato"); return null; }
     return { reply };
   }
 
@@ -349,14 +362,14 @@ export async function handler(req) {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(briefVoice ? 9000 : stream ? 20000 : 18000),
+        signal: AbortSignal.timeout(briefVoice ? 6500 : stream ? 20000 : 18000),
       });
     } catch (e) { noteDiag(spec, e && e.name ? e.name : "rede"); return null; }
     if (!up.ok || !up.body) { noteDiag(spec, "http-" + up.status); try { await up.text(); } catch {} return null; }
     if (stream) return { streamBody: up.body, kind: "gemini" };
     const data = await up.json().catch(() => null);
     const reply = (data?.candidates?.[0]?.content?.parts || []).map((x) => x?.text || "").join("").trim();
-    if (!reply) { noteDiag(spec, "vazio"); return null; }
+    if (!reply || badAudioReply(reply)) { noteDiag(spec, "vazio-ou-formato"); return null; }
     return { reply };
   }
 
@@ -377,7 +390,7 @@ export async function handler(req) {
           new Promise((_, reject) => setTimeout(() => reject(new Error("tempo-esgotado")), briefVoice ? 12000 : 20000)),
         ]);
         const reply = String(out?.response || out?.result?.response || "").trim();
-        if (reply) return { reply };
+        if (reply && !badAudioReply(reply)) return { reply };
         noteDiag(spec, "vazio");
       } catch (e) { noteDiag(spec, String(e?.message || e?.name || "erro").slice(0, 40)); }
     }
