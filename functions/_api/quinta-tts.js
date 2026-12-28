@@ -1,4 +1,4 @@
-// KorweBot — voz Emma da Quinta-Feira gerada no servidor (1.0.345).
+// KorweBot — voz Emma da Quinta-Feira gerada no servidor (1.0.346).
 // Correção do Davi (2026-12-28): na 1.0.344 a Emma falava pela
 // voz do navegador (speechSynthesis) e saía com sotaque esquisito,
 // porque o navegador ignora o pt-BR pedido para uma voz en-US.
@@ -204,14 +204,21 @@ function escXml(s) {
     return hexUpper(csBytes)+"-"+hexUpper(digest);
   }
 async function edgeTtsAttempt(url, text, ratePct, useLang) {
+  const muid = [...crypto.getRandomValues(new Uint8Array(16))]
+    .map((x) => x.toString(16).padStart(2, "0")).join("").toUpperCase();
   const resp = await fetch(url, {
     headers: {
       Upgrade: "websocket",
+      Pragma: "no-cache",
+      "Cache-Control": "no-cache",
       "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
         "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 " +
         "Safari/537.36 Edg/143.0.0.0",
+      "Accept-Encoding": "gzip, deflate, br, zstd",
+      "Accept-Language": "en-US,en;q=0.9",
       Origin: "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold",
-      Cookie: "muid=" + crypto.randomUUID().replace(/-/g, "").toUpperCase() + ";",
+      "Sec-WebSocket-Version": "13",
+      Cookie: "muid=" + muid + ";",
     },
   });
   const ws = resp.webSocket;
@@ -262,7 +269,8 @@ async function edgeTtsAttempt(url, text, ratePct, useLang) {
     JSON.stringify({ context: { synthesis: { audio: {
       metadataoptions: { sentenceBoundaryEnabled: "true",
         wordBoundaryEnabled: "false" },
-      outputFormat: "audio-24khz-48kbitrate-mono-mp3" } } } }));
+      outputFormat: "audio-24khz-48kbitrate-mono-mp3" } } } }) +
+    "\r\n");
   const rate = (ratePct >= 0 ? "+" : "") + Math.round(ratePct) + "%";
   const inner = useLang
     ? "<lang xml:lang='pt-BR'>" + escXml(text) + "</lang>"
@@ -272,7 +280,7 @@ async function edgeTtsAttempt(url, text, ratePct, useLang) {
     "<voice name='en-US-EmmaMultilingualNeural'>" +
     "<prosody pitch='+0Hz' rate='" + rate + "' volume='+0%'>" +
     inner + "</prosody></voice></speak>";
-  ws.send("X-RequestId:" + id + "\r\nContent-Type:application/ssml+xml\r\n" +
+  ws.send("X-RequestId:" + crypto.randomUUID().replace(/-/g, "") + "\r\nContent-Type:application/ssml+xml\r\n" +
     "X-Timestamp:" + ts + "Z\r\nPath:ssml\r\n\r\n" + ssml);
   try { await done; } finally { try { ws.close(); } catch (e) {} }
   if (!total) throw new Error("áudio vazio");
