@@ -1,11 +1,14 @@
-// KorweBot — transcrição de áudio curto no servidor (1.0.172)
+// KorweBot — transcrição de áudio curto no servidor (1.0.172;
+// 1.0.315: bugs de transcrição corrigidos — silêncio/ruído não
+// vira fala inventada, reservas com prazo total curto e o nome
+// de chamada vai como dica para o Whisper da Cloudflare).
 // O reconhecimento de voz do navegador (Edge/Chrome) falha com
 // erro "network" mesmo com internet normal, e a conversa por voz
 // morria sem ouvir nada. Este endpoint transcreve o áudio que o
-// site já captou: primeiro Fish Audio Transcribe 2 Pro gratuito no
-// OpenRouter (1.0.312; Groq deu 401 e Gemini 429 para o Davi),
-// depois Whisper na Groq e Gemini ouvindo o áudio. Chaves só nas
-// variáveis de ambiente da Vercel, nunca neste arquivo.
+// site já captou: primeiro o Whisper do Workers AI (Cloudflare),
+// depois modelos gratuitos de áudio do OpenRouter e, só como
+// reserva, Groq (401) e Gemini (429). Chaves só nas variáveis de
+// ambiente, nunca neste arquivo.
 
 const AUDIO_MIMES = ["audio/webm", "audio/ogg", "audio/mpeg", "audio/mp3",
   "audio/wav", "audio/x-wav", "audio/mp4", "audio/m4a", "audio/aac", "audio/flac"];
@@ -50,33 +53,92 @@ function rateLimited(req) {
 
 
 
-async function tryCloudflareWhisper(env, bytes, dataB64, language, diag) {
+// 1.0.315: o Whisper, em silêncio/ruído, inventa frases prontas
+// ("Thank you for watching!", "Obrigado por assistir!", a mesma
+// frase repetida em loop) e isso era aceito como fala da pessoa:
+// ela respondia ao nada e a frase errada entrava na conversa.
+// Aqui essas saídas viram silêncio de verdade, e recusa/comentário
+// de modelo de chat ("não consigo transcrever...") não é fala.
+function normTranscript(text) {
+  return String(text || "").toLowerCase().normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+function cleanTranscript(raw) {
+  let text = String(raw || "").trim()
+    .replace(/^transcri[cç][aã]o\s*:\s*/i, "")
+    .replace(/^["“]|["”]$/g, "").trim();
+  if (!text) return { kind: "silence" };
+  const n = normTranscript(text);
+  if (/^\[sil/i.test(text) || /^(silencio|sem fala( clara)?|nenhuma fala|nao ha fala( clara)?|audio sem fala)$/.test(n))
+    return { kind: "silence" };
+  const hallucination =
+    /^(thank you( very much| so much)?|thanks( for watching)?|thank you for watching|please subscribe|you)$/.test(n) ||
+    /^(obrigad[oa] por assistir|obrigad[oa]( a todos)? por assistir|legendas pela comunidade.*|.*amara org.*|inscreva se no canal)$/.test(n);
+  if (hallucination) return { kind: "silence" };
+  // Loop de repetição: a mesma frase de 2+ palavras repetida 3+
+  // vezes seguidas é invenção do modelo, não fala da pessoa.
+  const sentences = text.split(/[.!?…]+/).map(normTranscript).filter(Boolean);
+  if (sentences.length >= 3 && sentences.every((s) => s === sentences[0]) &&
+      sentences[0].split(" ").length >= 2)
+    return { kind: "silence" };
+  const words = n.split(" ").filter(Boolean);
+  for (let period = 2; period <= 6 && words.length >= period * 4; period++) {
+    const unit = words.slice(0, period).join(" ");
+    let repeats = 0;
+    while (words.slice(repeats * period, repeats * period + period).join(" ") === unit)
+      repeats++;
+    if (repeats >= 4 && repeats * period >= words.length * 0.8)
+      return { kind: "silence" };
+  }
+  if (/^(desculpe|perdao|sorry|nao consigo|nao posso|i can t|i cannot|como (um )?modelo|o audio (contem|parece|esta|nao)|neste audio|aqui esta)/.test(n))
+    return { kind: "bad" };
+  return { kind: "text", text };
+}
+function withTimeout(promise, ms) {
+  return Promise.race([promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("tempo-esgotado")), ms))]);
+}
+
+async function tryCloudflareWhisper(env, dataB64, language, hint, diag) {
   const ai = env && env.AI;
   if (!ai || typeof ai.run !== "function") { diag.push("cloudflare:sem-binding"); return null; }
   const lang = String(language || "pt-BR").slice(0, 2).toLowerCase();
-  try {
-    const out = await ai.run("@cf/openai/whisper-large-v3-turbo", {
-      audio: dataB64, task: "transcribe",
-      language: /^[a-z]{2}$/.test(lang) ? lang : "pt", vad_filter: true,
-    });
-    const text = String(out?.text || out?.transcription || "").trim();
-    if (text) return { text, via: "cloudflare-whisper-large-v3-turbo" };
-    diag.push("cloudflare:vazio");
-  } catch (e) { diag.push("cloudflare:" + String(e?.message || e?.name || "erro").slice(0, 40)); }
-  try {
-    const out = await ai.run("@cf/openai/whisper", { audio: [...bytes] });
-    const text = String(out?.text || "").trim();
-    if (text) return { text, via: "cloudflare-whisper" };
-    diag.push("cloudflare-whisper:vazio");
-  } catch (e) { diag.push("cloudflare-whisper:" + String(e?.message || e?.name || "erro").slice(0, 40)); }
-  return null;
+  // Com VAD primeiro (corta silêncio); se voltar vazio, tenta sem
+  // VAD, porque ele também corta voz baixa/longe. Vazio nas duas
+  // é silêncio de verdade: NÃO cai no Whisper antigo sem idioma,
+  // que inventava "Thank you for watching!" em ruído (1.0.315).
+  let sawError = false;
+  for (const vad of [true, false]) {
+    try {
+      const input = {
+        audio: dataB64, task: "transcribe",
+        language: /^[a-z]{2}$/.test(lang) ? lang : "pt", vad_filter: vad,
+      };
+      if (hint) input.initial_prompt = hint;
+      const out = await withTimeout(
+        ai.run("@cf/openai/whisper-large-v3-turbo", input), 15000);
+      const cleaned = cleanTranscript(out?.text || out?.transcription || "");
+      if (cleaned.kind === "text")
+        return { text: cleaned.text, via: "cloudflare-whisper-large-v3-turbo" };
+      if (cleaned.kind === "silence" && String(out?.text || "").trim())
+        return { silence: true, via: "cloudflare-whisper-large-v3-turbo" };
+      diag.push(vad ? "cloudflare:vazio" : "cloudflare-sem-vad:vazio");
+    } catch (e) {
+      sawError = true;
+      diag.push("cloudflare:" + String(e?.message || e?.name || "erro").slice(0, 40));
+    }
+  }
+  return sawError ? null : { silence: true, via: "cloudflare-whisper-large-v3-turbo" };
 }
 
 async function tryOpenRouterAudioChat(env, dataB64, mime, language, hint, diag) {
   const key = String(env.OPENROUTER_API_KEY || "").trim();
   if (!key) { diag.push("openrouter-audio:sem-chave"); return null; }
   const format = EXT[mime] || "webm";
-  for (const model of ["nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "openrouter/free"]) {
+  // 1.0.315: sem "openrouter/free" aqui — o roteador pode cair
+  // num modelo só de texto, que ignora o áudio e inventa resposta.
+  for (const model of ["nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"]) {
     let up;
     try {
       up = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -89,14 +151,15 @@ async function tryOpenRouterAudioChat(env, dataB64, mime, language, hint, diag) 
             { type: "input_audio", input_audio: { data: dataB64, format } },
           ] }],
         }),
-        signal: AbortSignal.timeout(30000),
+        signal: AbortSignal.timeout(12000),
       });
     } catch (e) { diag.push("openrouter-audio:" + (e && e.name ? e.name : "rede")); continue; }
     if (!up.ok) { diag.push("openrouter-audio:http-" + up.status); try { await up.text(); } catch {} continue; }
     const data = await up.json().catch(() => null);
-    const text = String(data?.choices?.[0]?.message?.content || "").trim();
-    if (!text) { diag.push("openrouter-audio:vazio"); continue; }
-    return { text, via: "openrouter-audio:" + model };
+    const cleaned = cleanTranscript(data?.choices?.[0]?.message?.content || "");
+    if (cleaned.kind === "silence") return { silence: true, via: "openrouter-audio:" + model };
+    if (cleaned.kind !== "text") { diag.push("openrouter-audio:recusa"); continue; }
+    return { text: cleaned.text, via: "openrouter-audio:" + model };
   }
   return null;
 }
@@ -118,14 +181,15 @@ async function tryOpenRouterTranscribe(env, dataB64, mime, language, hint, diag)
         temperature: 0,
         ...(hint ? { prompt: hint } : {}),
       }),
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(10000),
     });
   } catch (e) { diag.push("openrouter:" + (e && e.name ? e.name : "rede")); return null; }
   if (!up.ok) { diag.push("openrouter:http-" + up.status); try { await up.text(); } catch {} return null; }
   const data = await up.json().catch(() => null);
-  const text = String(data?.text || data?.transcript || "").trim();
-  if (!text) { diag.push("openrouter:vazio"); return null; }
-  return { text, via: "openrouter-fish-transcribe-2-pro-free" };
+  const cleaned = cleanTranscript(data?.text || data?.transcript || "");
+  if (cleaned.kind === "silence") return { silence: true, via: "openrouter-fish-transcribe-2-pro-free" };
+  if (cleaned.kind !== "text") { diag.push("openrouter:recusa"); return null; }
+  return { text: cleaned.text, via: "openrouter-fish-transcribe-2-pro-free" };
 }
 
 async function tryGroqWhisper(env, bytes, mime, language, hint, diag) {
@@ -149,14 +213,15 @@ async function tryGroqWhisper(env, bytes, mime, language, hint, diag) {
       method: "POST",
       headers: { "Authorization": `Bearer ${key}` },
       body: form,
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(10000),
     });
   } catch (e) { diag.push("groq:" + (e && e.name ? e.name : "rede")); return null; }
   if (!up.ok) { diag.push("groq:http-" + up.status); try { await up.text(); } catch {} return null; }
   const data = await up.json().catch(() => null);
-  const text = String(data?.text || "").trim();
-  if (!text) { diag.push("groq:vazio"); return null; }
-  return { text, via: "groq-whisper" };
+  const cleaned = cleanTranscript(data?.text || "");
+  if (cleaned.kind === "silence") return { silence: true, via: "groq-whisper" };
+  if (cleaned.kind !== "text") { diag.push("groq:recusa"); return null; }
+  return { text: cleaned.text, via: "groq-whisper" };
 }
 
 async function tryGeminiAudio(env, dataB64, mime, language, hint, diag) {
@@ -171,21 +236,23 @@ async function tryGeminiAudio(env, dataB64, mime, language, hint, diag) {
     ] }],
     generationConfig: { maxOutputTokens: 512, temperature: 0 },
   };
-  for (const model of ["gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash-lite"]) {
+  for (const model of ["gemini-3.5-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"]) {
     let up;
     try {
       up = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(8000),
       });
     } catch (e) { diag.push(model + ":" + (e && e.name ? e.name : "rede")); continue; }
     if (!up.ok) { diag.push(model + ":http-" + up.status); try { await up.text(); } catch {} continue; }
     const data = await up.json().catch(() => null);
-    const text = (data?.candidates?.[0]?.content?.parts || []).map((x) => x?.text || "").join("").trim();
-    if (!text) { diag.push(model + ":vazio"); continue; }
-    return { text, via: model };
+    const cleaned = cleanTranscript(
+      (data?.candidates?.[0]?.content?.parts || []).map((x) => x?.text || "").join(""));
+    if (cleaned.kind === "silence") return { silence: true, via: model };
+    if (cleaned.kind !== "text") { diag.push(model + ":recusa"); continue; }
+    return { text: cleaned.text, via: model };
   }
   return null;
 }
@@ -230,16 +297,31 @@ export async function handler(req) {
 
   const started = Date.now();
   const diag = [];
-  const result = (await tryCloudflareWhisper(env, bytes, data, language, diag)) ||
-    (await tryOpenRouterAudioChat(env, data, mime, language, hint, diag)) ||
-    (await tryOpenRouterTranscribe(env, data, mime, language, hint, diag)) ||
-    (await tryGroqWhisper(env, bytes, mime, language, hint, diag)) ||
-    (await tryGeminiAudio(env, data, mime, language, hint, diag));
+  // 1.0.315: prazo total de ~18s. Antes as reservas em fila
+  // somavam minutos (20-30s cada), o navegador desistia aos 30s
+  // e tentava tudo de novo — a transcrição "falhava" mesmo com
+  // um caminho bom esperando na fila.
+  const withinBudget = () => Date.now() - started < 18000;
+  let result = await tryCloudflareWhisper(env, data, language, hint, diag);
+  if (!result && withinBudget())
+    result = await tryOpenRouterAudioChat(env, data, mime, language, hint, diag);
+  if (!result && withinBudget())
+    result = await tryOpenRouterTranscribe(env, data, mime, language, hint, diag);
+  if (!result && withinBudget())
+    result = await tryGroqWhisper(env, bytes, mime, language, hint, diag);
+  if (!result && withinBudget())
+    result = await tryGeminiAudio(env, data, mime, language, hint, diag);
   if (!result) {
     console.warn("korwebot transcribe: todos falharam", diag.join(","));
     return json(req, 502, {
       error: "O servidor de transcrição não respondeu agora.",
-      code: "transcribe_failed", diag: diag.slice(0, 6),
+      code: "transcribe_failed", diag: diag.slice(0, 8),
+    }, origin);
+  }
+  if (result.silence) {
+    return json(req, 200, {
+      text: "", silence: true, via: result.via,
+      ms: Date.now() - started, diag: diag.slice(0, 8),
     }, origin);
   }
   // Frase de sistema/prompt nunca é fala da pessoa (1.0.207):
@@ -250,7 +332,7 @@ export async function handler(req) {
   const silence = /^\[sil/i.test(result.text) || systemPhrase;
   return json(req, 200, {
     text: silence ? "" : result.text, silence,
-    via: result.via, ms: Date.now() - started, diag: diag.slice(0, 6),
+    via: result.via, ms: Date.now() - started, diag: diag.slice(0, 8),
   }, origin);
 }
 

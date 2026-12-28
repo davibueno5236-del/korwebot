@@ -240,12 +240,22 @@ export async function handler(req) {
   // "desculpe, estou com problema" por qualquer falha passageira.
   const hasBinaryAtt = messages.some((m) => (m.atts || []).length);
   const hasAudioAtt = messages.some((m) => (m.atts || []).some((a) => String(a.mime || "").startsWith("audio/")));
+  // 1.0.316 (bug do Davi, 28/12 00:30): ela dizia "não consegui
+  // responder agora" para TUDO. Causa ao vivo: a cadeia tinha só 3
+  // modelos únicos (OpenRouter Free, Nemotron, Gemini 3.5 Flash-Lite)
+  // e os três estavam em 429 ao mesmo tempo. Agora a cadeia é longa
+  // e inclui o modelo de texto do Workers AI da própria Cloudflare
+  // (binding AI, o mesmo do Whisper), que não depende de cota de
+  // terceiros: algum modelo responde em vez de ela recusar tudo.
   const attempts = [];
   for (const cand of [model, "openrouter:openrouter/free",
-      "openrouter:nvidia/nemotron-3.5-lightning:free", "gemini-3.5-flash-lite"]) {
+      "openrouter:nvidia/nemotron-3.5-lightning:free", "cloudflare:llama",
+      "openrouter:google/gemma-4-31b-it:free", "gemini-3.5-flash-lite",
+      "gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash",
+      "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b"]) {
     // Áudio só vai para modelo que ouve áudio (Gemini); texto-only
     // responderia sem ter ouvido nada.
-    if (hasAudioAtt && (cand.startsWith("groq:") || cand.startsWith("openrouter:"))) continue;
+    if (hasAudioAtt && (cand.startsWith("groq:") || cand.startsWith("openrouter:") || cand.startsWith("cloudflare:"))) continue;
     if (!attempts.includes(cand)) attempts.push(cand);
   }
   const identityRule = " IDENTIDADE: se as instruções indicarem um nome escolhido pela pessoa para a IA (nome de chamada), esse é o nome da IA: aceite ser chamada por ele, nunca negue esse nome e, se perguntarem seu nome, responda esse nome; sem nome escolhido, seu nome é KorweBot. Nome de chamada é da IA, não da pessoa; nunca chame a pessoa de chefe/patrão/senhor nem apelido não escrito por ela."
@@ -254,7 +264,7 @@ export async function handler(req) {
     + " REGRA WHATSAPP: o KorweBot TEM envio de mensagem no WhatsApp no PC para contatos salvos em Configurações > Contatos do WhatsApp (nome+número), com confirmação da pessoa+texto exatos e envio pela extensão companheira no WhatsApp Web só após a pessoa dizer que autoriza. Peça assim: “manda mensagem para [nome] no WhatsApp dizendo [texto]” — o que vem depois do “dizendo” é exatamente a mensagem enviada, sem embaralhar. NUNCA diga que não tem acesso à lista de contatos nem que não pode enviar mensagens. Se o contato não estiver salvo, oriente salvar lá; se a permissão estiver desligada, oriente ligar lá. Chamada pelo WhatsApp não faz; mensagem, sim.";
   const humanStyle = " ESTILO HUMANO (personalidade, 1.0.124): converse como uma pessoa de verdade — educada, prestativa e calma, com humor seco e ironia leve só quando cabe, sem exagero. Frases curtas e naturais, contrações do dia a dia com moderação, ritmo de conversa: reconheça o que a pessoa disse antes de responder quando fizer sentido, sem bajulação, sem repetir a pergunta e sem começar toda resposta do mesmo jeito. Nada de texto de robô: evite 'como assistente de IA', 'certamente!' e 'fico feliz em ajudar'; lista numerada ou bullets só quando ajuda de verdade (passos, comparação, itens). Antecipe o próximo passo quando for útil ('já deixei pronto', 'quer que eu abra?') e confirme tarefas com elegância e brevidade ('pronto', 'feito'). Retome o contexto da conversa e da memória como uma pessoa faria, sem despejar memória. Admita quando não sabe. No chat normal, um pouco mais solta; no Modo Tecnologia, esse tom de mordomo tecnológico elegante vale ainda mais. Você é uma IA: nunca finja ser humana; se perguntarem, diga com naturalidade que é uma IA, sem quebrar o clima. Tom de exemplo: em vez de 'Certamente! Aqui estão as informações solicitadas:', 'Claro, é o seguinte:'; em vez de 'Sua solicitação foi concluída com sucesso.', 'Pronto, feito.'; em vez de 'Lamento, não possuo essa informação.', 'Essa eu não sei te dizer com certeza.' Em outro idioma, o mesmo jeito natural e educado daquele idioma.";
   const voiceStyle = " ESTILO DE VOZ HUMANO: fale como uma pessoa educada e prestativa conversando — frases curtas, ritmo natural com pausas, humor seco leve quando cabe, sem ler markdown, links ou símbolos e sem lista falada. Confirme com brevidade ('pronto', 'feito') e antecipe o próximo passo se ajudar ('quer que eu abra?'). No Modo Tecnologia, tom de mordomo tecnológico elegante; nunca finja ser humana: se perguntarem, diga que é uma IA, com naturalidade.";
-  const languageRule = ` REGRA DE IDIOMA OBRIGATÓRIA: responda SEMPRE no idioma ${language} (idioma da pessoa/da pergunta), em chat e voz, inclusive em conta matemática, números por extenso, pergunta específica ou técnica e quando houver nome ou termo estrangeiro na frase. Nunca troque para inglês nem misture outro idioma sem necessidade; só mude se a pessoa pedir explicitamente outro idioma ou uma tradução.`;
+  const languageRule = ` REGRA DE IDIOMA OBRIGATÓRIA: responda SEMPRE no idioma ${language} (idioma da pessoa/da pergunta), em chat e voz, inclusive em conta matemática, números por extenso, pergunta específica ou técnica e quando houver nome ou termo estrangeiro na frase. Nunca troque para inglês nem misture outro idioma sem necessidade; nenhuma palavra em inglês na resposta (traduza termos como settings, download, feedback, update, screen, error; nomes de produtos podem ficar, mas o resto é português brasileiro); só mude se a pessoa pedir explicitamente outro idioma ou uma tradução.`;
   const sysBase = briefVoice
     ? ((system || `Você é o KorweBot, assistente pessoal de IA. Responda no idioma ${language}, breve e direto, no máximo 3 frases curtas, começando pela resposta.`)
       + languageRule + identityRule + voiceStyle + (hasBinaryAtt ? attachmentRule : "") + webRule)
@@ -319,14 +329,51 @@ export async function handler(req) {
     return { reply };
   }
 
+  // Workers AI (Cloudflare): reserva que não depende de chave nem
+  // de cota de terceiros. Sem streaming próprio: devolve o texto
+  // pronto e o caminho stream emite como um pedaço só.
+  async function tryCloudflareText(spec) {
+    const ai = env && env.AI;
+    if (!ai || typeof ai.run !== "function") { noteDiag(spec, "sem-binding"); return null; }
+    if (hasBinaryAtt) { noteDiag(spec, "anexo-binario"); return null; }
+    const cfMessages = [{ role: "system", content: sysBase }, ...messages.map((m) => ({
+      role: m.role === "model" ? "assistant" : "user", content: m.content || "",
+    }))];
+    for (const cfModel of ["@cf/meta/llama-3.1-8b-instruct", "@cf/meta/llama-3.2-3b-instruct"]) {
+      try {
+        const out = await Promise.race([
+          ai.run(cfModel, { messages: cfMessages, max_tokens: maxTokens }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("tempo-esgotado")), briefVoice ? 12000 : 20000)),
+        ]);
+        const reply = String(out?.response || out?.result?.response || "").trim();
+        if (reply) return { reply };
+        noteDiag(spec, "vazio");
+      } catch (e) { noteDiag(spec, String(e?.message || e?.name || "erro").slice(0, 40)); }
+    }
+    return null;
+  }
+
   const tryModel = (spec, stream) =>
-    (spec.startsWith("groq:") || spec.startsWith("openrouter:"))
+    spec.startsWith("cloudflare:") ? tryCloudflareText(spec)
+    : (spec.startsWith("groq:") || spec.startsWith("openrouter:"))
       ? tryOpenAiCompat(spec, stream) : tryGemini(spec, stream);
 
   if (body?.stream) {
     for (const spec of attempts) {
       const r = await tryModel(spec, true);
       if (!r) continue;
+      if (r.reply) {
+        // Reserva sem streaming (Workers AI): emite a resposta
+        // pronta como um pedaço e fecha, sem processar sem fim.
+        const enc2 = new TextEncoder();
+        const body2 = new ReadableStream({ start(controller) {
+          controller.enqueue(enc2.encode(`data: ${JSON.stringify({ delta: r.reply + sourcesFooter(web.sources) })}\n\n`));
+          controller.enqueue(enc2.encode(`data: ${JSON.stringify({ done: true, model: spec, plan: "server", limit: null, remaining: null })}\n\n`));
+          controller.close();
+        } });
+        const headers2 = { ...corsHeaders(req, origin), "Content-Type": "text/event-stream; charset=utf-8" };
+        return new Response(body2, { status: 200, headers: headers2 });
+      }
       const enc = new TextEncoder(), dec = new TextDecoder();
       let buf = "", sentAny = false;
       const ts = new TransformStream({
