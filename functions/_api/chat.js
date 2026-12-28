@@ -277,11 +277,12 @@ export async function handler(req) {
   const dualHearingRule = hasAudioAtt
     ? " DOIS JEITOS DE ENTENDER JUNTOS: você recebeu a fala da pessoa transcrita em texto E o áudio original dela, com o timbre, o tom e a ênfase da voz. Use os dois juntos: o texto manda nas palavras e o áudio manda no tom, na emoção e na ênfase; se a transcrição divergir do áudio, confie no áudio para o que foi dito de verdade. Responda ao que a pessoa quis dizer, sem comentar a transcrição nem o áudio."
     : "";
+  const updateSiteRule = " REGRA ATUALIZAÇÃO DO SITE: nesta conversa você NÃO atualiza o site nem manda pedido para a Muse, e nunca diga que mandou, que vai mandar ou que avisará quando ficar pronto. Se a pessoa pedir mudança/atualização no site, responda só isto, em português: chefe, fala ativar Muse e depois o que quer mudar, que o sistema manda de verdade para a fila.";
   const sysBase = briefVoice
     ? ((system || `Você é o KorweBot, assistente pessoal de IA. Responda no idioma ${language}, breve e direto, no máximo 3 frases curtas, começando pela resposta.`)
-      + languageRule + identityRule + voiceStyle + dualHearingRule + (hasBinaryAtt ? attachmentRule : "") + webRule)
+      + languageRule + identityRule + voiceStyle + dualHearingRule + updateSiteRule + (hasBinaryAtt ? attachmentRule : "") + webRule)
     : ((system || `Você é o KorweBot, um assistente pessoal de IA. Responda no idioma ${language}, de forma útil e clara, usando Markdown quando ajudar. O KorweBot não cria imagens nem áudios; se pedirem, explique isso com gentileza.`)
-      + languageRule + identityRule + humanStyle + dualHearingRule + memoryRule + attachmentRule + fileRule + webRule);
+      + languageRule + identityRule + humanStyle + dualHearingRule + updateSiteRule + memoryRule + attachmentRule + fileRule + webRule);
   const maxTokens = briefVoice ? 192 : body?.brief ? 512 : 2048;
   const diag = [];
   const noteDiag = (m, why) => { diag.push(m + ":" + why); console.warn("korwebot chat fallback", m, why); };

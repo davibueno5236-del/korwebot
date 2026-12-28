@@ -220,7 +220,7 @@ export async function handler(req) {
       type: "updatereq",
       text,
       status: "pending",
-      source: ["voz", "texto", "botao"].includes(cleanString(body.source, 16))
+      source: ["voz", "texto", "botao", "ativar-muse"].includes(cleanString(body.source, 16))
         ? cleanString(body.source, 16) : "site",
       appVersion: cleanString(body.appVersion, 40),
       createdAt: receivedAt,
