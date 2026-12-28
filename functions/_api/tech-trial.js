@@ -23,7 +23,7 @@
 
 import { storeConfigured, redis, redisPipeline, originAllowed, tokensMatch, adminAttemptBlocked, listRecords } from "../_lib.js";
 import { OWNER_MAP_DATA_URL } from "../_owner-map.js";
-import { importedStyledText, importedVoice, validateMp3Base64, validateAudioBase64, generateWithCooldown } from "../_voiceimport.js";
+import { importedStyledText, importedVoice, validateAudioBase64, generateWithCooldown } from "../_voiceimport.js";
 import { PhraseBank, phraseBankList, normalizePhrase } from "../_phrasebank.js";
 
 const TRIAL_MS = 48 * 60 * 60 * 1000;
@@ -181,12 +181,12 @@ async function handler(req) {
   let body = {};
   try {
     const raw = await req.text();
-    if (new TextEncoder().encode(raw).byteLength > ((raw.includes('"voice-import"') || raw.includes('"cloned-file-import"')) ? 30_000_000 : 16 * 1024))
+    if (new TextEncoder().encode(raw).byteLength > (raw.includes('"cloned-file-import"') ? 30_000_000 : 16 * 1024))
       return json(413, { success: false, error: "Pedido grande demais.", code: "body_too_large" }, origin);
     body = JSON.parse(raw || "{}");
     if (!body || typeof body !== "object" || Array.isArray(body)) body = {};
   } catch { body = {}; }
-  const action = ["start", "claim-owner", "setup-owner", "set-plan", "set-profile-notes", "link-account", "downloads", "voice-import", "voice-import-status", "voice-import-delete", "voice-import-speak", "cloned-file-import", "cloned-file-list", "cloned-file-delete", "cloned-file-speak", "phrase-bank-status", "phrase-bank-prepare-one", "phrase-bank-get", "phrase-bank-clear"].includes(body?.action)
+  const action = ["start", "claim-owner", "setup-owner", "set-plan", "set-profile-notes", "link-account", "downloads", "cloned-file-import", "cloned-file-list", "cloned-file-delete", "cloned-file-speak", "phrase-bank-status", "phrase-bank-prepare-one", "phrase-bank-get", "phrase-bank-clear"].includes(body?.action)
     ? body.action : "status";
   const email = String(body?.email || "").trim().toLowerCase().slice(0, 254);
   const deviceId = String(body?.deviceId || "").slice(0, 160);
@@ -539,14 +539,11 @@ async function handler(req) {
     if (action.startsWith("phrase-bank-")) {
       if (!evAuthorized || cloud?.email === JULIANA_EMAIL)
         return json(403, { success: false, error: "Banco de frases da voz clonada é só da conta do dono.", code: "owner_only" }, origin);
-      const source = body?.source === "imported" ? "imported" : "file";
-      let sample = null, scope = "imported";
-      if (source === "imported") {
-        try { sample = JSON.parse(String(await redis(["GET", "korwe:owner:voice-sample"]) || "null")); }
-        catch { sample = null; }
-        if (!sample?.audioBase64)
-          return json(409, { success: false, error: "Nenhuma amostra MP3 importada ainda. Importe em Configurações > Voz.", code: "no_sample" }, origin);
-      } else {
+      // 1.0.328: sistema de voz MP3 importada removido;
+      // banco de frases é só das vozes clonadas do arquivo.
+      const source = "file";
+      let sample = null, scope = "";
+      {
         const id = String(body?.voice_id || "");
         if (!/^voz_[a-z0-9]{6,32}$/.test(id))
           return json(400, { success: false, error: "voice_id inválido.", code: "bad_voice_id" }, origin);
@@ -596,81 +593,11 @@ async function handler(req) {
           bank: await bank.status(nickname) }, origin);
       }
     }
-    if (action.startsWith("voice-import")) {
-      if (!evAuthorized || cloud?.email === JULIANA_EMAIL)
-        return json(403, { success: false, error: "Importar voz MP3 é só da conta do dono.", code: "owner_only" }, origin);
-      const sampleKey = "korwe:owner:voice-sample";
-      const readSample = async () => {
-        try { return JSON.parse(String(await redis(["GET", sampleKey]) || "null")); }
-        catch { return null; }
-      };
-      const sampleInfo = (sample) => sample ? {
-        name: sample.name, bytes: sample.bytes,
-        transcript: sample.transcript || "", transcriptAuto: !!sample.transcriptAuto, importedAt: sample.importedAt } : null;
-      if (action === "voice-import-status") {
-        return json(200, { success: true, sample: sampleInfo(await readSample()) }, origin);
-      }
-      if (action === "voice-import-delete") {
-        try {
-          const old = await readSample();
-          if (old?.audioBase64) await (await makePhraseBank("imported", old, null)).clear();
-        } catch {}
-        await redis(["DEL", sampleKey]);
-        return json(200, { success: true, sample: null }, origin);
-      }
-      if (action === "voice-import") {
-        if (body?.consent !== true)
-          return json(400, { success: false, error: "Confirme que a voz é sua, original ou autorizada.", code: "consent_required" }, origin);
-        const valid = validateMp3Base64(body?.audioBase64);
-        if (!valid)
-          return json(400, { success: false, error: "Arquivo inválido: envie um MP3 curto, até 2 MB.", code: "bad_mp3" }, origin);
-        let transcript = String(body?.transcript || "").trim().slice(0, 1000);
-        let transcriptAuto = false;
-        // 1.0.321 modelo de timbre sem treinar: o texto falado
-        // na amostra ajuda a semelhança; em branco, o site
-        // transcreve sozinho (Whisper da Cloudflare). Falhar
-        // aqui não bloqueia a importação.
-        if (!transcript && process.env.AI?.run) {
-          try {
-            const out = await Promise.race([
-              process.env.AI.run("@cf/openai/whisper-large-v3-turbo",
-                { audio: valid.base64, task: "transcribe", language: "pt", vad_filter: true }),
-              new Promise((_, reject) => setTimeout(() => reject(new Error("tempo-esgotado")), 15000)),
-            ]);
-            const auto = String(out?.text || out?.transcription || "")
-              .replace(/\s+/g, " ").trim().slice(0, 1000);
-            if (auto && !/^(thank you|obrigado por assistir)/i.test(auto)) {
-              transcript = auto; transcriptAuto = true;
-            }
-          } catch {}
-        }
-        const sample = {
-          name: String(body?.fileName || "voz-importada.mp3").slice(0, 80),
-          audioBase64: valid.base64, bytes: valid.bytes,
-          transcript, transcriptAuto,
-          consentAt: now, importedAt: now };
-        await redis(["SET", sampleKey, JSON.stringify(sample)]);
-        return json(200, { success: true, sample: sampleInfo(sample) }, origin);
-      }
-      // voice-import-speak: banco de frases permanente por
-      // frase (1.0.200); cache antigo de 7 dias é migrado.
-      const mtext = importedStyledText(String(body?.text || "").slice(0, 900));
-      if (!mtext)
-        return json(400, { success: false, error: "Texto vazio.", code: "empty_text" }, origin);
-      const sample = await readSample();
-      if (!sample?.audioBase64)
-        return json(409, { success: false, error: "Nenhuma amostra MP3 importada ainda. Importe em Configurações > Voz.", code: "no_sample" }, origin);
-      const bank = await makePhraseBank("imported", sample,
-        async (phrase) => "korwe:owner:voice-cache:" +
-          await sha256(String(sample.importedAt || "") + "|" + phrase));
-      return bankSpeak(bank, mtext, "voice-import-speak");
-    }
-
     // 1.0.199: ponte do arquivo KorweVoz.html (sem domínio).
     // Davi cria vozes no arquivo no PC, exporta pacote JSON
     // versionado e importa aqui; vozes ficam no Redis do
     // KorweBot por voice_id e falam pelo motor do servidor.
-    // Só dono verificado, igual à voz importada MP3. O caminho
+    // Só dono verificado. O caminho
     // da chave de API da conta do site separado não muda.
     if (action.startsWith("cloned-file-")) {
       if (!evAuthorized || cloud?.email === JULIANA_EMAIL)
