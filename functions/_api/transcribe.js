@@ -49,6 +49,29 @@ function rateLimited(req) {
 
 
 
+
+async function tryCloudflareWhisper(env, bytes, dataB64, language, diag) {
+  const ai = env && env.AI;
+  if (!ai || typeof ai.run !== "function") { diag.push("cloudflare:sem-binding"); return null; }
+  const lang = String(language || "pt-BR").slice(0, 2).toLowerCase();
+  try {
+    const out = await ai.run("@cf/openai/whisper-large-v3-turbo", {
+      audio: dataB64, task: "transcribe",
+      language: /^[a-z]{2}$/.test(lang) ? lang : "pt", vad_filter: true,
+    });
+    const text = String(out?.text || out?.transcription || "").trim();
+    if (text) return { text, via: "cloudflare-whisper-large-v3-turbo" };
+    diag.push("cloudflare:vazio");
+  } catch (e) { diag.push("cloudflare:" + String(e?.message || e?.name || "erro").slice(0, 40)); }
+  try {
+    const out = await ai.run("@cf/openai/whisper", { audio: [...bytes] });
+    const text = String(out?.text || "").trim();
+    if (text) return { text, via: "cloudflare-whisper" };
+    diag.push("cloudflare-whisper:vazio");
+  } catch (e) { diag.push("cloudflare-whisper:" + String(e?.message || e?.name || "erro").slice(0, 40)); }
+  return null;
+}
+
 async function tryOpenRouterAudioChat(env, dataB64, mime, language, hint, diag) {
   const key = String(env.OPENROUTER_API_KEY || "").trim();
   if (!key) { diag.push("openrouter-audio:sem-chave"); return null; }
@@ -148,7 +171,7 @@ async function tryGeminiAudio(env, dataB64, mime, language, hint, diag) {
     ] }],
     generationConfig: { maxOutputTokens: 512, temperature: 0 },
   };
-  for (const model of ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"]) {
+  for (const model of ["gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash-lite"]) {
     let up;
     try {
       up = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
@@ -207,7 +230,8 @@ export async function handler(req) {
 
   const started = Date.now();
   const diag = [];
-  const result = (await tryOpenRouterAudioChat(env, data, mime, language, hint, diag)) ||
+  const result = (await tryCloudflareWhisper(env, bytes, data, language, diag)) ||
+    (await tryOpenRouterAudioChat(env, data, mime, language, hint, diag)) ||
     (await tryOpenRouterTranscribe(env, data, mime, language, hint, diag)) ||
     (await tryGroqWhisper(env, bytes, mime, language, hint, diag)) ||
     (await tryGeminiAudio(env, data, mime, language, hint, diag));
