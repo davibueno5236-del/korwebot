@@ -2,8 +2,9 @@
 // O reconhecimento de voz do navegador (Edge/Chrome) falha com
 // erro "network" mesmo com internet normal, e a conversa por voz
 // morria sem ouvir nada. Este endpoint transcreve o áudio que o
-// site já captou: primeiro Whisper na Groq (rápido e leve para
-// rede fraca), depois Gemini ouvindo o áudio. Chaves só nas
+// site já captou: primeiro Fish Audio Transcribe 2 Pro gratuito no
+// OpenRouter (1.0.312; Groq deu 401 e Gemini 429 para o Davi),
+// depois Whisper na Groq e Gemini ouvindo o áudio. Chaves só nas
 // variáveis de ambiente da Vercel, nunca neste arquivo.
 
 const AUDIO_MIMES = ["audio/webm", "audio/ogg", "audio/mpeg", "audio/mp3",
@@ -44,6 +45,34 @@ function rateLimited(req) {
   list.push(now); hits.set(key, list);
   if (hits.size > 5000) hits.clear();
   return false;
+}
+
+
+async function tryOpenRouterTranscribe(env, dataB64, mime, language, hint, diag) {
+  const key = String(env.OPENROUTER_API_KEY || "").trim();
+  if (!key) { diag.push("openrouter:sem-chave"); return null; }
+  const format = EXT[mime] || "webm";
+  const lang = String(language || "pt-BR").slice(0, 2).toLowerCase();
+  let up;
+  try {
+    up = await fetch("https://openrouter.ai/api/v1/audio/transcriptions", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "fish-audio/transcribe-2-pro:free",
+        input_audio: { data: dataB64, format },
+        language: /^[a-z]{2}$/.test(lang) ? lang : "pt",
+        temperature: 0,
+        ...(hint ? { prompt: hint } : {}),
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch (e) { diag.push("openrouter:" + (e && e.name ? e.name : "rede")); return null; }
+  if (!up.ok) { diag.push("openrouter:http-" + up.status); try { await up.text(); } catch {} return null; }
+  const data = await up.json().catch(() => null);
+  const text = String(data?.text || data?.transcript || "").trim();
+  if (!text) { diag.push("openrouter:vazio"); return null; }
+  return { text, via: "openrouter-fish-transcribe-2-pro-free" };
 }
 
 async function tryGroqWhisper(env, bytes, mime, language, hint, diag) {
@@ -148,7 +177,8 @@ export async function handler(req) {
 
   const started = Date.now();
   const diag = [];
-  const result = (await tryGroqWhisper(env, bytes, mime, language, hint, diag)) ||
+  const result = (await tryOpenRouterTranscribe(env, data, mime, language, hint, diag)) ||
+    (await tryGroqWhisper(env, bytes, mime, language, hint, diag)) ||
     (await tryGeminiAudio(env, data, mime, language, hint, diag));
   if (!result) {
     console.warn("korwebot transcribe: todos falharam", diag.join(","));
