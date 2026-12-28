@@ -29,8 +29,17 @@ function escXml(s) {
 }
 async function edgeTts(text, ratePct) {
   const id = crypto.randomUUID().replace(/-/g, "");
+  // Assinatura que o serviço passou a exigir (Sec-MS-GEC):
+  // hash do relógio arredondado a 5 minutos + token.
+  let ticks = (Math.floor(Date.now() / 1000) + 11644473600) * 10000000;
+  ticks -= ticks % 3000000000;
+  const gecBuf = await crypto.subtle.digest("SHA-256",
+    new TextEncoder().encode(String(ticks) + EDGE_TOKEN));
+  const gec = [...new Uint8Array(gecBuf)]
+    .map((x) => x.toString(16).padStart(2, "0")).join("").toUpperCase();
   const url = "https://speech.platform.bing.com/consumer/speech/" +
     "synthesize/readaloud/edge/v1?TrustedClientToken=" + EDGE_TOKEN +
+    "&Sec-MS-GEC=" + gec + "&Sec-MS-GEC-Version=1-131.0.2903.112" +
     "&ConnectionId=" + id;
   const resp = await fetch(url, {
     headers: {
