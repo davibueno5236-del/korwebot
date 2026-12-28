@@ -238,7 +238,7 @@ export async function handler(req) {
   // gratuitos do servidor antes de mostrar qualquer erro à pessoa.
   // Antes, o reserva só valia para Plus/404 — os demais ouviam
   // "desculpe, estou com problema" por qualquer falha passageira.
-  const hasBinaryAtt = messages.some((m) => (m.atts || []).length);
+  const hasBinaryAtt = messages.some((m) => (m.atts || []).some((a) => !String(a.mime || "").startsWith("audio/")));
   const hasAudioAtt = messages.some((m) => (m.atts || []).some((a) => String(a.mime || "").startsWith("audio/")));
   // 1.0.316 (bug do Davi, 28/12 00:30): ela dizia "não consegui
   // responder agora" para TUDO. Causa ao vivo: a cadeia tinha só 3
@@ -247,15 +247,24 @@ export async function handler(req) {
   // e inclui o modelo de texto do Workers AI da própria Cloudflare
   // (binding AI, o mesmo do Whisper), que não depende de cota de
   // terceiros: algum modelo responde em vez de ela recusar tudo.
+  // 1.0.317 (ordem do Davi, 28/12 00:33, ele confirmou "Sim"): os
+  // dois jeitos dela entender, juntos — a fala transcrita em texto
+  // E o áudio original com o timbre/tom da voz dele. Modelo que
+  // ouve áudio (Gemini, Nemotron Omni) recebe os dois; se ele
+  // falhar, os modelos de texto respondem pela transcrição, sem
+  // ela ficar sem responder.
   const attempts = [];
-  for (const cand of [model, "openrouter:openrouter/free",
-      "openrouter:nvidia/nemotron-3.5-lightning:free", "cloudflare:llama",
-      "openrouter:google/gemma-4-31b-it:free", "gemini-3.5-flash-lite",
-      "gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash",
-      "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b"]) {
-    // Áudio só vai para modelo que ouve áudio (Gemini); texto-only
-    // responderia sem ter ouvido nada.
-    if (hasAudioAtt && (cand.startsWith("groq:") || cand.startsWith("openrouter:") || cand.startsWith("cloudflare:"))) continue;
+  const chain = hasAudioAtt
+    ? ["gemini-3.5-flash-lite", "openrouter:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+       "gemini-2.5-flash-lite", model, "openrouter:openrouter/free",
+       "openrouter:nvidia/nemotron-3.5-lightning:free", "cloudflare:llama",
+       "openrouter:google/gemma-4-31b-it:free", "gemini-3.8-flash", "gemini-3.6-flash"]
+    : [model, "openrouter:openrouter/free",
+       "openrouter:nvidia/nemotron-3.5-lightning:free", "cloudflare:llama",
+       "openrouter:google/gemma-4-31b-it:free", "gemini-3.5-flash-lite",
+       "gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash",
+       "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b"];
+  for (const cand of chain) {
     if (!attempts.includes(cand)) attempts.push(cand);
   }
   const identityRule = " IDENTIDADE: se as instruções indicarem um nome escolhido pela pessoa para a IA (nome de chamada), esse é o nome da IA: aceite ser chamada por ele, nunca negue esse nome e, se perguntarem seu nome, responda esse nome; sem nome escolhido, seu nome é KorweBot. Nome de chamada é da IA, não da pessoa; nunca chame a pessoa de chefe/patrão/senhor nem apelido não escrito por ela."
@@ -265,11 +274,14 @@ export async function handler(req) {
   const humanStyle = " ESTILO HUMANO (personalidade, 1.0.124): converse como uma pessoa de verdade — educada, prestativa e calma, com humor seco e ironia leve só quando cabe, sem exagero. Frases curtas e naturais, contrações do dia a dia com moderação, ritmo de conversa: reconheça o que a pessoa disse antes de responder quando fizer sentido, sem bajulação, sem repetir a pergunta e sem começar toda resposta do mesmo jeito. Nada de texto de robô: evite 'como assistente de IA', 'certamente!' e 'fico feliz em ajudar'; lista numerada ou bullets só quando ajuda de verdade (passos, comparação, itens). Antecipe o próximo passo quando for útil ('já deixei pronto', 'quer que eu abra?') e confirme tarefas com elegância e brevidade ('pronto', 'feito'). Retome o contexto da conversa e da memória como uma pessoa faria, sem despejar memória. Admita quando não sabe. No chat normal, um pouco mais solta; no Modo Tecnologia, esse tom de mordomo tecnológico elegante vale ainda mais. Você é uma IA: nunca finja ser humana; se perguntarem, diga com naturalidade que é uma IA, sem quebrar o clima. Tom de exemplo: em vez de 'Certamente! Aqui estão as informações solicitadas:', 'Claro, é o seguinte:'; em vez de 'Sua solicitação foi concluída com sucesso.', 'Pronto, feito.'; em vez de 'Lamento, não possuo essa informação.', 'Essa eu não sei te dizer com certeza.' Em outro idioma, o mesmo jeito natural e educado daquele idioma.";
   const voiceStyle = " ESTILO DE VOZ HUMANO: fale como uma pessoa educada e prestativa conversando — frases curtas, ritmo natural com pausas, humor seco leve quando cabe, sem ler markdown, links ou símbolos e sem lista falada. Confirme com brevidade ('pronto', 'feito') e antecipe o próximo passo se ajudar ('quer que eu abra?'). No Modo Tecnologia, tom de mordomo tecnológico elegante; nunca finja ser humana: se perguntarem, diga que é uma IA, com naturalidade.";
   const languageRule = ` REGRA DE IDIOMA OBRIGATÓRIA: responda SEMPRE no idioma ${language} (idioma da pessoa/da pergunta), em chat e voz, inclusive em conta matemática, números por extenso, pergunta específica ou técnica e quando houver nome ou termo estrangeiro na frase. Nunca troque para inglês nem misture outro idioma sem necessidade; nenhuma palavra em inglês na resposta (traduza termos como settings, download, feedback, update, screen, error; nomes de produtos podem ficar, mas o resto é português brasileiro); só mude se a pessoa pedir explicitamente outro idioma ou uma tradução.`;
+  const dualHearingRule = hasAudioAtt
+    ? " DOIS JEITOS DE ENTENDER JUNTOS: você recebeu a fala da pessoa transcrita em texto E o áudio original dela, com o timbre, o tom e a ênfase da voz. Use os dois juntos: o texto manda nas palavras e o áudio manda no tom, na emoção e na ênfase; se a transcrição divergir do áudio, confie no áudio para o que foi dito de verdade. Responda ao que a pessoa quis dizer, sem comentar a transcrição nem o áudio."
+    : "";
   const sysBase = briefVoice
     ? ((system || `Você é o KorweBot, assistente pessoal de IA. Responda no idioma ${language}, breve e direto, no máximo 3 frases curtas, começando pela resposta.`)
-      + languageRule + identityRule + voiceStyle + (hasBinaryAtt ? attachmentRule : "") + webRule)
+      + languageRule + identityRule + voiceStyle + dualHearingRule + (hasBinaryAtt ? attachmentRule : "") + webRule)
     : ((system || `Você é o KorweBot, um assistente pessoal de IA. Responda no idioma ${language}, de forma útil e clara, usando Markdown quando ajudar. O KorweBot não cria imagens nem áudios; se pedirem, explique isso com gentileza.`)
-      + languageRule + identityRule + humanStyle + memoryRule + attachmentRule + fileRule + webRule);
+      + languageRule + identityRule + humanStyle + dualHearingRule + memoryRule + attachmentRule + fileRule + webRule);
   const maxTokens = briefVoice ? 192 : body?.brief ? 512 : 2048;
   const diag = [];
   const noteDiag = (m, why) => { diag.push(m + ":" + why); console.warn("korwebot chat fallback", m, why); };
@@ -280,9 +292,19 @@ export async function handler(req) {
     if (!providerKey) { noteDiag(spec, "sem-chave"); return null; }
     if (hasBinaryAtt) { noteDiag(spec, "anexo-binario"); return null; }
     const upstreamModel = spec.slice(spec.indexOf(":") + 1);
-    const oaMessages = [{ role: "system", content: sysBase }, ...messages.map((m) => ({
-      role: m.role === "model" ? "assistant" : "user", content: m.content || "",
-    }))];
+    const hearsAudio = /omni/.test(upstreamModel);
+    const oaMessages = [{ role: "system", content: sysBase }, ...messages.map((m) => {
+      const audioAtt = hearsAudio
+        ? (m.atts || []).find((a) => String(a.mime || "").startsWith("audio/")) : null;
+      if (!audioAtt) return { role: m.role === "model" ? "assistant" : "user", content: m.content || "" };
+      const fmt = audioAtt.mime.includes("mp4") || audioAtt.mime.includes("m4a") ? "m4a"
+        : audioAtt.mime.includes("ogg") ? "ogg" : audioAtt.mime.includes("wav") ? "wav"
+        : audioAtt.mime.includes("mpeg") || audioAtt.mime.includes("mp3") ? "mp3" : "webm";
+      return { role: "user", content: [
+        { type: "text", text: m.content || "" },
+        { type: "input_audio", input_audio: { data: audioAtt.data, format: fmt } },
+      ] };
+    })];
     const endpoint = isGroq ? "https://api.groq.com/openai/v1/chat/completions"
       : "https://openrouter.ai/api/v1/chat/completions";
     let up;
@@ -291,7 +313,7 @@ export async function handler(req) {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${providerKey}` },
         body: JSON.stringify({ model: upstreamModel, messages: oaMessages, max_tokens: maxTokens, stream: !!stream, ...(isGroq && briefVoice ? { reasoning_effort: "low" } : {}) }),
-        signal: AbortSignal.timeout(briefVoice ? 15000 : stream ? 30000 : 25000),
+        signal: AbortSignal.timeout(briefVoice ? 9000 : stream ? 20000 : 18000),
       });
     } catch (e) { noteDiag(spec, e && e.name ? e.name : "rede"); return null; }
     if (!up.ok || !up.body) { noteDiag(spec, "http-" + up.status); try { await up.text(); } catch {} return null; }
@@ -318,7 +340,7 @@ export async function handler(req) {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(briefVoice ? 15000 : stream ? 30000 : 25000),
+        signal: AbortSignal.timeout(briefVoice ? 9000 : stream ? 20000 : 18000),
       });
     } catch (e) { noteDiag(spec, e && e.name ? e.name : "rede"); return null; }
     if (!up.ok || !up.body) { noteDiag(spec, "http-" + up.status); try { await up.text(); } catch {} return null; }
@@ -339,7 +361,7 @@ export async function handler(req) {
     const cfMessages = [{ role: "system", content: sysBase }, ...messages.map((m) => ({
       role: m.role === "model" ? "assistant" : "user", content: m.content || "",
     }))];
-    for (const cfModel of ["@cf/meta/llama-3.1-8b-instruct", "@cf/meta/llama-3.2-3b-instruct"]) {
+    for (const cfModel of ["@cf/meta/llama-3.1-8b-instruct-fp8-fast", "@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"]) {
       try {
         const out = await Promise.race([
           ai.run(cfModel, { messages: cfMessages, max_tokens: maxTokens }),
