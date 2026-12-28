@@ -31,8 +31,9 @@ async function edgeTts(text, ratePct) {
   const id = crypto.randomUUID().replace(/-/g, "");
   // Assinatura que o serviço passou a exigir (Sec-MS-GEC):
   // hash do relógio arredondado a 5 minutos + token.
-  let ticks = (Math.floor(Date.now() / 1000) + 11644473600) * 10000000;
-  ticks -= ticks % 3000000000;
+  let ticks = (BigInt(Math.floor(Date.now() / 1000)) + 11644473600n) *
+    10000000n;
+  ticks -= ticks % 3000000000n;
   const gecBuf = await crypto.subtle.digest("SHA-256",
     new TextEncoder().encode(String(ticks) + EDGE_TOKEN));
   const gec = [...new Uint8Array(gecBuf)]
