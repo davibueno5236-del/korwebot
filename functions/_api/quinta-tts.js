@@ -1,4 +1,4 @@
-// KorweBot — voz Emma da Quinta-Feira gerada no servidor (1.0.346).
+// KorweBot — voz Emma da Quinta-Feira gerada no servidor (1.0.347).
 // Correção do Davi (2026-12-28): na 1.0.344 a Emma falava pela
 // voz do navegador (speechSynthesis) e saía com sotaque esquisito,
 // porque o navegador ignora o pt-BR pedido para uma voz en-US.
@@ -224,6 +224,7 @@ async function edgeTtsAttempt(url, text, ratePct, useLang) {
   const ws = resp.webSocket;
   if (!ws) throw new Error("sem websocket (" + resp.status + ")");
   ws.accept();
+  try { ws.binaryType = "arraybuffer"; } catch (e) {}
   const id = crypto.randomUUID().replace(/-/g, "");
   const now = new Date();
   const ts = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][now.getUTCDay()] +
@@ -239,14 +240,16 @@ async function edgeTtsAttempt(url, text, ratePct, useLang) {
   let total = 0;
   const done = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("tempo esgotado")), 20000);
-    ws.addEventListener("message", (ev) => {
+    ws.addEventListener("message", async (ev) => {
       if (typeof ev.data === "string") {
         if (ev.data.includes("turn.end")) {
           clearTimeout(timer); resolve();
         }
         return;
       }
-      const buf = new Uint8Array(ev.data);
+      const raw = ev.data && ev.data.arrayBuffer
+        ? await ev.data.arrayBuffer() : ev.data;
+      const buf = new Uint8Array(raw);
       if (buf.length < 2) return;
       const hl = (buf[0] << 8) | buf[1];
       const head = new TextDecoder().decode(buf.subarray(2, 2 + hl));
