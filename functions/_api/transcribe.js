@@ -48,6 +48,36 @@ function rateLimited(req) {
 }
 
 
+
+async function tryOpenRouterAudioChat(env, dataB64, mime, language, hint, diag) {
+  const key = String(env.OPENROUTER_API_KEY || "").trim();
+  if (!key) { diag.push("openrouter-audio:sem-chave"); return null; }
+  const format = EXT[mime] || "webm";
+  for (const model of ["nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "openrouter/free"]) {
+    let up;
+    try {
+      up = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model, temperature: 0, max_tokens: 512,
+          messages: [{ role: "user", content: [
+            { type: "text", text: "Transcreva exatamente o que foi falado neste áudio, em " + (language || "pt-BR") + ". Responda somente com a transcrição, sem comentários. Se não houver fala clara, responda apenas: [silêncio]" + (hint ? " Se ouvir o nome " + hint + ", escreva " + hint + "." : "") },
+            { type: "input_audio", input_audio: { data: dataB64, format } },
+          ] }],
+        }),
+        signal: AbortSignal.timeout(30000),
+      });
+    } catch (e) { diag.push("openrouter-audio:" + (e && e.name ? e.name : "rede")); continue; }
+    if (!up.ok) { diag.push("openrouter-audio:http-" + up.status); try { await up.text(); } catch {} continue; }
+    const data = await up.json().catch(() => null);
+    const text = String(data?.choices?.[0]?.message?.content || "").trim();
+    if (!text) { diag.push("openrouter-audio:vazio"); continue; }
+    return { text, via: "openrouter-audio:" + model };
+  }
+  return null;
+}
+
 async function tryOpenRouterTranscribe(env, dataB64, mime, language, hint, diag) {
   const key = String(env.OPENROUTER_API_KEY || "").trim();
   if (!key) { diag.push("openrouter:sem-chave"); return null; }
@@ -177,7 +207,8 @@ export async function handler(req) {
 
   const started = Date.now();
   const diag = [];
-  const result = (await tryOpenRouterTranscribe(env, data, mime, language, hint, diag)) ||
+  const result = (await tryOpenRouterAudioChat(env, data, mime, language, hint, diag)) ||
+    (await tryOpenRouterTranscribe(env, data, mime, language, hint, diag)) ||
     (await tryGroqWhisper(env, bytes, mime, language, hint, diag)) ||
     (await tryGeminiAudio(env, data, mime, language, hint, diag));
   if (!result) {
