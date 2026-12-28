@@ -4724,3 +4724,35 @@ body.tech-ev-child #ev-camera-panel.ev-camera-fullscreen{inset:0!important;top:0
 .ev-approved-model-picker select{width:100%;box-sizing:border-box;background:rgba(0,26,44,.92);color:#eaffff;border:1px solid rgba(56,253,255,.65);border-radius:5px;padding:5px 6px;font:inherit;font-size:11px;cursor:pointer;outline:none}
 .ev-approved-model-picker select:focus{border-color:#54e0ff;box-shadow:0 0 14px rgba(0,220,255,.65)}
 .ev-approved-model-picker option{background:#02141f;color:#eaffff}
+
+/* 1.0.338 (ordem do Davi, foto de referência): cada painel azul
+   da interface exclusiva dele com uma luz azul embaçada ao redor,
+   tipo iluminação com blur vazando do painel pro fundo. Só sombra
+   borrada em camadas (perto forte, longe espalhada e fraca) +
+   brilho interno nas bordas; sem filter no painel inteiro (pesado
+   no notebook de 4 GB) e sem mexer em background (lição das barras
+   da 1.0.297). Preso à tela dele sem juliana-visual e às janelas
+   filhas dele; público e Juliana sem mudança. Layout, pontinhos,
+   tom esverdeado, fundo acinzentado e animações mantidos. */
+body.tech-ev:not(.juliana-visual) .ev-panel,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-panel,
+body.tech-ev:not(.juliana-visual) .ev-approved-panel,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-approved-panel,
+body.tech-ev:not(.juliana-visual) .tech-agent-panel,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .tech-agent-panel,
+body.tech-ev:not(.juliana-visual) .tech-written-panel,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .tech-written-panel,
+body.tech-ev:not(.juliana-visual) .ev-voice-float,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-voice-float,
+body.tech-ev:not(.juliana-visual) .ev-child-status-card,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-child-status-card{
+  box-shadow:0 0 14px rgba(0,190,255,.55),
+    0 0 38px rgba(0,140,255,.42),
+    0 0 84px rgba(0,100,255,.26),
+    0 0 140px rgba(0,80,255,.14),
+    inset 0 0 26px rgba(0,170,255,.20),
+    inset 0 0 64px rgba(0,120,255,.10)}
+body.tech-ev:not(.juliana-visual) .ev-approved-gauge svg,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-approved-gauge svg{
+  filter:drop-shadow(0 0 14px rgba(0,180,255,.65))
+    drop-shadow(0 0 42px rgba(0,120,255,.40))}
