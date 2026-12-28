@@ -1,4 +1,4 @@
-// KorweBot — voz Andrew do Álex gerada no servidor (1.0.349).
+// KorweBot — voz Andrew do Álex gerada no servidor (1.0.355).
 // Ordem do Davi (2026-12-28): o Álex fala com a voz Andrew,
 // da Microsoft, em português brasileiro. Pela voz do navegador
 // ela sairia com sotaque estrangeiro (o navegador ignora o
@@ -352,21 +352,10 @@ export async function handler(req) {
       error: "texto vazio" }),
       { status: 400, headers: { "Content-Type": "application/json" } });
   const rate = Math.max(0.5, Math.min(2, Number(body.rate) || 1.3));
-  // 1.0.351: catálogo Microsoft fechado (conferido no serviço),
-  // para o seletor funcionar em qualquer navegador. Sem voz
-  // pedida, continua o Andrew do Álex em português brasileiro.
-  const VOICES = [
-    "pt-BR-FranciscaNeural","en-US-AvaMultilingualNeural",
-    "en-US-EmmaMultilingualNeural","en-IE-EmilyNeural",
-    "ga-IE-OrlaNeural","en-US-JennyNeural","en-AU-NatashaNeural",
-    "de-DE-TanjaNeural","en-GB-HollieNeural",
-    "en-US-AndrewMultilingualNeural","en-US-BrianMultilingualNeural",
-    "en-AU-WilliamMultilingualNeural","en-GB-OliverNeural",
-    "en-IE-ConnorNeural","en-US-ChristopherNeural",
-    "en-US-EricNeural","en-US-RogerNeural","en-US-SteffanNeural",
-    "pt-PT-DuarteNeural","pt-BR-AntonioNeural"];
-  const voiceName = VOICES.includes(String(body.voice || ""))
-    ? String(body.voice) : "en-US-AndrewMultilingualNeural";
+  // 1.0.355 (ordem do Davi): o site voltou como estava na
+  // 1.0.331 e a única adição é o Álex com o Andrew — esta
+  // rota gera só o Andrew, em português brasileiro.
+  const voiceName = "en-US-AndrewMultilingualNeural";
   try {
     const audio = await edgeTts(text, (rate - 1) * 100, voiceName);
     return new Response(audio, {

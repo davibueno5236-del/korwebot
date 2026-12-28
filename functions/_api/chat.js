@@ -44,26 +44,24 @@ function extractWebUrls(text) {
 
 // Monta o contexto web (ou "" se não precisa). Nunca lança: falha de
 // busca vira aviso honesto no prompt e o chat segue sem quebrar.
-async function buildWebContext(lastUserText, brief) {
+async function buildWebContext(lastUserText) {
   const text = String(lastUserText || "");
   const urls = extractWebUrls(text);
   const wantsCurrent = WEB_CURRENT_RE.test(text);
   if (!urls.length && !wantsCurrent) return { context: "", sources: [] };
   const started = Date.now();
-  // 1.0.354: na voz breve a busca não pode segurar a resposta
-  // por 11s antes do modelo — orçamento curto, falha vira aviso.
-  const budget = brief ? 4000 : 11000;
+  const budget = 11000;
   const pages = [];
   const failures = [];
   try {
     let targets = urls.map((url) => ({ url, title: "" }));
     if (!targets.length) {
       const query = text.replace(WEB_URL_RE, " ").replace(/\s+/g, " ").trim().slice(0, 200);
-      const results = await searchPublicWeb(query, { timeoutMs: brief ? 2500 : 5500 });
+      const results = await searchPublicWeb(query, { timeoutMs: 5500 });
       targets = results.slice(0, 2);
       if (!targets.length) failures.push("a busca pública não retornou resultados agora");
     }
-    const perPage = brief ? 3000 : (targets.length > 1 ? 4500 : 7000);
+    const perPage = targets.length > 1 ? 4500 : 7000;
     const settled = await Promise.allSettled(targets.map((t) =>
       fetchPublicPage(t.url, { timeoutMs: Math.min(perPage, Math.max(1200, budget - (Date.now() - started))), maxTextChars: 5000, maxLinks: 0 })));
     settled.forEach((r, i) => {
@@ -222,12 +220,12 @@ export async function handler(req) {
   const siteKb = systemRaw.includes("CONHECIMENTO COMPLETO DO KORWEBOT") ? ""
     : buildSiteKnowledge(messages[messages.length - 1].content, {
         owner: body?.ownerSiteKnowledge === true,
-        cap: briefVoice ? 3500 : 10000,
+        cap: briefVoice ? 7000 : 10000,
       });
   const system = (systemRaw + " " + siteKb).trim();
   // Internet no chat: link na mensagem ou pedido de informação atual
   // lê página pública/busca agora (falha não quebra o chat).
-  const web = body?.noWeb ? { context: "", sources: [] } : await buildWebContext(messages[messages.length - 1].content, briefVoice).catch(() => ({ context: "", sources: [] }));
+  const web = body?.noWeb ? { context: "", sources: [] } : await buildWebContext(messages[messages.length - 1].content).catch(() => ({ context: "", sources: [] }));
   const webRule = web.context;
 
   const fileRule = " CRIAÇÃO DE ARQUIVOS: quando a pessoa pedir um arquivo para baixar/salvar (txt, md, csv, html, código etc.), responda com o conteúdo completo dentro de um bloco ```file:nome.ext e o app transforma em arquivo baixável e salva na Biblioteca de Arquivos. Para vários arquivos ou um ZIP, use um bloco ```zip:nome.zip com cada arquivo separado por uma linha '--- file:caminho/nome.ext'. Use nomes simples sem espaços. Fora do bloco, explique brevemente. Nunca crie arquivos de imagem ou áudio.";
@@ -243,21 +241,8 @@ export async function handler(req) {
   // gratuitos do servidor antes de mostrar qualquer erro à pessoa.
   // Antes, o reserva só valia para Plus/404 — os demais ouviam
   // "desculpe, estou com problema" por qualquer falha passageira.
-  // 1.0.353 (bug do Davi): áudio em WebM chegava ao modelo e
-  // ele respondia "arquivo de áudio em formato não suportado",
-  // demorando na cadeia. Só formatos que o modelo aceita
-  // (WAV/MP3/OGG/AAC) seguem como áudio; o resto é retirado e
-  // a transcrição em texto responde pelo caminho rápido.
-  const SUPPORTED_AUDIO = ["audio/wav", "audio/x-wav", "audio/mpeg", "audio/mp3", "audio/ogg", "audio/aac"];
-  for (const m of messages) {
-    m.atts = (m.atts || []).filter((a) =>
-      !String(a.mime || "").startsWith("audio/") || SUPPORTED_AUDIO.includes(a.mime));
-  }
   const hasBinaryAtt = messages.some((m) => (m.atts || []).some((a) => !String(a.mime || "").startsWith("audio/")));
   const hasAudioAtt = messages.some((m) => (m.atts || []).some((a) => String(a.mime || "").startsWith("audio/")));
-  const badAudioReply = (reply) =>
-    /formato (de áudio |do áudio )?não suportado|arquivo de áudio|não consigo (ouvir|processar|analisar|ler) (o |esse |este )?áudio|unsupported (audio|format)/i
-      .test(String(reply || ""));
   // 1.0.316 (bug do Davi, 28/12 00:30): ela dizia "não consegui
   // responder agora" para TUDO. Causa ao vivo: a cadeia tinha só 3
   // modelos únicos (OpenRouter Free, Nemotron, Gemini 3.5 Flash-Lite)
@@ -301,18 +286,12 @@ export async function handler(req) {
     ? " DOIS JEITOS DE ENTENDER JUNTOS: você recebeu a fala da pessoa transcrita em texto E o áudio original dela, com o timbre, o tom e a ênfase da voz. Use os dois juntos: o texto manda nas palavras e o áudio manda no tom, na emoção e na ênfase; ignore música, ruído, sons do ambiente e qualquer outra voz que apareça no áudio, e nunca responda a sons que não estejam na transcrição nem invente assunto a partir do áudio. Se a transcrição divergir do áudio, siga a transcrição, que manda no conteúdo. Responda ao que a pessoa quis dizer, sem comentar a transcrição nem o áudio."
     : "";
   const updateSiteRule = " REGRA ATUALIZAÇÃO DO SITE: nesta conversa você NÃO atualiza o site nem manda pedido para a Muse, e nunca diga que mandou, que vai mandar ou que avisará quando ficar pronto. Se a pessoa pedir mudança/atualização no site, responda só isto, em português: chefe, fala ativar Muse e depois o que quer mudar, que o sistema manda de verdade para a fila.";
-  // 1.0.354 (demora relatada pelo Davi): na voz breve o prompt
-  // ia gigante (sistema do cliente + conhecimento 7000 + regras
-  // longas duplicadas) e cada modelo gastava segundos só lendo.
-  // Agora: conhecimento 3500 e regras curtas, sem duplicar o que
-  // o cliente já manda (identidade/idioma/estilo).
-  const briefRules = " Responda SEMPRE em português brasileiro, sem palavras em inglês. Só chame a pessoa pelo nome indicado nas instruções; sem nome indicado, nenhum nome. Você é uma IA, nunca finja ser humana. Breve e direto, no máximo 3 frases curtas, começando pela resposta, sem markdown, links ou lista falada.";
   const sysBase = briefVoice
     ? ((system || `Você é o KorweBot, assistente pessoal de IA. Responda no idioma ${language}, breve e direto, no máximo 3 frases curtas, começando pela resposta.`)
-      + briefRules + dualHearingRule + updateSiteRule + (hasBinaryAtt ? attachmentRule : "") + webRule)
+      + languageRule + identityRule + voiceStyle + dualHearingRule + updateSiteRule + (hasBinaryAtt ? attachmentRule : "") + webRule)
     : ((system || `Você é o KorweBot, um assistente pessoal de IA. Responda no idioma ${language}, de forma útil e clara, usando Markdown quando ajudar. O KorweBot não cria imagens nem áudios; se pedirem, explique isso com gentileza.`)
       + languageRule + identityRule + humanStyle + dualHearingRule + updateSiteRule + memoryRule + attachmentRule + fileRule + webRule);
-  const maxTokens = briefVoice ? 160 : body?.brief ? 512 : 2048;
+  const maxTokens = briefVoice ? 192 : body?.brief ? 512 : 2048;
   const diag = [];
   const noteDiag = (m, why) => { diag.push(m + ":" + why); console.warn("korwebot chat fallback", m, why); };
 
@@ -343,14 +322,14 @@ export async function handler(req) {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${providerKey}` },
         body: JSON.stringify({ model: upstreamModel, messages: oaMessages, max_tokens: maxTokens, stream: !!stream, ...(isGroq && briefVoice ? { reasoning_effort: "low" } : {}) }),
-        signal: AbortSignal.timeout(briefVoice ? 4500 : stream ? 20000 : 18000),
+        signal: AbortSignal.timeout(briefVoice ? 9000 : stream ? 20000 : 18000),
       });
     } catch (e) { noteDiag(spec, e && e.name ? e.name : "rede"); return null; }
     if (!up.ok || !up.body) { noteDiag(spec, "http-" + up.status); try { await up.text(); } catch {} return null; }
     if (stream) return { streamBody: up.body, kind: "openai" };
     const data = await up.json().catch(() => null);
     const reply = String(data?.choices?.[0]?.message?.content || "").trim();
-    if (!reply || badAudioReply(reply)) { noteDiag(spec, "vazio-ou-formato"); return null; }
+    if (!reply) { noteDiag(spec, "vazio"); return null; }
     return { reply };
   }
 
@@ -370,44 +349,35 @@ export async function handler(req) {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(briefVoice ? 4500 : stream ? 20000 : 18000),
+        signal: AbortSignal.timeout(briefVoice ? 9000 : stream ? 20000 : 18000),
       });
     } catch (e) { noteDiag(spec, e && e.name ? e.name : "rede"); return null; }
     if (!up.ok || !up.body) { noteDiag(spec, "http-" + up.status); try { await up.text(); } catch {} return null; }
     if (stream) return { streamBody: up.body, kind: "gemini" };
     const data = await up.json().catch(() => null);
     const reply = (data?.candidates?.[0]?.content?.parts || []).map((x) => x?.text || "").join("").trim();
-    if (!reply || badAudioReply(reply)) { noteDiag(spec, "vazio-ou-formato"); return null; }
+    if (!reply) { noteDiag(spec, "vazio"); return null; }
     return { reply };
   }
 
   // Workers AI (Cloudflare): reserva que não depende de chave nem
   // de cota de terceiros. Sem streaming próprio: devolve o texto
   // pronto e o caminho stream emite como um pedaço só.
-  async function tryCloudflareText(spec, stream) {
+  async function tryCloudflareText(spec) {
     const ai = env && env.AI;
     if (!ai || typeof ai.run !== "function") { noteDiag(spec, "sem-binding"); return null; }
     if (hasBinaryAtt) { noteDiag(spec, "anexo-binario"); return null; }
     const cfMessages = [{ role: "system", content: sysBase }, ...messages.map((m) => ({
       role: m.role === "model" ? "assistant" : "user", content: m.content || "",
     }))];
-    // 1.0.354: na voz breve, UM modelo rápido só (antes eram 3
-    // em fila, até 12s cada = 36s de espera antes da reserva) e
-    // com streaming de verdade: a primeira palavra sai enquanto
-    // gera, em vez de esperar a resposta inteira para falar.
-    const cfModels = briefVoice
-      ? ["@cf/meta/llama-3.1-8b-instruct-fp8-fast"]
-      : ["@cf/meta/llama-3.1-8b-instruct-fp8-fast", "@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"];
-    for (const cfModel of cfModels) {
+    for (const cfModel of ["@cf/meta/llama-3.1-8b-instruct-fp8-fast", "@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"]) {
       try {
         const out = await Promise.race([
-          ai.run(cfModel, { messages: cfMessages, max_tokens: maxTokens, stream: !!stream }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("tempo-esgotado")), briefVoice ? 6000 : 12000)),
+          ai.run(cfModel, { messages: cfMessages, max_tokens: maxTokens }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("tempo-esgotado")), briefVoice ? 12000 : 20000)),
         ]);
-        if (stream && out && typeof out.getReader === "function")
-          return { streamBody: out, kind: "cloudflare" };
         const reply = String(out?.response || out?.result?.response || "").trim();
-        if (reply && !badAudioReply(reply)) return { reply };
+        if (reply) return { reply };
         noteDiag(spec, "vazio");
       } catch (e) { noteDiag(spec, String(e?.message || e?.name || "erro").slice(0, 40)); }
     }
@@ -415,7 +385,7 @@ export async function handler(req) {
   }
 
   const tryModel = (spec, stream) =>
-    spec.startsWith("cloudflare:") ? tryCloudflareText(spec, stream)
+    spec.startsWith("cloudflare:") ? tryCloudflareText(spec)
     : (spec.startsWith("groq:") || spec.startsWith("openrouter:"))
       ? tryOpenAiCompat(spec, stream) : tryGemini(spec, stream);
 
@@ -450,9 +420,7 @@ export async function handler(req) {
               const j = JSON.parse(data);
               const delta = r.kind === "gemini"
                 ? (j?.candidates?.[0]?.content?.parts || []).map((x) => x?.text || "").join("")
-                : r.kind === "cloudflare"
-                  ? (j?.response || j?.choices?.[0]?.delta?.content || "")
-                  : (j?.choices?.[0]?.delta?.content || "");
+                : (j?.choices?.[0]?.delta?.content || "");
               if (delta) { sentAny = true; controller.enqueue(enc.encode(`data: ${JSON.stringify({ delta })}\n\n`)); }
             } catch {}
           }

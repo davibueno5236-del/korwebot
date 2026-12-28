@@ -446,23 +446,6 @@
       settings.ownerWakeNameVersion = Math.max(lWakeVer, rWakeVer);
       if (wakeWin.wakeName) settings.wakeName = wakeWin.wakeName;
     }
-    // 1.0.351: a escolha de voz/IA mais recente manda na
-    // sincronização, mesmo se o bloco de configurações do outro
-    // lado tiver timestamp maior — sem isso, escolher uma voz
-    // Microsoft ou ativar o Álex podia ser revertido pela nuvem
-    // e parecia que a escolha não funcionava.
-    var lVoiceAt = Number((L.settings || {}).voiceChoiceAt) || 0;
-    var rVoiceAt = Number((R.settings || {}).voiceChoiceAt) || 0;
-    if (lVoiceAt !== rVoiceAt) {
-      var voiceWin = lVoiceAt > rVoiceAt ? (L.settings || {}) : (R.settings || {});
-      ["aiPersona","voiceSource","browserVoiceURI","browserVoiceName",
-       "browserVoiceLang","browserVoiceManual","browserVoiceChosenNow",
-       "microsoftVoice","activeVoiceId","quintaTrainedVoice"]
-        .forEach(function (k) {
-          if (k in voiceWin) settings[k] = clone(voiceWin[k]);
-        });
-      settings.voiceChoiceAt = Math.max(lVoiceAt, rVoiceAt);
-    }
     // Sistema de vozes removido (1.0.183): limpa escolha antiga
     // vinda da nuvem para ninguém ficar preso nela.
     delete settings.mordomoVoice;
