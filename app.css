@@ -4784,3 +4784,48 @@ body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .hud-panel{
 body.tech-ev:not(.juliana-visual) .ev-approved-model-picker select:focus,
 body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-approved-model-picker select:focus{
   border-color:#54ffff;box-shadow:0 0 14px rgba(0,255,243,.65)}
+
+/* 1.0.349 (ordem do Davi): tudo que tiver azul, aumentar mais
+   o toque esverdeado — mais verde que o toque da 1.0.339
+   (matiz deslocado de -11 para cerca de -24 graus: ciano
+   puxando para verde-menta). Vale na luz embaçada dos painéis,
+   nas bordas, no brilho dos medidores, na iluminação de fundo
+   e no foco do seletor de modelo. Só cor; layout, pontinhos,
+   fundo acinzentado e animações mantidos, sem mexer em
+   background-size/repeat/position (lição das barras da
+   1.0.297). Preso à tela dele sem juliana-visual e às janelas
+   filhas dele; público e Juliana sem mudança. */
+body.tech-ev:not(.juliana-visual) .ev-panel,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-panel,
+body.tech-ev:not(.juliana-visual) .ev-approved-panel,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-approved-panel,
+body.tech-ev:not(.juliana-visual) .tech-agent-panel,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .tech-agent-panel,
+body.tech-ev:not(.juliana-visual) .tech-written-panel,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .tech-written-panel,
+body.tech-ev:not(.juliana-visual) .ev-voice-float,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-voice-float,
+body.tech-ev:not(.juliana-visual) .ev-child-status-card,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-child-status-card,
+body.tech-ev:not(.juliana-visual) .hud-panel,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .hud-panel{
+  border-color:rgba(0,255,190,.60);
+  box-shadow:0 0 14px rgba(0,255,196,.55),
+    0 0 38px rgba(0,255,170,.42),
+    0 0 84px rgba(0,240,150,.28),
+    0 0 140px rgba(0,220,140,.16),
+    inset 0 0 26px rgba(0,255,190,.20),
+    inset 0 0 64px rgba(0,240,160,.10)}
+body.tech-ev:not(.juliana-visual) .ev-approved-gauge svg,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-approved-gauge svg{
+  filter:drop-shadow(0 0 14px rgba(0,255,196,.65))
+    drop-shadow(0 0 42px rgba(0,240,160,.42))}
+body.tech-ev:not(.juliana-visual).tech-ev .ev-shell,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual).tech-ev .ev-shell{
+  background:radial-gradient(circle at 50% 38%,rgba(0,255,180,.18),transparent 42%),
+  linear-gradient(rgba(0,255,200,.055) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(0,255,200,.055) 1px,transparent 1px),#010d0a;
+  background-size:auto,30px 30px,30px 30px}
+body.tech-ev:not(.juliana-visual) .ev-approved-model-picker select:focus,
+body.tech-ev-child.ev-child-authorized:not(.juliana-visual) .ev-approved-model-picker select:focus{
+  border-color:#54ffc8;box-shadow:0 0 14px rgba(0,255,200,.65)}
