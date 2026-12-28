@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#090510">
 <link rel="icon" type="image/png" href="assets/logo_mark.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="app.css?v=1.0.310">
+<link rel="stylesheet" href="app.css?v=1.0.311">
 <link rel="canonical" href="https://korwebot.pages.dev/app.html">
 </head>
 <body>
@@ -161,8 +161,8 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
       <div class="tech-line" id="tech-system">Sistema KorweBot</div>
       <div class="tech-line" id="tech-model"></div>
       <div class="tech-model-picker">
-        <label for="tech-model-select">MODELO DE IA</label>
-        <select id="tech-model-select" aria-label="Modelo de IA" title="Modelo de IA"></select>
+        <label for="tech-model-select">MODELO SEM API</label>
+        <select id="tech-model-select" aria-label="Modelo sem API" title="Modelo sem API"></select>
         <input id="tech-model-name" type="text" aria-label="Nome do modelo do provedor" title="Nome do modelo do provedor" hidden>
       </div>
       <div class="tech-line" id="tech-counts"></div>
@@ -635,8 +635,8 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
 <section class="ev-panel ev-system" id="ev-system-panel">
         <div class="ev-panel-head"><span class="ev-tabs"><button type="button" class="ev-tab on" aria-pressed="true">sistema</button><button type="button" class="ev-tab" aria-pressed="false">modelo</button></span><button class="ev-mini" type="button" data-ev-window="ev-sistema" aria-label="Abrir sistema em janela separada">⧉</button></div>
         <div class="ev-system-lines" id="ev-system-lines"></div>
-        <label class="ev-model-label" for="ev-model-select">MODELO DE IA</label>
-        <select id="ev-model-select" aria-label="Modelo de IA"></select>
+        <label class="ev-model-label" for="ev-model-select">MODELO SEM API</label>
+        <select id="ev-model-select" aria-label="Modelo sem API"></select>
         <input id="ev-model-name" type="text" aria-label="Nome do modelo do provedor" hidden>
       </section>
       <section class="ev-panel ev-info" id="ev-info-panel">
@@ -920,7 +920,7 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
         </div>
         <form class="input-row" id="composer-form">
           <textarea id="composer-input" rows="1" placeholder="Mensagem para o KorweBot…" aria-label="Mensagem para o KorweBot"></textarea>
-          <select id="server-model" class="server-model" aria-label="Modelo gratuito do servidor" title="Modelo gratuito do servidor"></select>
+          <select id="server-model" class="server-model" aria-label="Modelo sem API" title="Modelo sem API"></select>
           <button class="icon-btn mic-btn" id="dictate-btn" type="button" title="Ditar por voz" aria-label="Ditar por voz">●</button>
           <button class="send" id="send-btn" type="submit" aria-label="Enviar">→</button>
           <button class="send stop" id="stop-btn" type="button" aria-label="Interromper" hidden>■</button>
@@ -949,7 +949,7 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
 <script src="no-visit.js" defer></script>
 <script src="feedback.js" defer></script>
 <script src="cloud.js?v=1.0.265" defer></script>
-<script src="webapp.js?v=1.0.310" defer></script>
+<script src="webapp.js?v=1.0.311" defer></script>
 <script src="app-installed.js" defer></script>
 <script src="rating.js" defer></script>
 <script src="familia-davi.js?v=1.0.265" defer></script>

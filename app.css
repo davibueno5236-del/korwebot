@@ -4705,3 +4705,10 @@ body.tech-ev-child #ev-camera-panel.ev-camera-fullscreen{inset:0!important;top:0
 /* 1.0.301: desenho-guia do cadastro do rosto visível na hora do
    clique, mesmo antes da imagem da câmera aparecer. */
 .ev-camera-stage{min-height:220px;background:#00101f;border-radius:8px}
+
+/* 1.0.311: seletor visível do modelo sem API no painel CONTA dele */
+.ev-approved-model-picker{display:block;width:calc(100% - 20px);margin:2px 0 6px;text-align:left}
+.ev-approved-model-picker span{display:block;font-size:9px;font-weight:800;letter-spacing:2px;color:#7fedef;margin-bottom:3px}
+.ev-approved-model-picker select{width:100%;box-sizing:border-box;background:rgba(0,26,44,.92);color:#eaffff;border:1px solid rgba(56,253,255,.65);border-radius:5px;padding:5px 6px;font:inherit;font-size:11px;cursor:pointer;outline:none}
+.ev-approved-model-picker select:focus{border-color:#54e0ff;box-shadow:0 0 14px rgba(0,220,255,.65)}
+.ev-approved-model-picker option{background:#02141f;color:#eaffff}

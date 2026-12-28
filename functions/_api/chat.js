@@ -155,13 +155,14 @@ export async function handler(req) {
   // variáveis da Vercel — ela não existe hoje (1.0.58), então
   // nenhum modelo GPT entra no seletor do servidor. Com chave
   // própria, o ChatGPT continua disponível no modo chaves próprias.
-  const SERVER_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash-lite", "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b", "openrouter:openrouter/free", "openrouter:google/gemma-4-31b-it:free", "openrouter:nvidia/nemotron-3.5-lightning:free"];
-  const defaultModel = SERVER_MODELS.includes(String(env.GEMINI_MODEL || "").trim())
-    ? String(env.GEMINI_MODEL).trim() : "gemini-3.5-flash-lite";
+  const SERVER_MODELS = ["openrouter:openrouter/free", "openrouter:nvidia/nemotron-3.5-lightning:free", "gemini-3.5-flash-lite", "openrouter:google/gemma-4-31b-it:free", "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash-lite"];
+  // 1.0.311: padrão sem API é OpenRouter Free (Gemini Flash deu erro
+  // para o Davi); variável antiga GEMINI_MODEL não volta a mandar.
+  const defaultModel = "openrouter:openrouter/free";
   // Conversa prioritária Plus (1.0.43): se o modelo principal bater
   // cota/limite (429/quota), aparelhos Plus/Mega Plus tentam este
   // modelo reserva antes de desistir. Gratuitos recebem o aviso atual.
-  const fallbackModel = String(env.GEMINI_FALLBACK_MODEL || "gemini-2.5-flash-lite").trim();
+  const fallbackModel = "openrouter:nvidia/nemotron-3.5-lightning:free";
 
   let body;
   try {
@@ -240,8 +241,8 @@ export async function handler(req) {
   const hasBinaryAtt = messages.some((m) => (m.atts || []).length);
   const hasAudioAtt = messages.some((m) => (m.atts || []).some((a) => String(a.mime || "").startsWith("audio/")));
   const attempts = [];
-  for (const cand of [model, "gemini-3.5-flash-lite", "gemini-2.5-flash-lite",
-      "groq:openai/gpt-oss-20b", "openrouter:openrouter/free", "gemini-3.6-flash"]) {
+  for (const cand of [model, "openrouter:openrouter/free",
+      "openrouter:nvidia/nemotron-3.5-lightning:free", "gemini-3.5-flash-lite"]) {
     // Áudio só vai para modelo que ouve áudio (Gemini); texto-only
     // responderia sem ter ouvido nada.
     if (hasAudioAtt && (cand.startsWith("groq:") || cand.startsWith("openrouter:"))) continue;
