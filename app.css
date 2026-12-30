@@ -3572,7 +3572,7 @@ body.ev-anim-paused #ev-foto .ev-foto-ruler{animation-play-state:paused!importan
 .ev-approved-mainright{grid-column:4;grid-row:2/4;display:grid;gap:8px;
   grid-template-rows:1fr 1.04fr;min-height:0}
 .ev-approved-farright{grid-column:5;grid-row:1/5;display:grid;gap:8px;
-  grid-template-rows:1.85fr .84fr 1.08fr;min-height:0}
+  grid-template-rows:1.55fr .84fr 1fr auto;min-height:0}
 .ev-approved-bottom{grid-column:2/5;grid-row:4;display:grid;gap:8px;
   grid-template-columns:16.3fr 32.4fr 16.8fr;min-height:0}
 .ev-approved-panel{position:relative;overflow:hidden;min-height:0;min-width:0;
@@ -4745,3 +4745,26 @@ body:not(.tech) .input-row textarea{min-height:38px;padding:.45rem .75rem}
 body:not(.tech) .send{width:38px;height:38px}
 body:not(.tech) .server-model{height:38px}
 body:not(.tech) .composer-note{font-size:.65rem;line-height:1.15}
+
+/* 1.0.370: painéis de código animado no Modo Tecnologia do Davi */
+.ev-code-panel{display:flex;flex-direction:column}
+.ev-code-panel .ev-code-tag{font-style:normal;font-size:.82em;letter-spacing:.08em;
+  color:#7fd8f2;text-transform:none;white-space:nowrap}
+.ev-code-pre{flex:1;min-height:0;margin:0;padding:4px 10px 8px;overflow:hidden;
+  font-family:ui-monospace,Consolas,"Courier New",monospace;
+  font-size:clamp(9px,.68vw,12.5px);line-height:1.38;white-space:pre;
+  color:#8ff1ff;text-shadow:0 0 8px rgba(56,214,255,.4)}
+.ev-code-panel.c2 .ev-code-pre{color:#9dffc8;text-shadow:0 0 8px rgba(60,255,160,.35)}
+.ev-code-panel.c3 .ev-code-pre{color:#ffe29d;text-shadow:0 0 8px rgba(255,200,80,.35)}
+.ev-code-panel.c4 .ev-code-pre{color:#d3b8ff;text-shadow:0 0 8px rgba(170,120,255,.4)}
+.ev-code-mini .ev-code-pre{font-size:clamp(8px,.58vw,11px)}
+.ev-code-cursor{position:absolute;left:10px;bottom:6px;width:8px;height:14px;
+  background:#8ff1ff;box-shadow:0 0 10px rgba(56,214,255,.9);
+  animation:evCodeBlink .8s steps(1) infinite}
+@keyframes evCodeBlink{0%,55%{opacity:1}56%,100%{opacity:0}}
+.ev-code-model{position:relative;z-index:2;display:flex;align-items:center;gap:8px;
+  padding:6px 10px;border:1px solid rgba(110,225,255,.48);border-radius:7px;
+  background:rgba(1,10,24,.92);color:#aef4ff;font-size:.78em;letter-spacing:.12em}
+.ev-code-model select{flex:1;min-width:0;background:rgba(3,26,50,.9);color:#e8fbff;
+  border:1px solid rgba(110,225,255,.5);border-radius:5px;padding:3px 6px;font:inherit}
+@media (prefers-reduced-motion:reduce){.ev-code-cursor{animation:none}}

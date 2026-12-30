@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.369", WEB_VERSION_CODE = 370;
+  var WEB_VERSION = "1.0.370", WEB_VERSION_CODE = 371;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -7257,46 +7257,84 @@
   function evFotoPanelHead(icon,title){
     return '<div class="ev-approved-panel-head"><span aria-hidden="true">'+icon+'</span><strong>'+esc(title)+'</strong><i aria-hidden="true"></i></div>';
   }
+
+  // 1.0.370 (ordem do Davi): painéis do Modo Tecnologia dele viram
+  // painéis de CÓDIGO escrevendo sozinho, rápido e alternando de
+  // arquivo. Ficam só os essenciais não-código: orbe central (bola),
+  // música, links, agendamentos/próximo compromisso (alertas reais),
+  // arquivos (biblioteca) e onda do microfone; conversa ao vivo,
+  // voz/velocidade, configurações, funções e câmera seguem nos
+  // atalhos/barra de texto, intocados. O código é animação rotulada
+  // ("código do sistema · animado"), sem fingir dado real.
+  var EV_CODE_SNIPPETS=[
+    {f:"nucleo.js",c:["const nucleo = iniciarKorweBot({","  voz: 'quinta-feira',","  escuta: 'espaco-e-enter',","  paineis: 'codigo-animado'","});","","nucleo.aoOuvir((comando) => {","  const intencao = interpretar(comando);","  if (intencao.poder) ativar(intencao);","  else responder(comando);","});","","export default nucleo;"]},
+    {f:"sistema.py",c:["class Assistente:","    def __init__(self, nome):","        self.nome = nome","        self.memoria = Memoria()","","    def ouvir(self, audio):","        texto = transcrever(audio)","        return self.pensar(texto)","","    def pensar(self, texto):","        contexto = self.memoria.buscar(texto)","        return gerar_resposta(contexto)"]},
+    {f:"paineis.css",c:[".painel-codigo {","  border: 1px solid rgba(110,225,255,.48);","  background: linear-gradient(160deg,","    rgba(4,30,58,.88), rgba(1,10,24,.92));","  box-shadow: inset 0 0 24px rgba(0,140,255,.13);","}","",".painel-codigo pre {","  font-family: monospace;","  color: #8ff1ff;","  text-shadow: 0 0 8px rgba(56,214,255,.45);","}"]},
+    {f:"rede.sh",c:["#!/bin/bash","# verificando rotas do sistema","for servico in voz memoria musica; do","  echo \"checando $servico...\"","  curl -s -o /dev/null \"$API/$servico\"","done","","echo \"todas as rotas responderam\"","# proxima verificacao em 60s","sleep 60 && ./rede.sh"]},
+    {f:"memoria.sql",c:["SELECT assunto, criado_em","FROM meu_dia","WHERE dono = :usuario","  AND criado_em > date('now','-21 days')","ORDER BY criado_em DESC","LIMIT 160;","","-- agendamentos de hoje","SELECT titulo, horario","FROM agenda","WHERE date(horario) = date('now');"]},
+    {f:"voz.rs",c:["fn sintetizar(texto: &str) -> Audio {","    let fonemas = analisar(texto);","    let prosodia = ritmo(&fonemas);","    let onda = gerar_onda(prosodia);","    normalizar(onda)","}","","fn main() {","    let audio = sintetizar(\"Disponha, chefe.\");","    tocar(audio);","}"]},
+    {f:"musica.go",c:["package main","","func tocarMusica(nome string) {","    faixa := biblioteca.buscar(nome)","    if faixa == nil {","        avisar(\"musica nao encontrada\")","        return","    }","    player.tocar(faixa)","    player.abaixarQuandoFalar(true)","}"]},
+    {f:"config.json",c:["{","  \"assistente\": {","    \"nome\": \"Quinta-Feira\",","    \"velocidadeVoz\": 1.30,","    \"conversaAoVivo\": true","  },","  \"paineis\": {","    \"modo\": \"codigo-animado\",","    \"orbeCentral\": true","  }","}"]},
+    {f:"camera.c",c:["int main(void) {","    camera_t *cam = abrir_webcam();","    if (!cam) return ERRO_SEM_CAMERA;","","    while (assistindo) {","        quadro_t *q = capturar(cam);","        analisar_presenca(q);","        liberar(q);","    }","    fechar(cam);","    return 0;","}"]},
+    {f:"links.html",c:["<nav class=\"atalhos\">","  <button data-acao=\"biblioteca\">","    Biblioteca de arquivos","  </button>","  <button data-acao=\"configuracoes\">","    Configuracoes","  </button>","  <button data-acao=\"camera\">","    Camera / webcam","  </button>","</nav>"]},
+    {f:"agenda.ts",c:["interface Compromisso {","  titulo: string;","  horario: Date;","  avisarAntesMin: number;","}","","function proximos(lista: Compromisso[]) {","  const agora = new Date();","  return lista","    .filter(c => c.horario > agora)","    .sort((a, b) => +a.horario - +b.horario);","}"]},
+    {f:"nucleo.java",c:["public class Nucleo {","    private final Memoria memoria;","","    public Nucleo() {","        this.memoria = new Memoria();","    }","","    public String responder(String pergunta) {","        var contexto = memoria.buscar(pergunta);","        return Modelo.gerar(contexto, pergunta);","    }","}"]}
+  ];
+  function evCodePanel(cls){
+    return '<section class="ev-approved-panel ev-code-panel '+(cls||"")+'" data-code-panel aria-label="Painel de código do sistema, animado">'+
+      '<div class="ev-approved-panel-head"><span aria-hidden="true">&lt;/&gt;</span><strong data-code-file>código</strong>'+
+      '<em class="ev-code-tag">código do sistema · animado</em><i aria-hidden="true"></i></div>'+
+      '<pre class="ev-code-pre" data-code-pre aria-hidden="true"></pre>'+
+      '<span class="ev-code-cursor" aria-hidden="true"></span></section>';
+  }
+  var evCodeTimer=null;
+  function evCodeStart(){
+    var foto=$("ev-foto");if(!foto)return;
+    var panels=foto.querySelectorAll("[data-code-panel]");
+    panels.forEach(function(panel,i){
+      if(panel.__codeState)return;
+      panel.__codeState={snippet:(i*3)%EV_CODE_SNIPPETS.length,pos:0,wait:0,
+        speed:3+(i%4)};
+    });
+    if(evCodeTimer)return;
+    evCodeTimer=setInterval(function(){
+      var f=$("ev-foto");
+      if(!f||f.hidden||document.hidden)return;
+      f.querySelectorAll("[data-code-panel]").forEach(function(panel){
+        var st=panel.__codeState;if(!st)return;
+        var pre=panel.querySelector("[data-code-pre]"),
+            file=panel.querySelector("[data-code-file]");
+        if(!pre)return;
+        if(st.wait>0){st.wait--;return;}
+        var snip=EV_CODE_SNIPPETS[st.snippet%EV_CODE_SNIPPETS.length];
+        if(file&&file.textContent!==snip.f)file.textContent=snip.f;
+        var full=snip.c.join("\n");
+        st.pos=Math.min(full.length,st.pos+st.speed);
+        pre.textContent=full.slice(0,st.pos);
+        pre.scrollTop=pre.scrollHeight;
+        if(st.pos>=full.length){
+          st.wait=28;st.pos=0;st.snippet++;
+          pre.textContent="";
+        }
+      });
+    },55);
+  }
   function evFotoBuild(){
     var gauges=$("ev-foto-gauges"),left=$("ev-foto-left"),mid=$("ev-foto-midleft"),
         center=$("ev-foto-center"),main=$("ev-foto-mainright"),far=$("ev-foto-farright"),
         bottom=$("ev-foto-bottom");
     if(!gauges||gauges.children.length)return;
-    gauges.innerHTML=
-      evFotoGauge("hora","AO VIVO","◷")+evFotoGauge("data","DATA","▦")+
-      evFotoGauge("clima","CLIMA","☁")+evFotoGauge("rede","REDE","≋")+
-      evFotoGauge("energia","ENERGIA","ϟ")+evFotoGauge("voz","VOZ","🎙");
-    left.innerHTML=
-      '<section class="ev-approved-panel ev-approved-clock-panel">'+
-        '<div class="ev-approved-clock" aria-label="Relógio">'+
-          '<svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">'+
-          '<circle class="ac-track" cx="100" cy="100" r="91"/>'+
-          '<g class="ag-spin"><circle class="ac-seg" cx="100" cy="100" r="91"/></g>'+
-          '<g class="ag-spin-rev"><circle class="ac-dots" cx="100" cy="100" r="79"/></g>'+
-          '<circle class="ac-face" cx="100" cy="100" r="66"/>'+
-          '<g class="ac-ticks">'+Array.from({length:12},function(_,i){
-            var a=i*30*Math.PI/180;
-            return '<line x1="'+(100+54*Math.cos(a)).toFixed(1)+'" y1="'+(100+54*Math.sin(a)).toFixed(1)+
-              '" x2="'+(100+62*Math.cos(a)).toFixed(1)+'" y2="'+(100+62*Math.sin(a)).toFixed(1)+'"/>';
-          }).join("")+'</g>'+
-          '<line class="ac-hand hour" data-clock-hand="hour" x1="100" y1="100" x2="100" y2="58"/>'+
-          '<line class="ac-hand minute" data-clock-hand="minute" x1="100" y1="100" x2="100" y2="42"/>'+
-          '<line class="ac-hand second" data-clock-hand="second" x1="100" y1="112" x2="100" y2="36"/>'+
-          '<circle class="ac-hub" cx="100" cy="100" r="5"/></svg>'+
-          '<span class="ac-title">HOJE</span><strong data-field="clock-time">--:--</strong>'+
-          '<span data-field="clock-date">carregando</span></div>'+
-        evFotoBars(18,"ev-approved-side-bars")+'</section>'+
+    gauges.innerHTML=evCodePanel("ev-code-mini c1")+evCodePanel("ev-code-mini c2")+
+      evCodePanel("ev-code-mini c3")+evCodePanel("ev-code-mini c4")+
+      evCodePanel("ev-code-mini c2")+evCodePanel("ev-code-mini c1");
+    left.innerHTML=evCodePanel("c1")+
       '<section class="ev-approved-panel ev-approved-list-panel">'+evFotoPanelHead("▦","AGENDAMENTOS")+
         '<div class="ev-approved-list" data-field="schedules"></div>'+
         '<button type="button" class="ev-approved-panel-foot" data-foto-action="settings"><span data-field="schedules-foot">agenda</span><b>›</b></button></section>'+
       '<section class="ev-approved-panel ev-approved-list-panel">'+evFotoPanelHead("▤","ARQUIVOS")+
         '<div class="ev-approved-list" data-field="files"></div>'+
         '<button type="button" class="ev-approved-panel-foot" data-foto-action="library"><span data-field="files-foot">biblioteca</span><b>›</b></button></section>';
-    mid.innerHTML=
-      '<div class="ev-approved-world" aria-hidden="true"><span class="ev-world-chip chip-voice">🎙 VOZ</span>'+
-      '<span class="ev-world-chip chip-music">♪ MÚSICA</span><span class="ev-world-chip chip-chat">✉ CONVERSAS</span>'+
-      '<span class="ev-world-chip chip-links">↗ LINKS</span><i class="ev-world-node n1"></i><i class="ev-world-node n2"></i>'+
-      '<i class="ev-world-node n3"></i><i class="ev-world-node n4"></i></div>'+
+    mid.innerHTML=evCodePanel("c3")+
       '<button type="button" class="ev-approved-next" data-foto-action="settings" title="Próximo agendamento">'+
         '<svg viewBox="0 0 140 140" aria-hidden="true"><circle class="ag-track" cx="70" cy="70" r="62"/>'+
         '<g class="ag-spin"><circle class="ag-seg" cx="70" cy="70" r="62"/></g>'+
@@ -7318,41 +7356,21 @@
           '<button type="button" data-foto-action="music-resume" title="Continuar música" aria-label="Continuar música">▶</button>'+
           '<button type="button" data-foto-action="music-stop" title="Parar música" aria-label="Parar música">⏹</button></div>'+
         evFotoBars(36,"ev-approved-equalizer")+'</section>'+
-      '<section class="ev-approved-panel ev-approved-list-panel ev-approved-conversations">'+evFotoPanelHead("✉","CONVERSAS")+
-        '<div class="ev-approved-list" data-field="conversations"></div>'+
-        '<button type="button" class="ev-approved-panel-foot" data-foto-action="voxcall"><span>Voxcall · família</span><b>›</b></button></section>';
-    far.innerHTML=
-      '<section class="ev-approved-panel ev-approved-weather">'+evFotoPanelHead("☁","CLIMA")+
-        '<div class="ev-approved-weather-hero"><div class="ev-approved-weather-icon" aria-hidden="true"><span>☀</span><b>☁</b></div>'+
-        '<strong data-field="weather-temp">—</strong><span data-field="weather-cond">carregando</span></div>'+
-        '<div class="ev-approved-weather-rows" data-field="weather-rows"></div></section>'+
+      evCodePanel("c2");
+    far.innerHTML=evCodePanel("c4")+
       '<section class="ev-approved-panel ev-approved-list-panel">'+evFotoPanelHead("↗","LINKS")+
         '<div class="ev-approved-list" data-field="links"></div></section>'+
-      '<section class="ev-approved-panel ev-approved-account">'+evFotoPanelHead("◎","CONTA")+
-        '<button type="button" class="ev-approved-avatar" data-foto-action="settings" aria-label="Abrir configurações da conta">'+
-        '<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ag-track" cx="60" cy="60" r="52"/>'+
-        '<g class="ag-spin"><circle class="ag-seg" cx="60" cy="60" r="52"/></g>'+
-        '<g class="ag-spin-rev"><circle class="ag-dots" cx="60" cy="60" r="43"/></g></svg><span>◎</span></button>'+
-        '<strong data-field="account-name">Davi Bueno</strong><span data-field="account-plan">plano</span>'+
-        '<div class="ev-approved-account-rows" data-field="account-rows"></div>'+
-        '<label class="ev-approved-model-picker" for="ev-foto-model-select"><span>MODELO SEM API</span>'+
-        '<select id="ev-foto-model-select" aria-label="Modelo sem API" title="Modelo sem API"></select></label>'+
-        '<button type="button" class="ev-approved-manage" data-foto-action="settings">GERENCIAR</button></section>';
-    bottom.innerHTML=
-      '<section class="ev-approved-panel ev-approved-network">'+evFotoPanelHead("≋","REDE")+
-        '<strong data-field="network-label">verificando</strong><span data-field="network-detail">—</span>'+
-        '<div class="ev-approved-signal" data-field="network-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'+
-        evFotoBars(24,"ev-approved-network-graph")+'</section>'+
+      evCodePanel("c1")+
+      '<label class="ev-approved-model-picker ev-code-model" for="ev-foto-model-select"><span>MODELO SEM API</span>'+
+        '<select id="ev-foto-model-select" aria-label="Modelo sem API" title="Modelo sem API"></select></label>';
+    bottom.innerHTML=evCodePanel("c3")+
       '<section class="ev-approved-panel ev-approved-audio">'+
         '<div class="ev-approved-panel-head"><span aria-hidden="true">🎙</span><strong>VOZ · NÍVEL DE ÁUDIO</strong><i aria-hidden="true"></i></div>'+
         '<div class="ev-approved-audio-stage"><canvas id="ev-wave-canvas" aria-label="Onda de áudio do microfone"></canvas>'+
         evFotoBars(64,"ev-approved-audio-bars")+'<span class="ev-approved-audio-scan" aria-hidden="true"></span></div>'+
         '<div class="ev-approved-audio-scale" aria-hidden="true"><span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span><span>00:25</span><span>00:30</span></div></section>'+
-      '<section class="ev-approved-panel ev-approved-bottom-status">'+
-        '<div class="ev-approved-mini-rings">'+
-          '<button type="button" data-foto-action="library" title="Arquivos"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ag-track" cx="50" cy="50" r="43"/><g class="ag-spin"><circle class="ag-seg" cx="50" cy="50" r="43"/></g></svg><span>▤</span><strong data-field="bottom-files">0</strong><small>ARQUIVOS</small></button>'+
-          '<button type="button" data-foto-action="settings" title="Lembretes"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="ag-track" cx="50" cy="50" r="43"/><g class="ag-spin-rev"><circle class="ag-seg" cx="50" cy="50" r="43"/></g></svg><span>♧</span><strong data-field="bottom-schedules">0</strong><small>LEMBRETES</small></button>'+
-        '</div><div class="ev-approved-status-rows" data-field="status-rows"></div></section>';
+      evCodePanel("c4");
+    evCodeStart();
   }
   function evFotoField(name){
     var foto=$("ev-foto");return foto?foto.querySelector('[data-field="'+name+'"]'):null;
