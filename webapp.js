@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.366", WEB_VERSION_CODE = 367;
+  var WEB_VERSION = "1.0.368", WEB_VERSION_CODE = 369;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -6485,6 +6485,20 @@
     if(m[1]==="1"&&m[2]==="0")return Number(m[3])+1;
     return 100000+Number(m[1])*10000+Number(m[2])*100+Number(m[3]);
   }
+  // 1.0.368 (bug do Davi): ja na versao certa (?v= igual ao
+  // version.json) ainda pedia F5, porque o WEB_VERSION interno
+  // tinha ficado uma versao atras. Versao atual efetiva = maior
+  // entre a interna e a do ?v= da URL; igual = nenhum aviso.
+  function siteUpdateUrlVersion(){
+    try{return new URLSearchParams(location.search).get("v")||"";}catch(e){return "";}
+  }
+  function siteUpdateCurrentCode(){
+    return Math.max(WEB_VERSION_CODE,siteUpdateVersionCodeOf(siteUpdateUrlVersion()));
+  }
+  function siteUpdateCurrentVersion(){
+    return siteUpdateVersionCodeOf(siteUpdateUrlVersion())>WEB_VERSION_CODE
+      ?siteUpdateUrlVersion():WEB_VERSION;
+  }
   function siteUpdateSeenStored(){
     try{return JSON.parse(localStorage.getItem("korwe-site-update-seen")||"{}")||{};}
     catch(e){return {};}
@@ -6500,7 +6514,7 @@
   }
   // Já está rodando esta versão (ou mais nova): marca como avisada
   // para nunca anunciar o que já carregou.
-  siteUpdateMarkAnnounced(WEB_VERSION_CODE);
+  siteUpdateMarkAnnounced(siteUpdateCurrentCode());
   function siteUpdateApi(action,extra){
     var p=profile();
     return cloudIdToken().then(function(idToken){
@@ -6659,7 +6673,7 @@
   }
   function siteUpdateShowReady(version,note){
     // Nunca anunciar recarregar para a versão que já está aberta.
-    if(version&&version===WEB_VERSION)return;
+    if(version&&(version===siteUpdateCurrentVersion()||siteUpdateVersionCodeOf(version)<=siteUpdateCurrentCode()))return;
     var old=document.getElementById("site-update-ready");
     if(old)old.remove();
     var bar=document.createElement("div");
@@ -6703,10 +6717,10 @@
       var code=Number(j.latestVersionCode)||0;
       // Mesmo nome de versão = já está nela, mesmo se algum
       // campo de código divergir (bug da 1.0.321/322).
-      if(j.latestVersion&&j.latestVersion===WEB_VERSION)
-        code=WEB_VERSION_CODE;
+      if(j.latestVersion&&j.latestVersion===siteUpdateCurrentVersion())
+        code=siteUpdateCurrentCode();
       else code=Math.max(code,siteUpdateVersionCodeOf(j.latestVersion));
-      if(code<=WEB_VERSION_CODE){
+      if(code<=siteUpdateCurrentCode()){
         // Já carregou a versão nova: nenhum aviso, e limpa faixa
         // antiga que tenha ficado na tela.
         siteUpdateMarkAnnounced(code);
@@ -6760,7 +6774,7 @@
           if(r.status==="done"){
             var doneCode=siteUpdateVersionCodeOf(r.version);
             // Pedido pronto numa versão que já carregou: silêncio.
-            if(doneCode&&doneCode<=WEB_VERSION_CODE)return;
+            if(doneCode&&doneCode<=siteUpdateCurrentCode())return;
             siteUpdateShowReady(r.version,r.note||"");
             if(!doneCode||doneCode>siteUpdateAnnouncedStored()){
               if(doneCode)siteUpdateMarkAnnounced(doneCode);

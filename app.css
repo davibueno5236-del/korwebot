@@ -4728,3 +4728,20 @@ body.tech-ev-child #ev-camera-panel.ev-camera-fullscreen{inset:0!important;top:0
 /* 1.0.358 conversa por voz contínua (conta do dono) */
 #tech-voicechat-btn{white-space:nowrap;font-weight:700}
 #tech-voicechat-btn.on{background:rgba(255,70,70,.85);color:#fff}
+
+/* 1.0.368 (Davi): sem painel rosa/lilas grande embaixo no modo
+   simples — area de controles transparente, compacta, sem fundo
+   nem borda; conversa ao vivo, voz, velocidade e mensagem visiveis. */
+body:not(.tech) .composer,body.light:not(.tech) .composer{background:transparent!important;border-top:none!important;box-shadow:none!important;padding:2px 12px 4px}
+body:not(.tech) .composer-inner{gap:2px 6px}
+body:not(.tech) .capability-btn,body:not(.tech) .mode{padding:.16rem .55rem;font-size:.8rem}
+body:not(.tech) .attach-row{display:flex;align-items:center;gap:4px;flex-wrap:nowrap}
+.live-voice-controls{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap;font-size:.8rem;white-space:nowrap}
+.live-voice-controls[hidden]{display:none!important}
+.live-voice-controls label{display:inline-flex;align-items:center;gap:4px;margin:0}
+.live-voice-controls select{max-width:118px;padding:2px 4px;font-size:.8rem}
+.live-voice-controls input[type=range]{width:82px;margin:0}
+body:not(.tech) .input-row textarea{min-height:38px;padding:.45rem .75rem}
+body:not(.tech) .send{width:38px;height:38px}
+body:not(.tech) .server-model{height:38px}
+body:not(.tech) .composer-note{font-size:.65rem;line-height:1.15}
