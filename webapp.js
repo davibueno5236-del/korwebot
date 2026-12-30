@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.359", WEB_VERSION_CODE = 360;
+  var WEB_VERSION = "1.0.360", WEB_VERSION_CODE = 361;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -6617,7 +6617,9 @@
     if(ta2)ta2.focus();
   }
   function siteUpdateSyncUi(){
-    if(!isDaviAccount()||childScreen){
+    // 1.0.360: botão flutuante só no Modo Tecnologia (no simples
+    // ele some de verdade; no Modo já existe no rodapé).
+    if(!isDaviAccount()||childScreen||!(typeof techOn==="function"&&techOn())){
       if(siteUpdateBtn)siteUpdateBtn.hidden=true;
       return;
     }
@@ -12719,6 +12721,10 @@
       clapStarting=false,clapDenied=false,clapState=clapNewState(),clapPermChecked=false,
       clapWatchTimer=null,clapLastTick=0,clapRetryAt=0,clapRetryDelay=2000,clapEverGranted=false;
   function clapWanted(){
+    // 1.0.360 (ordem do Davi): "Ouvindo palmas" fora do modo
+    // simples — só Modo Tecnologia (onde palmas já não rodam) e
+    // nunca competindo com a conversa por voz pelo microfone.
+    if(typeof isDaviAccount==="function"&&isDaviAccount())return false;
     var p=profile();
     if(childScreen||!techAllowedHere()||!p||p.settings.listenEnabled===false||
        techManualMicOff||techCallMicOff||
@@ -15914,6 +15920,7 @@
     var delivered359=false;
     techActiveRec=listenOnce(function(heard){
       delivered359=true;techVoiceBusy=true;
+      setTechState("processing","Ouvi: \u201c"+heard+"\u201d — processando…");
       voiceTimeMark("heard");
       if(typeof spaceReleaseClear==="function")spaceReleaseClear();
       techActiveRec=null;
@@ -15982,7 +15989,19 @@
         var next=startVoiceSpeculation(partial,base);
         if(next){if(spec){spec.cancel();specRestarts++;}spec=next;}
       },90);
-    });
+    },(typeof ownerContinuousOn==="function"&&ownerContinuousOn())
+      ?{noHoldSpace:true,serverOnly:true,continuous360:true,
+        onLevel:function(rms,pk,speech){
+          if(gen!==techVoiceGen||delivered359)return;
+          var now=Date.now();
+          if(now-(techTalk._diagAt||0)<350)return;
+          techTalk._diagAt=now;
+          setTechState("listening",speech
+            ?"Ouvindo você… (nível "+Math.round(Math.min(100,pk*100))+"%)"
+            :"Conversa por voz ligada — pode falar (microfone nível "+
+              Math.round(Math.min(100,pk*100))+"%)");
+        }}
+      :undefined);
     if(!techActiveRec){techVoiceBusy=false;setTechState("",(typeof ownerRecOnly==="function"&&ownerRecOnly())?"Aperte espaço para gravar · Enter envia":"Toque na bola para falar");resumeWakeListener();}
   }
   function techGreetThenTalk(){
@@ -19571,7 +19590,8 @@
       if(!speechAt||!blob||blob.size<800){
         voiceDiag("escuta pelo servidor: nenhum som captado");
         if(onState)onState("idle");
-        toast("Não captei som. Confira o microfone escolhido no Windows e toque na bola de novo.");
+        if(!(opts&&opts.continuous360))
+          toast("Não captei som. Confira o microfone escolhido no Windows e toque na bola de novo.");
         return;
       }
       voiceDiag("escuta pelo servidor: enviando o áudio ("+
@@ -19596,7 +19616,7 @@
           voiceDiag("escuta pelo servidor: "+
             (r.silence?"não reconheceu fala clara":("falhou — "+(r.diag||r.error))));
           if(onState)onState("idle");
-          toast(r.silence
+          if(!(opts&&opts.continuous360))toast(r.silence
             ?"Captei som, mas não reconheci fala clara. Fale um pouco mais perto do microfone."
             :"Captei sua voz, mas a transcrição falhou agora. Toque na bola para tentar de novo.");
         }
@@ -19639,6 +19659,7 @@
               if(!speechAt)speechAt=now;
               lastLoudAt=now;
             }
+            if(opts&&opts.onLevel)try{opts.onLevel(rms*gain,pk*gain,!!speechAt);}catch(e){}
             if(speechAt&&now-lastLoudAt>LISTEN_PAUSE_MS)finish(true);
             else if(!speechAt&&opts&&opts.idleMs&&now-startedAt>opts.idleMs)
               finish(true);
@@ -19718,7 +19739,13 @@
     }
     // 1.0.172: se o serviço de voz do navegador falhou há pouco,
     // vai direto para a escuta pelo servidor, sem esperar o erro.
-    if(!SR||srNetworkRecent())return serverListenOnce(onText,onState,opts);
+    // 1.0.360: conversa contínua usa a escuta pelo servidor
+    // (nível real do microfone + transcrição), porque o
+    // reconhecimento do navegador, com palmas/ambiente disputando
+    // o microfone, não entregava nem parcial ("pode falar" eterno
+    // no print do Davi, nível alto). Servidor ouve de verdade.
+    if((opts&&opts.serverOnly)||!SR||srNetworkRecent())
+      return serverListenOnce(onText,onState,opts);
     var done=false,heard="",heardBase="",finalParts=[],spaceReleased=false;
     var rec=null,session=0,sessionAt=0,failures=0,priorityHeld=false;
     var silenceTimer=null,restartTimer=null,idleTimer=null,watchTimer=null;
@@ -20082,10 +20109,12 @@
   function simpleVoiceLoop(){
     if(!ownerContinuousOn()||techOn()||simpleVoiceBusy)return;
     simpleVoiceBusy=true;pauseWakeListener();prewarmVoice();
+    try{stopClapListener();}catch(e){}
     var gen=++techVoiceGen,delivered=false,spec=null,specTimer=null,lastPartial="";
     stopSpeaking();simpleVoiceStatus("🎙 Conversa por voz ligada — pode falar");
     simpleVoiceRec=listenOnce(function(heard){
       delivered=true;simpleVoiceRec=null;
+      simpleVoiceStatus("🎙 Ouvi: \u201c"+heard+"\u201d — processando…");
       if(specTimer)clearTimeout(specTimer);
       if(gen!==techVoiceGen){if(spec)spec.cancel();simpleVoiceBusy=false;return;}
       simpleVoiceStatus("Processando…");
@@ -20118,7 +20147,17 @@
         var next=startVoiceSpeculation(partial,base);
         if(next){if(spec)spec.cancel();spec=next;}
       },90);
-    },{noHoldSpace:true});
+    },{noHoldSpace:true,serverOnly:true,continuous360:true,
+      onLevel:function(rms,pk,speech){
+        if(gen!==techVoiceGen||delivered)return;
+        var now=Date.now();
+        if(now-(simpleVoiceLoop._diagAt||0)<350)return;
+        simpleVoiceLoop._diagAt=now;
+        simpleVoiceStatus(speech
+          ?"🎙 Ouvindo você… (nível "+Math.round(Math.min(100,pk*100))+"%)"
+          :"🎙 Conversa por voz ligada — pode falar (microfone nível "+
+            Math.round(Math.min(100,pk*100))+"%)");
+      }});
     if(!simpleVoiceRec){simpleVoiceBusy=false;simpleVoiceStatus("");}
   }
   // Vigia: conversa aberta nunca fica morta por um retorno cedo
@@ -20135,6 +20174,7 @@
     ownerVoiceChatOn=!!on;
     syncOwnerVoiceChatBtn();
     if(ownerVoiceChatOn){
+      try{stopClapListener();}catch(e){}
       // Abre a conversa: libera microfone manual/digitação, para
       // gravação espaço/Enter se houver e entra na escuta contínua
       // (techTalk -> listenOnce, parciais especulativas, pausa de

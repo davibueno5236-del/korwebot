@@ -97,6 +97,15 @@ function tornarMovel(d){
   });
 }
 function tentar(){
+  // 1.0.360 (ordem do Davi): Voxcall fora do modo simples — só
+  // aparece no Modo Tecnologia. Fora dele o painel é removido
+  // de verdade (não escondido atrás de gesto).
+  var noTech=document.body&&document.body.classList.contains("tech");
+  if(!noTech){
+    var velho=document.getElementById("familia-painel");
+    if(velho)velho.remove();
+    montado=false;return;
+  }
   if(montado)return;
   if(janelaSeparada())return; // família só na janela principal
   if(window.__familiaDavi!==true)return; // só conta verificada do Davi
@@ -120,7 +129,7 @@ function tentar(){
   document.body.appendChild(d);
   tornarMovel(d);
   window.FAMILIA_MODO="davi";
-  var sc=document.createElement("script");sc.src="familia-core.js?v=20261226g";document.body.appendChild(sc);
+  if(!window.__familiaCoreCarregado){window.__familiaCoreCarregado=true;var sc=document.createElement("script");sc.src="familia-core.js?v=20261226g";document.body.appendChild(sc);}
 }
 setInterval(tentar,1500);tentar();
 })();
