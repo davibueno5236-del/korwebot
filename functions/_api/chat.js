@@ -266,8 +266,8 @@ export async function handler(req) {
        "openrouter:nvidia/nemotron-3.5-lightning:free",
        "openrouter:google/gemma-4-31b-it:free"]
     : body?.fastVoice
-      ? ["groq:openai/gpt-oss-20b", "groq:openai/gpt-oss-120b",
-         "cloudflare:llama", model, "gemini-3.5-flash-lite",
+      ? ["cloudflare:llama", "groq:openai/gpt-oss-20b",
+         "groq:openai/gpt-oss-120b", model, "gemini-3.5-flash-lite",
          "gemini-2.5-flash-lite", "groq:qwen/qwen3.8-27b",
          "openrouter:openrouter/free"]
       : [model, "cloudflare:llama",
@@ -327,7 +327,7 @@ export async function handler(req) {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${providerKey}` },
         body: JSON.stringify({ model: upstreamModel, messages: oaMessages, max_tokens: maxTokens, stream: !!stream, ...(isGroq && briefVoice ? { reasoning_effort: "low" } : {}) }),
-        signal: AbortSignal.timeout(briefVoice ? 9000 : stream ? 20000 : 18000),
+        signal: AbortSignal.timeout(body?.fastVoice ? 3000 : briefVoice ? 9000 : stream ? 20000 : 18000),
       });
     } catch (e) { noteDiag(spec, e && e.name ? e.name : "rede"); return null; }
     if (!up.ok || !up.body) { noteDiag(spec, "http-" + up.status); try { await up.text(); } catch {} return null; }

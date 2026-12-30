@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.361", WEB_VERSION_CODE = 362;
+  var WEB_VERSION = "1.0.362", WEB_VERSION_CODE = 363;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -18060,13 +18060,14 @@
     // responderam no teste ao vivo, sem Groq/Gemini mortos na frente.
     var first=p.settings.serverModel;
     // 1.0.361: na conversa contínua, modelo rápido primeiro
-    // (medido ao vivo: Groq ~0,4s até o 1º pedaço; Gemini
-    // Flash-Lite 0,8-5,7s; Workers AI ~0,7s). O escolhido por
+    // (medido ao vivo: Workers AI 0,6-0,9s até o 1º pedaço e
+    // confiável; Groq 0,4s quando responde, mas caiu em limite
+    // no teste; Gemini Flash-Lite 0,8-5,7s). O escolhido por
     // ele continua na cadeia como reserva, sem trocar a
     // configuração salva.
     var fast361=!!(opts.voice&&opts.brief&&typeof ownerContinuousOn==="function"&&ownerContinuousOn());
     var chain=(fast361
-      ?["groq:openai/gpt-oss-20b","groq:openai/gpt-oss-120b","cloudflare:llama",first,"gemini-3.5-flash-lite"]
+      ?["cloudflare:llama","groq:openai/gpt-oss-20b","groq:openai/gpt-oss-120b",first,"gemini-3.5-flash-lite"]
       :[first,"openrouter:openrouter/free",
         "openrouter:nvidia/nemotron-3.5-lightning:free","gemini-3.5-flash-lite"])
       .filter(function(m,i,a){return a.indexOf(m)===i;});
