@@ -11,6 +11,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="app.css?v=1.0.360">
 <link rel="canonical" href="https://korwebot.pages.dev/app.html">
+<!-- 1.0.365: pre-conexao ao Google p/ chave propria nao pagar DNS+TLS frios na 1a chamada -->
+<link rel="preconnect" href="https://generativelanguage.googleapis.com" crossorigin>
+<link rel="dns-prefetch" href="https://generativelanguage.googleapis.com">
 </head>
 <body>
 <script>
@@ -951,7 +954,7 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
 <script src="no-visit.js" defer></script>
 <script src="feedback.js" defer></script>
 <script src="cloud.js?v=1.0.358" defer></script>
-<script src="webapp.js?v=1.0.364" defer></script>
+<script src="webapp.js?v=1.0.365" defer></script>
 <script src="app-installed.js" defer></script>
 <script src="rating.js" defer></script>
 <script src="familia-davi.js?v=1.0.360" defer></script>

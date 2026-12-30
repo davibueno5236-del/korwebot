@@ -34,20 +34,25 @@ export function buildSiteKnowledge(question,opts={}){
   const owner=!!opts.owner, cap=opts.cap||7000;
   const pool=SITE_KB_SECTIONS.filter(s=>owner||!s.owner);
   const q=norm(question), qt=new Set(tokens(question));
-  const siteWords=["korwebot","site","funcao","funcoes","recurso","painel","configuracao","configuracoes","modo tecnologia","quinta","vick","voz","plano","plus","apk","extensao","biblioteca","memoria","historico","musica","whatsapp","atualiza","atualizacao","versao","onde fica","como usa","como uso","como faco","o que voce faz","o que vc faz","o que sabe","seu sistema","seu site","meu site"];
+  const siteWords=["korwebot","site","funcao","funcoes","recurso","painel","configuracao","configuracoes","modo tecnologia","quinta","vick","voz","plano","plus","apk","extensao","biblioteca","memoria","historico","musica","whatsapp","atualiza","atualizacao","versao","onde fica","como usa","como uso","como faco","o que voce faz","o que vc faz","o que sabe","seu sistema","seu site","meu site","muse","meu dia","voxcall","alex"];
   const siteRelated=siteWords.some(w=>q.includes(norm(w)));
+  // 1.0.365 (aprovado pelo Davi): na voz, conhecimento do site so
+  // entra em pergunta sobre o site; pergunta geral nao paga o peso.
+  if(opts.onlyIfSiteRelated&&!siteRelated)return "";
   const scored=pool.filter(s=>s.id!=="nucleo").map(s=>{
     const tt=new Set(tokens(s.title+" "+s.text));
     let score=0; qt.forEach(w=>{if(tt.has(w))score+=w.length>5?3:2;});
     if(q&&norm(s.title).split(" ").some(w=>w.length>3&&q.includes(w)))score+=4;
     return {s,score};
   }).sort((a,b)=>b.score-a.score);
+  const head="[CONHECIMENTO COMPLETO DO KORWEBOT "+SITE_KB_VERSION+" — isto é tudo que o site tem hoje; responda sobre o site, funções, painéis, versões, planos e como usar cada coisa a partir daqui, exatamente o que foi perguntado, sem despejar tudo. Nunca diga que não sabe nem que não tem acesso ao que está aqui.]\n";
   const picked=[pool[0]];
-  let used=pool[0].text.length;
+  // 1.0.365: teto respeitado de verdade, cabecalho incluido.
+  let used=head.length+pool[0].title.length+4+pool[0].text.length;
   for(const {s,score} of scored){
     if(score<=0)continue;
-    if(used+s.text.length>cap&&picked.length>1)continue;
-    picked.push(s);used+=s.text.length;
+    if(used+s.title.length+4+s.text.length>cap)continue;
+    picked.push(s);used+=s.title.length+4+s.text.length;
     if(picked.length>=6)break;
   }
   // Pergunta genérica sobre o site sem casamento forte: índice do
@@ -56,9 +61,8 @@ export function buildSiteKnowledge(question,opts={}){
   if(siteRelated&&picked.length<3){
     for(const id of ["ajuda","removidos","modo-publico"]){
       const s=pool.find(x=>x.id===id);
-      if(s&&!picked.includes(s)&&used+s.text.length<=cap+2500){picked.push(s);used+=s.text.length;}
+      if(s&&!picked.includes(s)&&used+s.title.length+4+s.text.length<=cap){picked.push(s);used+=s.title.length+4+s.text.length;}
     }
   }
-  const head="[CONHECIMENTO COMPLETO DO KORWEBOT "+SITE_KB_VERSION+" — isto é tudo que o site tem hoje; responda sobre o site, funções, painéis, versões, planos e como usar cada coisa a partir daqui, exatamente o que foi perguntado, sem despejar tudo. Nunca diga que não sabe nem que não tem acesso ao que está aqui. Se a pergunta for pouco relacionada ao site, use o trecho mais próximo e responda com naturalidade. Só admita limite no que este conhecimento marca como removido, dependente de permissão/aba/extensão ou ainda não existente; nunca invente função fora daqui.]\n";
   return head+picked.map(s=>"## "+s.title+"\n"+s.text).join("\n");
 }

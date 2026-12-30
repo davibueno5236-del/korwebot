@@ -224,7 +224,8 @@ export async function handler(req) {
   const siteKb = systemRaw.includes("CONHECIMENTO COMPLETO DO KORWEBOT") ? ""
     : buildSiteKnowledge(messages[messages.length - 1].content, {
         owner: body?.ownerSiteKnowledge === true,
-        cap: body?.fastVoice ? 2500 : briefVoice ? 7000 : 10000,
+        cap: body?.fastVoice ? 2500 : briefVoice ? 4000 : 10000,
+        onlyIfSiteRelated: briefVoice,
       });
   const system = (systemRaw + " " + siteKb).trim();
   // Internet no chat: link na mensagem ou pedido de informação atual
@@ -309,7 +310,7 @@ export async function handler(req) {
   const diag = [];
   const noteDiag = (m, why) => { diag.push(m + ":" + why); console.warn("korwebot chat fallback", m, why); };
 
-  async function tryOpenAiCompat(spec, stream) {
+  async function tryOpenAiCompat(spec, stream, extSignal) {
     const isGroq = spec.startsWith("groq:");
     const providerKey = String((isGroq ? env.GROQ_API_KEY : env.OPENROUTER_API_KEY) || "").trim();
     if (!providerKey) { noteDiag(spec, "sem-chave"); return null; }
@@ -331,32 +332,45 @@ export async function handler(req) {
     const endpoint = isGroq ? "https://api.groq.com/openai/v1/chat/completions"
       : "https://openrouter.ai/api/v1/chat/completions";
     let up;
+    const sig = linkSignal(upstreamSignal(stream, briefVoice), extSignal);
     try {
       up = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${providerKey}` },
         body: JSON.stringify({ model: upstreamModel, messages: oaMessages, max_tokens: maxTokens, stream: !!stream, ...(isGroq && briefVoice ? { reasoning_effort: "low" } : {}) }),
-        signal: AbortSignal.timeout(body?.fastVoice ? 3000 : briefVoice ? 9000 : stream ? 20000 : 18000),
+        signal: sig,
       });
     } catch (e) { noteDiag(spec, e && e.name ? e.name : "rede"); return null; }
     if (!up.ok || !up.body) { noteDiag(spec, "http-" + up.status); try { await up.text(); } catch {} return null; }
-    if (stream) return { streamBody: up.body, kind: "openai" };
+    if (stream) return { streamBody: up.body, kind: "openai", markStarted: sig.started };
     const data = await up.json().catch(() => null);
     const reply = String(data?.choices?.[0]?.message?.content || "").trim();
     if (!reply) { noteDiag(spec, "vazio"); return null; }
     return { reply };
   }
 
-  // 1.0.364 (Claude): no streaming o teto vale ate a resposta
-  // COMECAR (voz curta: 4s); depois teto folgado p/ nao cortar.
+  // 1.0.365 (cinco correcoes aprovadas pelo Davi): na voz o prazo
+  // e ate o PRIMEIRO TEXTO (delta), nao ate os cabecalhos HTTP, e
+  // caiu de 4000 para 1500ms. started() so e chamado quando o
+  // primeiro delta chega de verdade (ver attemptFirstDelta).
   function upstreamSignal(stream, voice) {
     if (!stream) return AbortSignal.timeout(voice ? 9000 : 18000);
     const c = new AbortController();
-    const first = setTimeout(() => c.abort(), voice ? 4000 : 20000);
-    c.signal.started = () => { clearTimeout(first); setTimeout(() => c.abort(), 30000); };
+    const first = setTimeout(() => c.abort(), voice ? 1500 : 20000);
+    let started = false;
+    c.signal.started = () => { if (started) return; started = true; clearTimeout(first); setTimeout(() => c.abort(), 30000); };
     return c.signal;
   }
-  async function tryGemini(spec, stream) {
+  function linkSignal(sig, extSignal) {
+    if (!extSignal) return sig;
+    const c = new AbortController();
+    const onAbort = () => { try { c.abort(); } catch {} };
+    if (sig.aborted || extSignal.aborted) onAbort();
+    else { sig.addEventListener("abort", onAbort, { once: true }); extSignal.addEventListener("abort", onAbort, { once: true }); }
+    c.signal.started = sig.started;
+    return c.signal;
+  }
+  async function tryGemini(spec, stream, extSignal) {
     if (!apiKey) { noteDiag(spec, "sem-chave"); return null; }
     const payload = {
       systemInstruction: { parts: [{ text: sysBase }] },
@@ -367,7 +381,7 @@ export async function handler(req) {
       generationConfig: { maxOutputTokens: maxTokens, ...(briefVoice && spec === "gemini-3.5-flash-lite" ? { thinkingConfig: { thinkingLevel: "MINIMAL" } } : briefVoice && spec.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },
     };
     let up;
-    const sig = upstreamSignal(stream, briefVoice);
+    const sig = linkSignal(upstreamSignal(stream, briefVoice), extSignal);
     try {
       up = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(spec)}${stream ? ":streamGenerateContent?alt=sse" : ":generateContent"}`, {
         method: "POST",
@@ -377,8 +391,8 @@ export async function handler(req) {
       });
     } catch (e) { noteDiag(spec, e && e.name ? e.name : "rede"); return null; }
     if (!up.ok || !up.body) { noteDiag(spec, "http-" + up.status); try { await up.text(); } catch {} return null; }
-    if (sig.started) sig.started();
-    if (stream) return { streamBody: up.body, kind: "gemini" };
+    // 1.0.365: NAO marca started nos cabecalhos; so no 1o delta.
+    if (stream) return { streamBody: up.body, kind: "gemini", markStarted: sig.started };
     const data = await up.json().catch(() => null);
     const reply = (data?.candidates?.[0]?.content?.parts || []).map((x) => x?.text || "").join("").trim();
     if (!reply) { noteDiag(spec, "vazio"); return null; }
@@ -393,7 +407,7 @@ export async function handler(req) {
   // stream:true ao Workers AI e repassa cada pedaço conforme
   // chega; o cliente fala a primeira frase sem esperar o resto.
   // Se o modelo não devolver stream, cai no texto pronto de antes.
-  async function tryCloudflareText(spec, stream) {
+  async function tryCloudflareText(spec, stream, extSignal) {
     const ai = env && env.AI;
     if (!ai || typeof ai.run !== "function") { noteDiag(spec, "sem-binding"); return null; }
     if (hasBinaryAtt) { noteDiag(spec, "anexo-binario"); return null; }
@@ -401,10 +415,15 @@ export async function handler(req) {
       role: m.role === "model" ? "assistant" : "user", content: m.content || "",
     }))];
     for (const cfModel of ["@cf/meta/llama-3.1-8b-instruct-fp8-fast", "@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"]) {
+      if (extSignal && extSignal.aborted) return null;
       try {
         const out = await Promise.race([
           ai.run(cfModel, { messages: cfMessages, max_tokens: maxTokens, ...(stream ? { stream: true } : {}) }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("tempo-esgotado")), briefVoice ? 12000 : 20000)),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("tempo-esgotado")), briefVoice ? 4000 : 20000)),
+          ...(extSignal ? [new Promise((_, reject) => {
+            if (extSignal.aborted) reject(new Error("corrida-perdeu"));
+            else extSignal.addEventListener("abort", () => reject(new Error("corrida-perdeu")), { once: true });
+          })] : []),
         ]);
         // Stream de verdade: ReadableStream de eventos SSE do
         // Workers AI (data: {"response":"..."}), repassado pedaço
@@ -419,65 +438,186 @@ export async function handler(req) {
     return null;
   }
 
-  const tryModel = (spec, stream) =>
-    spec.startsWith("cloudflare:") ? tryCloudflareText(spec, stream)
+  const tryModel = (spec, stream, extSignal) =>
+    spec.startsWith("cloudflare:") ? tryCloudflareText(spec, stream, extSignal)
     : (spec.startsWith("groq:") || spec.startsWith("openrouter:"))
-      ? tryOpenAiCompat(spec, stream) : tryGemini(spec, stream);
+      ? tryOpenAiCompat(spec, stream, extSignal) : tryGemini(spec, stream, extSignal);
+
+  // 1.0.365: espera o PRIMEIRO delta de verdade antes de assumir
+  // o modelo. Devolve {spec, deltasIniciais, resto()} ou null.
+  function deltaOf(kind, j) {
+    return kind === "gemini"
+      ? (j?.candidates?.[0]?.content?.parts || []).map((x) => x?.text || "").join("")
+      : kind === "cloudflare"
+        ? String(j?.response || j?.choices?.[0]?.delta?.content || "")
+        : (j?.choices?.[0]?.delta?.content || "");
+  }
+  async function attemptFirstDelta(spec, deadlineMs) {
+    const ctrl = new AbortController();
+    let reader = null, timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; try { ctrl.abort(); } catch {} if (reader) reader.cancel().catch(() => {}); }, deadlineMs);
+    try {
+      const r = await tryModel(spec, true, ctrl.signal);
+      if (!r) { clearTimeout(timer); if (timedOut) noteDiag(spec, "sem-primeiro-texto-" + deadlineMs + "ms"); return null; }
+      if (r.reply) { clearTimeout(timer); return { spec, ctrl, reply: r.reply }; }
+      reader = r.streamBody.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      const queued = [];
+      while (!queued.length) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split("\n"); buf = lines.pop();
+        for (const line of lines) {
+          const t = line.trim();
+          if (!t.startsWith("data:")) continue;
+          const data = t.slice(5).trim();
+          if (!data || data === "[DONE]") continue;
+          try { const d = deltaOf(r.kind, JSON.parse(data)); if (d) queued.push(d); } catch {}
+        }
+      }
+      clearTimeout(timer);
+      if (!queued.length) {
+        noteDiag(spec, timedOut ? "sem-primeiro-texto-" + deadlineMs + "ms" : "vazio");
+        try { ctrl.abort(); } catch {}
+        return null;
+      }
+      if (r.markStarted) r.markStarted();
+      return { spec, ctrl, reader, dec, buf, queued, kind: r.kind };
+    } catch (e) {
+      clearTimeout(timer);
+      noteDiag(spec, timedOut ? "sem-primeiro-texto-" + deadlineMs + "ms" : (e && e.name ? e.name : "rede"));
+      return null;
+    }
+  }
+  function winnerStream(w) {
+    const enc = new TextEncoder();
+    return new ReadableStream({
+      async start(controller) {
+        const send = (obj) => controller.enqueue(enc.encode(`data: ${JSON.stringify(obj)}\n\n`));
+        try {
+          if (w.reply) {
+            send({ delta: w.reply + sourcesFooter(web.sources) });
+          } else {
+            for (const d of w.queued) send({ delta: d });
+            let buf = w.buf;
+            for (;;) {
+              const { done, value } = await w.reader.read();
+              if (done) break;
+              buf += w.dec.decode(value, { stream: true });
+              const lines = buf.split("\n"); buf = lines.pop();
+              for (const line of lines) {
+                const t = line.trim();
+                if (!t.startsWith("data:")) continue;
+                const data = t.slice(5).trim();
+                if (!data || data === "[DONE]") continue;
+                try { const d = deltaOf(w.kind, JSON.parse(data)); if (d) send({ delta: d }); } catch {}
+              }
+            }
+            const footer = sourcesFooter(web.sources);
+            if (footer) send({ delta: footer });
+          }
+          // 1.0.365: diag exposto no done (motivo de cada tentativa).
+          send({ done: true, model: w.spec, plan: "server", limit: null, remaining: null, diag: diag.slice(0, 8) });
+          controller.close();
+        } catch {
+          try { send({ done: true, model: w.spec, plan: "server", limit: null, remaining: null, diag: diag.slice(0, 8) }); controller.close(); } catch {}
+        }
+      },
+      cancel() { try { w.ctrl.abort(); } catch {} if (w.reader) w.reader.cancel().catch(() => {}); },
+    });
+  }
 
   if (body?.stream) {
-    for (const spec of attempts) {
-      const r = await tryModel(spec, true);
-      if (!r) continue;
-      if (r.reply) {
-        // Reserva sem streaming (Workers AI): emite a resposta
-        // pronta como um pedaço e fecha, sem processar sem fim.
-        const enc2 = new TextEncoder();
-        const body2 = new ReadableStream({ start(controller) {
-          controller.enqueue(enc2.encode(`data: ${JSON.stringify({ delta: r.reply + sourcesFooter(web.sources) })}\n\n`));
-          controller.enqueue(enc2.encode(`data: ${JSON.stringify({ done: true, model: spec, plan: "server", limit: null, remaining: null })}\n\n`));
-          controller.close();
-        } });
-        const headers2 = { ...corsHeaders(req, origin), "Content-Type": "text/event-stream; charset=utf-8" };
-        return new Response(body2, { status: 200, headers: headers2 });
-      }
-      const enc = new TextEncoder(), dec = new TextDecoder();
-      let buf = "", sentAny = false;
-      const ts = new TransformStream({
-        transform(chunk, controller) {
-          buf += dec.decode(chunk, { stream: true });
-          const lines = buf.split("\n"); buf = lines.pop();
-          for (const line of lines) {
-            const t = line.trim();
-            if (!t.startsWith("data:")) continue;
-            const data = t.slice(5).trim();
-            if (!data || data === "[DONE]") continue;
-            try {
-              const j = JSON.parse(data);
-              const delta = r.kind === "gemini"
-                ? (j?.candidates?.[0]?.content?.parts || []).map((x) => x?.text || "").join("")
-                : r.kind === "cloudflare"
-                  // Workers AI: {"response":"pedaço"}; alguns
-                  // modelos usam formato OpenAI (choices/delta).
-                  ? String(j?.response || j?.choices?.[0]?.delta?.content || "")
-                  : (j?.choices?.[0]?.delta?.content || "");
-              if (delta) { sentAny = true; controller.enqueue(enc.encode(`data: ${JSON.stringify({ delta })}\n\n`)); }
-            } catch {}
+    const sseHeaders = { ...corsHeaders(req, origin), "Content-Type": "text/event-stream; charset=utf-8" };
+    if (briefVoice) {
+      // 1.0.365 correcao 1 (corrida/hedging): o primeiro modelo tem
+      // 900ms para entregar o primeiro texto; se nao entregar, o
+      // segundo dispara em paralelo e vence quem entregar primeiro,
+      // cancelando o perdedor. Antes esperava 4000ms e so depois
+      // caia para a reserva (os 4609ms medidos pelo Davi).
+      let idx = 0;
+      while (idx < attempts.length) {
+        const first = attempts[idx];
+        const second = attempts[idx + 1];
+        let winner = null;
+        if (second) {
+          const p1 = attemptFirstDelta(first, 1500);
+          let p2 = null;
+          const hedgeTimer = new Promise((res) => setTimeout(() => res("hedge"), 900));
+          const early = await Promise.race([p1.then((w) => ({ w })), hedgeTimer]);
+          if (early === "hedge") {
+            noteDiag(first, "sem-primeiro-texto-900ms-corrida");
+            p2 = attemptFirstDelta(second, 1500);
+            winner = await Promise.race([
+              p1.then((w) => w || p2),
+              p2.then((w) => w || p1),
+            ]);
+            // Cancela o perdedor se ele ainda entregar depois.
+            const loserP = winner && winner.spec === first ? p2 : p1;
+            loserP.then((loser) => {
+              if (loser && loser !== winner) {
+                noteDiag(loser.spec, "corrida-perdeu");
+                try { loser.ctrl.abort(); } catch {}
+                if (loser.reader) loser.reader.cancel().catch(() => {});
+              }
+            }).catch(() => {});
+            idx += 2;
+          } else {
+            winner = early.w;
+            idx += 1;
           }
-        },
-        flush(controller) {
-          const footer = sourcesFooter(web.sources);
-          if (footer) controller.enqueue(enc.encode(`data: ${JSON.stringify({ delta: footer })}\n\n`));
-          controller.enqueue(enc.encode(`data: ${JSON.stringify({ done: true, model: spec, plan: "server", limit: null, remaining: null })}\n\n`));
-        },
-      });
-      const headers = { ...corsHeaders(req, origin), "Content-Type": "text/event-stream; charset=utf-8" };
-      return new Response(r.streamBody.pipeThrough(ts), { status: 200, headers });
+        } else {
+          winner = await attemptFirstDelta(first, 1500);
+          idx += 1;
+        }
+        if (winner) return new Response(winnerStream(winner), { status: 200, headers: sseHeaders });
+      }
+    } else {
+      for (const spec of attempts) {
+        const r = await tryModel(spec, true);
+        if (!r) continue;
+        if (r.reply) {
+          const enc2 = new TextEncoder();
+          const body2 = new ReadableStream({ start(controller) {
+            controller.enqueue(enc2.encode(`data: ${JSON.stringify({ delta: r.reply + sourcesFooter(web.sources) })}\n\n`));
+            controller.enqueue(enc2.encode(`data: ${JSON.stringify({ done: true, model: spec, plan: "server", limit: null, remaining: null, diag: diag.slice(0, 8) })}\n\n`));
+            controller.close();
+          } });
+          return new Response(body2, { status: 200, headers: sseHeaders });
+        }
+        const enc = new TextEncoder(), dec = new TextDecoder();
+        let buf = "";
+        const ts = new TransformStream({
+          transform(chunk, controller) {
+            buf += dec.decode(chunk, { stream: true });
+            const lines = buf.split("\n"); buf = lines.pop();
+            for (const line of lines) {
+              const t = line.trim();
+              if (!t.startsWith("data:")) continue;
+              const data = t.slice(5).trim();
+              if (!data || data === "[DONE]") continue;
+              try {
+                const delta = deltaOf(r.kind, JSON.parse(data));
+                if (delta) { if (r.markStarted) r.markStarted(); controller.enqueue(enc.encode(`data: ${JSON.stringify({ delta })}\n\n`)); }
+              } catch {}
+            }
+          },
+          flush(controller) {
+            const footer = sourcesFooter(web.sources);
+            if (footer) controller.enqueue(enc.encode(`data: ${JSON.stringify({ delta: footer })}\n\n`));
+            controller.enqueue(enc.encode(`data: ${JSON.stringify({ done: true, model: spec, plan: "server", limit: null, remaining: null, diag: diag.slice(0, 8) })}\n\n`));
+          },
+        });
+        return new Response(r.streamBody.pipeThrough(ts), { status: 200, headers: sseHeaders });
+      }
     }
   } else {
     for (const spec of attempts) {
       const r = await tryModel(spec, false);
       if (r && r.reply) {
-        return json(req, 200, { reply: r.reply + sourcesFooter(web.sources), model: spec, plan: "server", limit: null, remaining: null }, origin);
+        return json(req, 200, { reply: r.reply + sourcesFooter(web.sources), model: spec, plan: "server", limit: null, remaining: null, diag: diag.slice(0, 8) }, origin);
       }
     }
   }
