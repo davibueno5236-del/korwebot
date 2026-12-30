@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.363", WEB_VERSION_CODE = 364;
+  var WEB_VERSION = "1.0.364", WEB_VERSION_CODE = 365;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -19922,7 +19922,7 @@
           heard=combine(heardBase,interimText);
           if(onPartial)try{onPartial(heard);}catch(e){}
           listenVoiceDetected();
-          armSilence(LISTEN_PAUSE_MS);
+          armSilence(smartPauseMs(heard));
         }
       };
       r.onspeechstart=function(){
@@ -20003,6 +20003,19 @@
   // botão de ativar quando voz humana é detectada (não barulho:
   // transiente curto tipo palma/batida não acende).
   var LISTEN_PAUSE_MS=500;
+  // 1.0.364 (Claude via Davi): pausa inteligente no reconhecimento
+  // do navegador (ditado/publico) — frase fechada envia em ~250ms;
+  // terminou em e/mas/tipo/entao ou pelo meio, espera ~1,5s.
+  function smartPauseMs(text){
+    var t=String(text||"").trim().toLowerCase();
+    if(!t)return LISTEN_PAUSE_MS;
+    var last=t.replace(/[.,!?;:\u2026]+$/,"").split(/\s+/).pop()||"";
+    var hanging=/^(e|mas|ou|que|porque|pois|se|quando|como|tipo|ent\u00e3o|entao|a\u00ed|ai|da\u00ed|dai|\u00e9|eh|ah|hum|uh|n\u00e9|ne|de|da|do|das|dos|para|pra|com|sem|por|em|no|na|a|o|um|uma|meu|minha|tamb\u00e9m|tambem|s\u00f3|so)$/;
+    if(hanging.test(last)||/[,;:]$/.test(t))return 1500;
+    if(/[.!?]$/.test(t))return 250;
+    var words=t.split(/\s+/).length;
+    return words<3?900:420;
+  }
   function listenSystemOn(){
     if(typeof ownerRecOnly==="function"&&ownerRecOnly())
       return typeof ownerContinuousOn==="function"&&ownerContinuousOn(); // 1.0.358: só com a conversa por voz aberta pelo botão
@@ -22953,12 +22966,16 @@
   var wakeBtn=$("wake-listener-btn");if(wakeBtn)wakeBtn.onclick=toggleWakeListener;
   $("dictate-btn").addEventListener("click",function(){
     if(typeof liveCaptionClear==="function"){liveCaptionClear();liveCaptionShow();}
+    var dictInput=$("composer-input"),dictBase=(dictInput.value||"").trim();
     listenOnce(function(t){
       var input=$("composer-input");
-      input.value=(input.value+" "+t).trim();input.focus();
+      input.value=(dictBase+" "+t).trim();input.focus();
       if(typeof liveCaptionFeed==="function"){
         liveCaptionFeed(t,null,true);liveCaptionHideSoon(2600);}
     },null,function(partial){
+      // 1.0.364 (Claude): texto ao vivo na propria caixa.
+      var inp=$("composer-input");
+      if(inp){inp.value=(dictBase+" "+partial).trim();}
       if(typeof liveCaptionFeed==="function")liveCaptionFeed(partial);
     },{idleMs:15000});
   });

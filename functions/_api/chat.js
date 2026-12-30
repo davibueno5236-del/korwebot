@@ -161,7 +161,10 @@ export async function handler(req) {
   // neurônios/dia, renova 00:00 UTC, sem chave de terceiros).
   // OpenRouter gratuito (50 pedidos/dia sem créditos) é a última
   // reserva, não mais o padrão que queimava a cota do dia.
-  const defaultModel = "cloudflare:llama";
+  // 1.0.364 (arquivos do Claude via Davi): se GEMINI_API_KEY
+  // existir no painel, o padrao vira Gemini Flash-Lite com
+  // streaming; sem a chave, tudo como antes (Workers AI).
+  const defaultModel = apiKey ? "gemini-3.5-flash-lite" : "cloudflare:llama";
   // Conversa prioritária Plus (1.0.43): se o modelo principal bater
   // cota/limite (429/quota), aparelhos Plus/Mega Plus tentam este
   // modelo reserva antes de desistir. Gratuitos recebem o aviso atual.
@@ -205,6 +208,7 @@ export async function handler(req) {
     return json(req, 400, { error: "Pedido inválido.", code: "bad_request" }, origin);
   }
   let model = SERVER_MODELS.includes(String(body?.model || "").trim()) ? String(body.model).trim() : defaultModel;
+  if (apiKey && model === "cloudflare:llama") model = defaultModel;
   const parseDevices = (v) => String(v || "").split(",").map((x) => x.trim()).filter(Boolean);
   const normCode = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   // 1.0.202: removida consulta Redis de plano que era calculada
@@ -266,10 +270,15 @@ export async function handler(req) {
        "openrouter:nvidia/nemotron-3.5-lightning:free",
        "openrouter:google/gemma-4-31b-it:free"]
     : body?.fastVoice
-      ? ["cloudflare:llama", "groq:openai/gpt-oss-20b",
+      ? (apiKey
+        ? ["gemini-3.5-flash-lite", "cloudflare:llama",
+           "groq:openai/gpt-oss-20b", "groq:openai/gpt-oss-120b", model,
+           "gemini-2.5-flash-lite", "groq:qwen/qwen3.8-27b",
+           "openrouter:openrouter/free"]
+        : ["cloudflare:llama", "groq:openai/gpt-oss-20b",
          "groq:openai/gpt-oss-120b", model, "gemini-3.5-flash-lite",
          "gemini-2.5-flash-lite", "groq:qwen/qwen3.8-27b",
-         "openrouter:openrouter/free"]
+         "openrouter:openrouter/free"])
       : [model, "cloudflare:llama",
        "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b",
        "groq:qwen/qwen3.8-27b", "gemini-3.5-flash-lite",
@@ -338,6 +347,15 @@ export async function handler(req) {
     return { reply };
   }
 
+  // 1.0.364 (Claude): no streaming o teto vale ate a resposta
+  // COMECAR (voz curta: 4s); depois teto folgado p/ nao cortar.
+  function upstreamSignal(stream, voice) {
+    if (!stream) return AbortSignal.timeout(voice ? 9000 : 18000);
+    const c = new AbortController();
+    const first = setTimeout(() => c.abort(), voice ? 4000 : 20000);
+    c.signal.started = () => { clearTimeout(first); setTimeout(() => c.abort(), 30000); };
+    return c.signal;
+  }
   async function tryGemini(spec, stream) {
     if (!apiKey) { noteDiag(spec, "sem-chave"); return null; }
     const payload = {
@@ -346,18 +364,20 @@ export async function handler(req) {
         ...(m.content ? [{ text: m.content }] : []),
         ...(m.atts || []).map((a) => ({ inlineData: { mimeType: a.mime, data: a.data } })),
       ] })),
-      generationConfig: { maxOutputTokens: maxTokens },
+      generationConfig: { maxOutputTokens: maxTokens, ...(briefVoice && spec === "gemini-3.5-flash-lite" ? { thinkingConfig: { thinkingLevel: "MINIMAL" } } : briefVoice && spec.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },
     };
     let up;
+    const sig = upstreamSignal(stream, briefVoice);
     try {
       up = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(spec)}${stream ? ":streamGenerateContent?alt=sse" : ":generateContent"}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(briefVoice ? 9000 : stream ? 20000 : 18000),
+        signal: sig,
       });
     } catch (e) { noteDiag(spec, e && e.name ? e.name : "rede"); return null; }
     if (!up.ok || !up.body) { noteDiag(spec, "http-" + up.status); try { await up.text(); } catch {} return null; }
+    if (sig.started) sig.started();
     if (stream) return { streamBody: up.body, kind: "gemini" };
     const data = await up.json().catch(() => null);
     const reply = (data?.candidates?.[0]?.content?.parts || []).map((x) => x?.text || "").join("").trim();
