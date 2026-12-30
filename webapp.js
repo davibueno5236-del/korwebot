@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.368", WEB_VERSION_CODE = 369;
+  var WEB_VERSION = "1.0.369", WEB_VERSION_CODE = 370;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -20153,7 +20153,16 @@
           sel.addEventListener("change",function(){
             try{localStorage.setItem("korwe_live_voice",sel.value);}catch(e){}
             syncLiveVoiceControls();
-            toast("Voz ao vivo: "+sel.value+". Vale na próxima vez que abrir a conversa ao vivo.");
+            if(typeof liveChatOn!=="undefined"&&liveChatOn){
+              // 1.0.369: trocar de voz com a conversa aberta reinicia a
+              // sessão na hora (a API só aceita voz no setup).
+              toast("Trocando para a voz "+sel.value+"…");
+              stopLiveChat(false);
+              clearTimeout(window.__korweLiveVoiceRestart);
+              window.__korweLiveVoiceRestart=setTimeout(function(){startLiveChat();},350);
+            }else{
+              toast("Voz ao vivo: "+sel.value+". Vale quando abrir a conversa ao vivo.");
+            }
           });
         }
       }
@@ -20165,8 +20174,8 @@
           rate.addEventListener("input",function(){
             var r=Math.min(2,Math.max(0.5,parseFloat(rate.value)||1));
             try{localStorage.setItem("korwe_live_rate",String(r));}catch(e){}
-            if(typeof liveSources!=="undefined")
-              liveSources.forEach(function(src){try{src.playbackRate.value=r;}catch(e){}});
+            // 1.0.369: velocidade sem mudar o tom (WSOLA); nada de
+            // playbackRate, que afinava/engrossava a voz.
             syncLiveVoiceControls();
           });
         }
@@ -20222,19 +20231,105 @@
   function liveStopPlayback(){
     liveSources.forEach(function(src){try{src.stop();}catch(e){}});
     liveSources=[];livePlayAt=0;
+    if(typeof liveStretch!=="undefined"){liveStretch=null;liveStretchPending=[];}
+  }
+  // WSOLA-BEGIN (1.0.369: velocidade sem mudar o tom)
+  // Time-stretch WSOLA puro (sem DOM): rate>1 acelera, rate<1 desacelera,
+  // mantendo o pitch. Em 1,00x nem entra aqui (caminho original intacto).
+  var liveWsolaWin=null;
+  function liveWsolaNew(){return{buf:new Float32Array(0),pos:0,tail:null,totalIn:0};}
+  function liveWsolaPush(st,samples,rate,flush){
+    var W=1024,Hs=512,OV=W-Hs,TOL=256;
+    if(!liveWsolaWin){liveWsolaWin=new Float32Array(W);
+      for(var wi=0;wi<W;wi++)liveWsolaWin[wi]=0.5-0.5*Math.cos(2*Math.PI*wi/(W-1));}
+    var win=liveWsolaWin;
+    if(samples&&samples.length){
+      var nb=new Float32Array(st.buf.length+samples.length);
+      nb.set(st.buf);nb.set(samples,st.buf.length);st.buf=nb;
+      st.totalIn+=samples.length;
+    }
+    if(flush){
+      var pad=new Float32Array(W+TOL+Hs),pb=new Float32Array(st.buf.length+pad.length);
+      pb.set(st.buf);pb.set(pad,st.buf.length);st.buf=pb;
+    }
+    var blocks=[],blockLen=0;
+    while(true){
+      if(flush&&st.pos>=st.totalIn)break;
+      if(st.buf.length<st.pos+TOL+W)break;
+      var ha=Math.max(64,Math.round(Hs*rate)),start=st.pos;
+      if(st.tail){
+        var best=-Infinity,bestD=st.pos;
+        var lo=Math.max(0,st.pos-TOL),hi=st.pos+TOL,d,i,c;
+        for(d=lo;d<=hi;d+=4){c=0;
+          for(i=0;i<OV;i+=2)c+=st.buf[d+i]*st.tail[i];
+          if(c>best){best=c;bestD=d;}}
+        for(d=Math.max(lo,bestD-3);d<=Math.min(hi,bestD+3);d++){c=0;
+          for(i=0;i<OV;i+=2)c+=st.buf[d+i]*st.tail[i];
+          if(c>best){best=c;bestD=d;}}
+        start=bestD;
+      }
+      var grain=new Float32Array(W),k;
+      for(k=0;k<W;k++)grain[k]=st.buf[start+k]*win[k];
+      var block=new Float32Array(Hs);
+      for(k=0;k<Hs;k++)block[k]=(st.tail?st.tail[k]:0)+grain[k];
+      blocks.push(block);blockLen+=Hs;
+      st.tail=grain.slice(Hs);
+      st.pos+=ha;
+    }
+    if(flush&&st.tail){blocks.push(st.tail);blockLen+=st.tail.length;st.tail=null;}
+    var cut=Math.max(0,st.pos-TOL-64);
+    if(cut>8192){st.buf=st.buf.slice(cut);st.pos-=cut;st.totalIn-=cut;}
+    var out=new Float32Array(blockLen),off=0;
+    blocks.forEach(function(b){out.set(b,off);off+=b.length;});
+    return out;
+  }
+  // WSOLA-END
+  var liveStretch=null,liveStretchPending=[];
+  function liveScheduleSamples(samples){
+    if(!samples||!samples.length)return;
+    var buf=livePlayCtx.createBuffer(1,samples.length,24000);
+    buf.getChannelData(0).set(samples);
+    var src=livePlayCtx.createBufferSource();src.buffer=buf;
+    src.connect(livePlayCtx.destination);
+    var at=Math.max(livePlayCtx.currentTime+0.02,livePlayAt);
+    src.start(at);livePlayAt=at+buf.duration;
+    liveSources.push(src);
+    src.onended=function(){liveSources=liveSources.filter(function(x){return x!==src;});};
+  }
+  function liveStretchFlush(){
+    if(!liveStretch)return;
+    var out=liveWsolaPush(liveStretch,null,liveVoiceRate(),true);
+    liveStretch=null;
+    var pend=liveStretchPending;liveStretchPending=[];
+    var total=out.length;pend.forEach(function(b){total+=b.length;});
+    if(!total)return;
+    var all=new Float32Array(total),off=0;
+    pend.forEach(function(b){all.set(b,off);off+=b.length;});
+    all.set(out,off);
+    liveScheduleSamples(all);
   }
   function livePlayPcm24(bytes){
     if(!livePlayCtx)livePlayCtx=new (window.AudioContext||window.webkitAudioContext)();
     if(livePlayCtx.state==="suspended")livePlayCtx.resume();
-    var n=Math.floor(bytes.length/2),buf=livePlayCtx.createBuffer(1,n,24000),
-        ch=buf.getChannelData(0),view=new DataView(bytes.buffer,bytes.byteOffset,n*2);
-    for(var i=0;i<n;i++)ch[i]=view.getInt16(i*2,true)/32768;
-    var src=livePlayCtx.createBufferSource();src.buffer=buf;src.playbackRate.value=liveVoiceRate();
-    src.connect(livePlayCtx.destination);
-    var at=Math.max(livePlayCtx.currentTime+0.02,livePlayAt);
-    src.start(at);livePlayAt=at+buf.duration/liveVoiceRate();
-    liveSources.push(src);
-    src.onended=function(){liveSources=liveSources.filter(function(x){return x!==src;});};
+    var n=Math.floor(bytes.length/2),samples=new Float32Array(n),
+        view=new DataView(bytes.buffer,bytes.byteOffset,n*2);
+    for(var i=0;i<n;i++)samples[i]=view.getInt16(i*2,true)/32768;
+    var rate=liveVoiceRate();
+    if(rate===1){
+      if(liveStretch)liveStretchFlush();
+      liveScheduleSamples(samples);
+    }else{
+      if(!liveStretch)liveStretch=liveWsolaNew();
+      var out=liveWsolaPush(liveStretch,samples,rate,false);
+      if(out.length)liveStretchPending.push(out);
+      var pendLen=0;liveStretchPending.forEach(function(b){pendLen+=b.length;});
+      if(pendLen>=2400){
+        var all=new Float32Array(pendLen),off=0;
+        liveStretchPending.forEach(function(b){all.set(b,off);off+=b.length;});
+        liveStretchPending=[];
+        liveScheduleSamples(all);
+      }
+    }
     if(!liveFirstAudioAt){
       liveFirstAudioAt=Date.now();
       liveStatus("⚡ Conversa ao vivo — ela está falando (1º som em "+
@@ -20271,7 +20366,7 @@
         wsUrl="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key="+encodeURIComponent(ownKey);
       }else{
         var idToken=await cloudIdToken();
-        var body={email:techTrialEmail(),deviceId:p?p.settings.deviceId:""};
+        var body={email:techTrialEmail(),deviceId:p?p.settings.deviceId:"",voice:liveVoiceName()};
         if(idToken)body.idToken=idToken;
         var r=await fetch("/api/gemini-live-token",{method:"POST",
           headers:{"Content-Type":"application/json"},body:JSON.stringify(body),
@@ -20336,7 +20431,7 @@
           var d=part.inlineData&&part.inlineData.data;
           if(d)livePlayPcm24(liveUnb64(d));
         });
-        if(sc.turnComplete){liveInText="";liveOutText="";liveFirstAudioAt=0;liveT0=Date.now();
+        if(sc.turnComplete){liveStretchFlush();liveInText="";liveOutText="";liveFirstAudioAt=0;liveT0=Date.now();
           liveStatus("⚡ Conversa ao vivo — pode falar.");}
       };
       ws.onerror=function(){

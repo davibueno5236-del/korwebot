@@ -7,6 +7,11 @@ import { redis, originAllowed, tokensMatch } from "../_lib.js";
 
 const OWNER_EMAIL = "davibueno5236@gmail.com";
 export const LIVE_MODEL = "gemini-live-1";
+// 1.0.369: com token efêmero (BidiGenerateContentConstrained) o Google
+// ignora campos do setup do cliente que não estejam travados nas
+// constraints do token — por isso a voz escolhida precisa vir aqui,
+// senão entra sempre a voz padrão. Lista fechada, validada no servidor.
+export const LIVE_VOICES = ["Kore","Zephyr","Puck","Charon","Fenrir","Leda","Orus","Aoede","Callirrhoe","Autonoe","Enceladus","Iapetus","Umbriel","Algieba","Despina","Erinome","Algenib","Rasalgethi","Laomedeia","Achernar","Alnilam","Schedar","Gacrux","Pulcherrima","Achird","Zubenelgenubi","Vindemiatrix","Sadachbia","Sadaltager","Sulafat"];
 
 function json(status, body, origin) {
   return new Response(JSON.stringify(body), {
@@ -110,6 +115,7 @@ export async function handler(req) {
       code: "no_server_key",
     }, origin);
   }
+  const voice = LIVE_VOICES.includes(String(body?.voice || "")) ? String(body.voice) : "Kore";
   const now = Date.now();
   try {
     const res = await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens", {
@@ -121,7 +127,13 @@ export async function handler(req) {
         newSessionExpireTime: new Date(now + 2 * 60 * 1000).toISOString(),
         bidiGenerateContentSetup: {
           model: `models/${LIVE_MODEL}`,
-          generationConfig: { responseModalities: ["AUDIO"] },
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              languageCode: "pt-BR",
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } },
+            },
+          },
         },
       }),
       signal: AbortSignal.timeout(10000),
@@ -138,7 +150,7 @@ export async function handler(req) {
         googleStatus: res.status,
       }, origin);
     }
-    return json(200, { success: true, token: name, model: LIVE_MODEL, expiresInSec: 1800 }, origin);
+    return json(200, { success: true, token: name, model: LIVE_MODEL, voice, expiresInSec: 1800 }, origin);
   } catch {
     return json(502, {
       success: false,
