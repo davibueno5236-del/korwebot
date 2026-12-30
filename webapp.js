@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.372", WEB_VERSION_CODE = 373;
+  var WEB_VERSION = "1.0.373", WEB_VERSION_CODE = 374;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -20172,7 +20172,7 @@
         if(!sel.getAttribute("data-live-voice-wired")){
           sel.setAttribute("data-live-voice-wired","1");
           sel.addEventListener("change",function(){
-            try{localStorage.setItem("korwe_live_voice",sel.value);}catch(e){}
+            try{localStorage.setItem("korwe_live_voice",sel.value);}catch(e){} liveTokenCache=null;
             syncLiveVoiceControls();
             if(typeof liveChatOn!=="undefined"&&liveChatOn){
               // 1.0.369: trocar de voz com a conversa aberta reinicia a
@@ -20211,7 +20211,32 @@
   // sem ela, o servidor emite token efêmero (a chave nunca sai dele).
   var liveChatOn=false,liveWs=null,liveStream=null,liveCtx=null,liveNode=null,
       livePlayCtx=null,livePlayAt=0,liveSources=[],liveGen=0,liveT0=0,
-      liveFirstAudioAt=0,liveInText="",liveOutText="";
+      liveFirstAudioAt=0,liveInText="",liveOutText="",liveSetupDone=false;
+  var liveTokenCache=null,liveTokenPromise=null;
+  // 1.0.373 minimo atraso: pre-busca do passe ao encostar no botao
+  // (nao ao abrir a pagina, para nao queimar cota do publico) + cache
+  // curto por voz. Token e de uso unico: consumido ao ligar.
+  function livePrefetchToken(){
+    try{
+      var p=profile();
+      if(String((p&&p.settings.keys&&p.settings.keys.gemini)||"").trim())return Promise.resolve(null);
+      var voice=liveVoiceName();
+      if(liveTokenCache&&liveTokenCache.voice===voice&&Date.now()<liveTokenCache.exp)return Promise.resolve(liveTokenCache);
+      if(liveTokenPromise&&liveTokenPromise.voice===voice)return liveTokenPromise.p;
+      var pr=(async function(){
+        var idToken=await cloudIdToken();
+        var body={email:techTrialEmail(),deviceId:p?p.settings.deviceId:"",voice:voice};
+        if(idToken)body.idToken=idToken;
+        var r=await fetch("/api/gemini-live-token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined});
+        var j=await r.json().catch(function(){return null;});
+        if(j&&j.success){liveTokenCache={voice:voice,token:j.token,model:j.model,exp:Date.now()+100000};return liveTokenCache;}
+        return {error:(j&&j.error)||"Não consegui liberar a conversa ao vivo."};
+      })();
+      liveTokenPromise={voice:voice,p:pr};
+      pr.finally(function(){if(liveTokenPromise&&liveTokenPromise.p===pr)liveTokenPromise=null;});
+      return pr;
+    }catch(e){return Promise.resolve({error:String((e&&e.message)||e)});}
+  }
   function liveStatus(t){
     simpleVoiceStatus(t);
     try{setTechState(liveChatOn?"listening":"",t);}catch(e){}
@@ -20228,6 +20253,13 @@
           e.stopPropagation();
           if(liveChatOn)stopLiveChat(true);else startLiveChat();
         });
+        b.addEventListener("pointerenter",function(){livePrefetchToken();});
+        b.addEventListener("focus",function(){livePrefetchToken();});
+        b.addEventListener("touchstart",function(){livePrefetchToken();},{passive:true});
+        if(!window.__korweLivePreconnect){window.__korweLivePreconnect=1;
+          try{var lk=document.createElement("link");lk.rel="preconnect";
+            lk.href="https://generativelanguage.googleapis.com";
+            document.head.appendChild(lk);}catch(e){}}
       }
       if(!show)return;
       b.textContent=liveChatOn?"⏹ Encerrar conversa ao vivo":"⚡ Conversa ao vivo";
@@ -20312,7 +20344,7 @@
     buf.getChannelData(0).set(samples);
     var src=livePlayCtx.createBufferSource();src.buffer=buf;
     src.connect(livePlayCtx.destination);
-    var at=Math.max(livePlayCtx.currentTime+0.02,livePlayAt);
+    var at=Math.max(livePlayCtx.currentTime+0.008,livePlayAt);
     src.start(at);livePlayAt=at+buf.duration;
     liveSources.push(src);
     src.onended=function(){liveSources=liveSources.filter(function(x){return x!==src;});};
@@ -20344,7 +20376,7 @@
       var out=liveWsolaPush(liveStretch,samples,rate,false);
       if(out.length)liveStretchPending.push(out);
       var pendLen=0;liveStretchPending.forEach(function(b){pendLen+=b.length;});
-      if(pendLen>=2400){
+      if(pendLen>=1200){
         var all=new Float32Array(pendLen),off=0;
         liveStretchPending.forEach(function(b){all.set(b,off);off+=b.length;});
         liveStretchPending=[];
@@ -20380,27 +20412,26 @@
     syncLiveChatBtn();
     liveStatus("⚡ Conectando a conversa ao vivo…");
     try{
-      var p=profile();
+      var p=profile();liveSetupDone=false;
+      if(!livePlayCtx)livePlayCtx=new (window.AudioContext||window.webkitAudioContext)();
+      if(livePlayCtx.state==="suspended")livePlayCtx.resume();
       var ownKey=String((p&&p.settings.keys&&p.settings.keys.gemini)||"").trim();
       var wsUrl,model="gemini-live-1";
+      // 1.0.373: microfone abre em paralelo com o passe (antes era fila)
+      var micP=navigator.mediaDevices.getUserMedia({audio:{
+        echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
       if(ownKey){
         wsUrl="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key="+encodeURIComponent(ownKey);
       }else{
-        var idToken=await cloudIdToken();
-        var body={email:techTrialEmail(),deviceId:p?p.settings.deviceId:"",voice:liveVoiceName()};
-        if(idToken)body.idToken=idToken;
-        var r=await fetch("/api/gemini-live-token",{method:"POST",
-          headers:{"Content-Type":"application/json"},body:JSON.stringify(body),
-          signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined});
-        var j=await r.json().catch(function(){return null;});
-        if(gen!==liveGen)return;
-        if(!j||!j.success)throw new Error((j&&j.error)||"Não consegui liberar a conversa ao vivo.");
+        var j=await livePrefetchToken();liveTokenCache=null;
+        if(gen!==liveGen){micP.then(function(st){st.getTracks().forEach(function(t){t.stop();});}).catch(function(){});return;}
+        if(!j||j.error)throw new Error((j&&j.error)||"Não consegui liberar a conversa ao vivo.");
         model=j.model||model;
         wsUrl="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token="+encodeURIComponent(j.token);
       }
-      liveStream=await navigator.mediaDevices.getUserMedia({audio:{
-        echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+      liveStream=await micP;
       if(gen!==liveGen){liveStream.getTracks().forEach(function(t){t.stop();});return;}
+      liveStartMic(gen);
       var ws=new WebSocket(wsUrl);liveWs=ws;
       ws.onopen=function(){
         if(gen!==liveGen)return;
@@ -20429,7 +20460,7 @@
             disabled:false,
             startOfSpeechSensitivity:"START_SENSITIVITY_HIGH",
             endOfSpeechSensitivity:"END_SENSITIVITY_HIGH",
-            prefixPaddingMs:20,silenceDurationMs:300}}
+            prefixPaddingMs:20,silenceDurationMs:220}}
         }}));
       };
       ws.onmessage=async function(ev){
@@ -20438,8 +20469,8 @@
         var msg;try{msg=JSON.parse(text);}catch(e){return;}
         if(msg.setupComplete){
           liveStatus("⚡ Conversa ao vivo ligada — pode falar, sem chamar o nome. Falar por cima interrompe ela.");
+          liveSetupDone=true;
           toast("Conversa ao vivo ligada: pode falar. Voz do Gemini neste modo.");
-          liveStartMic(gen);
           return;
         }
         var sc=msg.serverContent;if(!sc)return;
@@ -20492,7 +20523,7 @@
         "for(var i=0;i<ch.length;i++){this.pos+=1;"+
         "if(this.pos>=this.ratio){this.pos-=this.ratio;"+
         "var v=Math.max(-1,Math.min(1,ch[i]));this.buf.push(v<0?v*32768:v*32767);}}"+
-        "if(this.buf.length>=640){var out=new Int16Array(this.buf.splice(0,640));"+
+        "if(this.buf.length>=320){var out=new Int16Array(this.buf.splice(0,320));"+
         "this.port.postMessage(out.buffer,[out.buffer]);}return true;}}"+
         "registerProcessor('korwe-live',KorweLive);";
       var url=URL.createObjectURL(new Blob([workletCode],{type:"application/javascript"}));
@@ -20501,7 +20532,7 @@
       if(gen!==liveGen)return;
       liveNode=new AudioWorkletNode(liveCtx,"korwe-live");
       liveNode.port.onmessage=function(ev){
-        if(gen!==liveGen||!liveWs||liveWs.readyState!==1)return;
+        if(gen!==liveGen||!liveSetupDone||!liveWs||liveWs.readyState!==1)return;
         liveWs.send(JSON.stringify({realtimeInput:{audio:{
           data:liveB64(new Uint8Array(ev.data)),mimeType:"audio/pcm;rate=16000"}}}));
       };
