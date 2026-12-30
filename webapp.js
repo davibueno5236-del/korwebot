@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.360", WEB_VERSION_CODE = 361;
+  var WEB_VERSION = "1.0.361", WEB_VERSION_CODE = 362;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -4301,6 +4301,22 @@
   // primeira fala, guardados localmente (últimos 20) para depurar
   // latência. Nada é mostrado na tela do Modo Tecnologia.
   var kbVoiceT={};
+  // 1.0.361: tempos da conversa contínua VISÍVEIS na tela dele
+  // (ouvi em X · pensei em Y · falei em Z), para ele ver onde
+  // demora em vez de só sentir a espera.
+  var kb361={};
+  function kb361Fmt(ms){return (Math.max(0,ms)/1000).toFixed(1).replace(".",",")+"s";}
+  function kb361Show(stage){
+    if(!(typeof ownerContinuousOn==="function"&&ownerContinuousOn()))return;
+    var parts=[];
+    if(kb361.ouviMs!=null)parts.push("ouvi em "+kb361Fmt(kb361.ouviMs));
+    if(kb361.penseiMs!=null)parts.push("pensei em "+kb361Fmt(kb361.penseiMs));
+    if(kb361.faleiMs!=null)parts.push("falei em "+kb361Fmt(kb361.faleiMs));
+    if(!parts.length)return;
+    var label="⏱ "+parts.join(" · ");
+    if(typeof techOn==="function"&&techOn())setTechState(stage==="falei"?"speaking":"processing",label);
+    else if(typeof simpleVoiceStatus==="function")simpleVoiceStatus("🎙 "+label);
+  }
   function voiceNowMs(){return (window.performance&&performance.now)?performance.now():Date.now();}
   function voiceTimeMark(kind){
     var now=voiceNowMs();
@@ -4324,6 +4340,10 @@
     }
     if(!kbVoiceT.heard||kbVoiceT[kind])return;
     kbVoiceT[kind]=now;
+    if(kind==="token"&&kb361.heardAt&&kb361.penseiMs==null){
+      kb361.penseiMs=now-kb361.heardAt;kb361Show("pensei");}
+    if(kind==="speak"&&kb361.heardAt&&kb361.faleiMs==null){
+      kb361.faleiMs=now-kb361.heardAt;kb361Show("falei");}
     if(kind==="speak"){
       try{
         var arr=JSON.parse(localStorage.getItem("korwe_voice_times")||"[]");
@@ -15920,7 +15940,7 @@
     var delivered359=false;
     techActiveRec=listenOnce(function(heard){
       delivered359=true;techVoiceBusy=true;
-      setTechState("processing","Ouvi: \u201c"+heard+"\u201d — processando…");
+      setTechState("processing","Ouvi: \u201c"+heard+"\u201d — processando…"+(kb361.ouviMs!=null?" (ouvi em "+kb361Fmt(kb361.ouviMs)+")":""));
       voiceTimeMark("heard");
       if(typeof spaceReleaseClear==="function")spaceReleaseClear();
       techActiveRec=null;
@@ -17980,8 +18000,9 @@
     var ctrl=newAbort(opts);
     return guardAbort(fetchServer("chat",{deviceId:p.settings.deviceId,language:langTag(),
         system:systemPrompt(p,opts.brief,(history[history.length-1]||{}).content||"",true),ownerSiteKnowledge:(typeof isDaviAccount==="function"&&isDaviAccount()),brief:!!opts.brief,voice:!!opts.voice,stream:true,noWeb:!!opts.noWeb,
+        fastVoice:!!(opts.voice&&opts.brief&&typeof ownerContinuousOn==="function"&&ownerContinuousOn()),
         model:modelOverride||p.settings.serverModel,
-        messages:history.slice(opts.brief?-6:-20).map(function(m){return{role:m.role,content:msgText(m,"server","Servidor KorweBot"),attachments:binaryAtts(m)};})},
+        messages:history.slice(opts.brief?(typeof ownerContinuousOn==="function"&&ownerContinuousOn()?-4:-6):-20).map(function(m){return{role:m.role,content:msgText(m,"server","Servidor KorweBot"),attachments:binaryAtts(m)};})},
       ctrl.signal)
     .then(function(r){
       var ct=r.headers.get("content-type")||"";
@@ -18038,8 +18059,16 @@
     // 1.0.311: modelo escolhido/padrão primeiro; reservas que
     // responderam no teste ao vivo, sem Groq/Gemini mortos na frente.
     var first=p.settings.serverModel;
-    var chain=[first,"openrouter:openrouter/free",
-      "openrouter:nvidia/nemotron-3.5-lightning:free","gemini-3.5-flash-lite"]
+    // 1.0.361: na conversa contínua, modelo rápido primeiro
+    // (medido ao vivo: Groq ~0,4s até o 1º pedaço; Gemini
+    // Flash-Lite 0,8-5,7s; Workers AI ~0,7s). O escolhido por
+    // ele continua na cadeia como reserva, sem trocar a
+    // configuração salva.
+    var fast361=!!(opts.voice&&opts.brief&&typeof ownerContinuousOn==="function"&&ownerContinuousOn());
+    var chain=(fast361
+      ?["groq:openai/gpt-oss-20b","groq:openai/gpt-oss-120b","cloudflare:llama",first,"gemini-3.5-flash-lite"]
+      :[first,"openrouter:openrouter/free",
+        "openrouter:nvidia/nemotron-3.5-lightning:free","gemini-3.5-flash-lite"])
       .filter(function(m,i,a){return a.indexOf(m)===i;});
     var emitted=false;
     var opts2=Object.assign({},opts,{onToken:function(t){
@@ -19521,7 +19550,7 @@
         if(!/^audio\//.test(mime))mime="audio/webm";
         var payload={deviceId:p.settings.deviceId,language:langTag(),
           mime:mime,data:mm[2],hint:hint||"",
-          partial:!!(opts&&opts.partial)};
+          partial:!!(opts&&opts.partial),fast:!!(opts&&opts.fast)};
         var attempt=0;
         function go(){
           attempt++;
@@ -19576,6 +19605,7 @@
     }
     function finish(deliver){
       if(done)return;done=true;
+      if(deliver&&speechAt&&opts&&opts.continuous360)kb361.speechEndAt=Date.now();
       var wasRecording=rec&&rec.state==="recording";
       if(wasRecording){
         rec.onstop=function(){complete(deliver);};
@@ -19607,10 +19637,17 @@
         : Promise.resolve({ok:true,score:100});
       speakerCheck.then(function(sd){
         if(!sd.ok){speakerRejectDiag(sd);if(onState)onState("idle");return;}
-        serverTranscribeBlob(blob,wakeNameNow()).then(function(r){
+        var transcribeStarted361=Date.now();
+        serverTranscribeBlob(blob,wakeNameNow(),(opts&&opts.continuous360)?{fast:true,once:true}:undefined).then(function(r){
         if(r.text){
           voiceDiag("escuta pelo servidor: respondeu"+(r.ms?" em "+
             Math.max(1,Math.round(r.ms/100)/10)+"s":"")+" · ouvi você");
+          if(opts&&opts.continuous360){
+            kb361.ouviMs=Date.now()-transcribeStarted361;
+            kb361.heardAt=voiceNowMs();kb361.penseiMs=null;kb361.faleiMs=null;
+            kbVoiceT={heard:kb361.heardAt};
+            kb361Show("ouvi");
+          }
           onText(r.text);
         }else{
           voiceDiag("escuta pelo servidor: "+
@@ -19628,8 +19665,9 @@
         ?"audio/webm;codecs=opus"
         :(MediaRecorder.isTypeSupported("audio/mp4")?"audio/mp4":"");
       try{
-        rec=mime?new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:32000})
-          :new MediaRecorder(stream,{audioBitsPerSecond:32000});
+        var bps361=(opts&&opts.continuous360)?16000:32000;
+        rec=mime?new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:bps361})
+          :new MediaRecorder(stream,{audioBitsPerSecond:bps361});
       }catch(e){rec=new MediaRecorder(stream);}
       rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data);};
       rec.start(250);
@@ -19660,10 +19698,10 @@
               lastLoudAt=now;
             }
             if(opts&&opts.onLevel)try{opts.onLevel(rms*gain,pk*gain,!!speechAt);}catch(e){}
-            if(speechAt&&now-lastLoudAt>LISTEN_PAUSE_MS)finish(true);
+            if(speechAt&&now-lastLoudAt>((opts&&opts.continuous360)?340:LISTEN_PAUSE_MS))finish(true);
             else if(!speechAt&&opts&&opts.idleMs&&now-startedAt>opts.idleMs)
               finish(true);
-            else if(!speechAt&&now-startedAt>60000){
+            else if(!speechAt&&now-startedAt>((opts&&opts.continuous360)?2500:60000)){
               // 1.0.236: escuta ativada não desliga sozinha no
               // silêncio (antes parava em 9s). Descarta o silêncio
               // gravado e continua ouvindo até ele falar/desligar.
@@ -19678,7 +19716,7 @@
               }else chunks=[];
             }
             else if(speechAt&&now-speechAt>120000)finish(true);
-          },40);
+          },(opts&&opts.continuous360)?25:40);
         }
       }catch(e){}
       voiceDiag("escuta pelo servidor: captando sua voz… fale agora");
@@ -20114,10 +20152,9 @@
     stopSpeaking();simpleVoiceStatus("🎙 Conversa por voz ligada — pode falar");
     simpleVoiceRec=listenOnce(function(heard){
       delivered=true;simpleVoiceRec=null;
-      simpleVoiceStatus("🎙 Ouvi: \u201c"+heard+"\u201d — processando…");
+      simpleVoiceStatus("🎙 Ouvi: \u201c"+heard+"\u201d — processando…"+(kb361.ouviMs!=null?" (ouvi em "+kb361Fmt(kb361.ouviMs)+")":""));
       if(specTimer)clearTimeout(specTimer);
       if(gen!==techVoiceGen){if(spec)spec.cancel();simpleVoiceBusy=false;return;}
-      simpleVoiceStatus("Processando…");
       techAskAndSpeak(heard,gen,spec).catch(function(err){
         toast("Não consegui responder agora: "+((err&&err.message)||err));
       }).then(function(){
@@ -23420,15 +23457,15 @@
           // 26+ caracteres), para a voz começar no primeiro pedaço
           // do streaming; as seguintes mantêm o ritmo de antes.
           m=rest.match(/^[\s\S]*?[,;:](?=\s)/);
-          if(m&&m[0].trim().length>=(spoke?42:26)){
+          if(m&&m[0].trim().length>=(spoke?42:((typeof ownerContinuousOn==="function"&&ownerContinuousOn())?18:26))){
             enqueue(m[0]);spokenLen+=m[0].length;rest=full.slice(spokenLen);continue;
           }
           // Sem pontuação: teto num limite de palavra (primeira
           // fala mais cedo, depois ~90 para não picotar).
-          var cap=spoke?90:64;
+          var cap=spoke?90:((typeof ownerContinuousOn==="function"&&ownerContinuousOn())?48:64);
           if(rest.length>=cap){
             var cut=rest.lastIndexOf(" ",cap);
-            if(cut>=(spoke?50:40)){
+            if(cut>=(spoke?50:((typeof ownerContinuousOn==="function"&&ownerContinuousOn())?30:40))){
               enqueue(rest.slice(0,cut));spokenLen+=cut;rest=full.slice(spokenLen);continue;
             }
           }
@@ -23510,6 +23547,7 @@
     if(Date.now()-voicePrewarmedAt<60000)return;voicePrewarmedAt=Date.now();
     try{if(window.speechSynthesis){speechSynthesis.getVoices();pickBrowserVoice();}}catch(e){}
     try{fetch("/api/chat",{method:"OPTIONS"}).catch(function(){});}catch(e){}
+    try{fetch("/api/transcribe",{method:"OPTIONS"}).catch(function(){});}catch(e){}
   }
   // ---------- Pronúncia brasileira na voz escolhida (1.0.114) ----------
   // O Davi usa o William (en-AU) falando português brasileiro, com

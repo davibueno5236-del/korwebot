@@ -309,7 +309,31 @@ export async function handler(req) {
   // ele não responder, devolve silêncio e a próxima volta (250ms)
   // tenta de novo — reserva lenta aqui atrasaria cada palavra.
   const partial = body?.partial === true;
-  let result = await tryCloudflareWhisper(env, data, language, hint, diag, partial);
+  // 1.0.361: conversa contínua (fast) — medido ao vivo, o
+  // Whisper da Cloudflare levou 5,4s quente e 18,8s frio num
+  // áudio de 15s; era o maior gargalo. Na conversa, Groq e
+  // Cloudflare transcrevem EM PARALELO e o primeiro texto
+  // vence; silêncio de um não mata o outro. Fora da conversa,
+  // ordem de antes intacta.
+  const fast = body?.fast === true;
+  let result = null;
+  if (fast) {
+    const racers = [
+      tryGroqWhisper(env, bytes, mime, language, hint, diag),
+      tryCloudflareWhisper(env, data, language, hint, diag, true),
+    ].map((pr) => pr.catch(() => null));
+    result = await new Promise((resolve) => {
+      let settled = 0, silenceResult = null;
+      for (const pr of racers) pr.then((r) => {
+        settled++;
+        if (r && r.text) { resolve(r); return; }
+        if (r && r.silence && !silenceResult) silenceResult = r;
+        if (settled >= racers.length) resolve(silenceResult);
+      });
+    });
+  }
+  if (!result && !fast)
+    result = await tryCloudflareWhisper(env, data, language, hint, diag, partial);
   if (partial && !result)
     result = { silence: true, via: "cloudflare-whisper-large-v3-turbo" };
   if (!result && withinBudget())

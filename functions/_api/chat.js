@@ -220,7 +220,7 @@ export async function handler(req) {
   const siteKb = systemRaw.includes("CONHECIMENTO COMPLETO DO KORWEBOT") ? ""
     : buildSiteKnowledge(messages[messages.length - 1].content, {
         owner: body?.ownerSiteKnowledge === true,
-        cap: briefVoice ? 7000 : 10000,
+        cap: body?.fastVoice ? 2500 : briefVoice ? 7000 : 10000,
       });
   const system = (systemRaw + " " + siteKb).trim();
   // Internet no chat: link na mensagem ou pedido de informação atual
@@ -265,7 +265,12 @@ export async function handler(req) {
        "openrouter:openrouter/free",
        "openrouter:nvidia/nemotron-3.5-lightning:free",
        "openrouter:google/gemma-4-31b-it:free"]
-    : [model, "cloudflare:llama",
+    : body?.fastVoice
+      ? ["groq:openai/gpt-oss-20b", "groq:openai/gpt-oss-120b",
+         "cloudflare:llama", model, "gemini-3.5-flash-lite",
+         "gemini-2.5-flash-lite", "groq:qwen/qwen3.8-27b",
+         "openrouter:openrouter/free"]
+      : [model, "cloudflare:llama",
        "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b",
        "groq:qwen/qwen3.8-27b", "gemini-3.5-flash-lite",
        "gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash",
@@ -291,7 +296,7 @@ export async function handler(req) {
       + languageRule + identityRule + voiceStyle + dualHearingRule + updateSiteRule + (hasBinaryAtt ? attachmentRule : "") + webRule)
     : ((system || `Você é o KorweBot, um assistente pessoal de IA. Responda no idioma ${language}, de forma útil e clara, usando Markdown quando ajudar. O KorweBot não cria imagens nem áudios; se pedirem, explique isso com gentileza.`)
       + languageRule + identityRule + humanStyle + dualHearingRule + updateSiteRule + memoryRule + attachmentRule + fileRule + webRule);
-  const maxTokens = briefVoice ? 192 : body?.brief ? 512 : 2048;
+  const maxTokens = body?.fastVoice ? 128 : briefVoice ? 192 : body?.brief ? 512 : 2048;
   const diag = [];
   const noteDiag = (m, why) => { diag.push(m + ":" + why); console.warn("korwebot chat fallback", m, why); };
 
