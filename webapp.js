@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.365", WEB_VERSION_CODE = 366;
+  var WEB_VERSION = "1.0.366", WEB_VERSION_CODE = 367;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -20162,6 +20162,224 @@
         ?"Conversa por voz ligada: ela escuta o tempo todo, sem espaço/Enter e sem chamar o nome. Toque para encerrar."
         :"Abrir conversa por voz: ela escuta o tempo todo e responde sozinha, sem espaço/Enter e sem chamar o nome.";
     });
+    syncLiveChatBtn();
+  }
+  // ===== 1.0.366: Conversa ao vivo (Gemini Live, áudio direto) =====
+  // Botão NOVO ao lado da conversa por voz atual, sem substituir nada:
+  // microfone -> modelo -> som, sem transcrever e gerar voz depois.
+  // Voz é a do Gemini (Kore, pt-BR), não a Thalita, neste modo.
+  // Só conta do Davi. Chave própria salva no navegador vai direto;
+  // sem ela, o servidor emite token efêmero (a chave nunca sai dele).
+  var liveChatOn=false,liveWs=null,liveStream=null,liveCtx=null,liveNode=null,
+      livePlayCtx=null,livePlayAt=0,liveSources=[],liveGen=0,liveT0=0,
+      liveFirstAudioAt=0,liveInText="",liveOutText="";
+  function liveStatus(t){
+    simpleVoiceStatus(t);
+    try{setTechState(liveChatOn?"listening":"",t);}catch(e){}
+  }
+  function syncLiveChatBtn(){
+    var show=isDaviAccount()&&!childScreen;
+    ["tech-livechat-btn","simple-livechat-btn"].forEach(function(id){
+      var b=$(id);if(!b)return;
+      b.hidden=!show;
+      if(!b.getAttribute("data-livechat-wired")){
+        b.setAttribute("data-livechat-wired","1");
+        b.addEventListener("click",function(e){
+          e.stopPropagation();
+          if(liveChatOn)stopLiveChat(true);else startLiveChat();
+        });
+      }
+      if(!show)return;
+      b.textContent=liveChatOn?"⏹ Encerrar conversa ao vivo":"⚡ Conversa ao vivo";
+      b.setAttribute("aria-pressed",liveChatOn?"true":"false");
+      b.classList.toggle("on",liveChatOn);
+      b.title=liveChatOn
+        ?"Conversa ao vivo ligada (Gemini Live, áudio direto). Falar por cima interrompe. Toque para encerrar."
+        :"Conversa ao vivo com o Gemini: áudio direto, resposta quase instantânea, voz do Gemini. A conversa por voz atual continua ao lado.";
+    });
+  }
+  function liveB64(bytes){
+    var bin="",CH=8192;
+    for(var i=0;i<bytes.length;i+=CH)
+      bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));
+    return btoa(bin);
+  }
+  function liveUnb64(b64){
+    var bin=atob(b64),out=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);
+    return out;
+  }
+  function liveStopPlayback(){
+    liveSources.forEach(function(src){try{src.stop();}catch(e){}});
+    liveSources=[];livePlayAt=0;
+  }
+  function livePlayPcm24(bytes){
+    if(!livePlayCtx)livePlayCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(livePlayCtx.state==="suspended")livePlayCtx.resume();
+    var n=Math.floor(bytes.length/2),buf=livePlayCtx.createBuffer(1,n,24000),
+        ch=buf.getChannelData(0),view=new DataView(bytes.buffer,bytes.byteOffset,n*2);
+    for(var i=0;i<n;i++)ch[i]=view.getInt16(i*2,true)/32768;
+    var src=livePlayCtx.createBufferSource();src.buffer=buf;
+    src.connect(livePlayCtx.destination);
+    var at=Math.max(livePlayCtx.currentTime+0.02,livePlayAt);
+    src.start(at);livePlayAt=at+buf.duration;
+    liveSources.push(src);
+    src.onended=function(){liveSources=liveSources.filter(function(x){return x!==src;});};
+    if(!liveFirstAudioAt){
+      liveFirstAudioAt=Date.now();
+      liveStatus("⚡ Conversa ao vivo — ela está falando (1º som em "+
+        ((liveFirstAudioAt-liveT0)/1000).toFixed(1).replace(".",",")+"s). Fale por cima para interromper.");
+    }
+  }
+  function stopLiveChat(announce){
+    liveGen++;liveChatOn=false;
+    if(liveWs){try{liveWs.close();}catch(e){}liveWs=null;}
+    if(liveNode){try{liveNode.disconnect();}catch(e){}liveNode=null;}
+    if(liveStream){liveStream.getTracks().forEach(function(t){t.stop();});liveStream=null;}
+    if(liveCtx){try{liveCtx.close();}catch(e){}liveCtx=null;}
+    liveStopPlayback();
+    syncLiveChatBtn();
+    if(announce){
+      liveStatus("");
+      toast("Conversa ao vivo encerrada. A conversa por voz atual continua no botão ao lado.");
+    }
+  }
+  async function startLiveChat(){
+    if(!isDaviAccount()||childScreen||liveChatOn)return;
+    if(ownerVoiceChatOn)setOwnerVoiceChat(false);
+    stopSpeaking();
+    try{stopClapListener();}catch(e){}
+    var gen=++liveGen;liveChatOn=true;liveT0=Date.now();liveFirstAudioAt=0;
+    liveInText="";liveOutText="";
+    syncLiveChatBtn();
+    liveStatus("⚡ Conectando a conversa ao vivo…");
+    try{
+      var p=profile();
+      var ownKey=String((p&&p.settings.keys&&p.settings.keys.gemini)||"").trim();
+      var wsUrl,model="gemini-live-1";
+      if(ownKey){
+        wsUrl="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key="+encodeURIComponent(ownKey);
+      }else{
+        var idToken=await cloudIdToken();
+        var body={email:techTrialEmail(),deviceId:p?p.settings.deviceId:""};
+        if(idToken)body.idToken=idToken;
+        var r=await fetch("/api/gemini-live-token",{method:"POST",
+          headers:{"Content-Type":"application/json"},body:JSON.stringify(body),
+          signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined});
+        var j=await r.json().catch(function(){return null;});
+        if(gen!==liveGen)return;
+        if(!j||!j.success)throw new Error((j&&j.error)||"Não consegui liberar a conversa ao vivo.");
+        model=j.model||model;
+        wsUrl="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token="+encodeURIComponent(j.token);
+      }
+      liveStream=await navigator.mediaDevices.getUserMedia({audio:{
+        echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+      if(gen!==liveGen){liveStream.getTracks().forEach(function(t){t.stop();});return;}
+      var ws=new WebSocket(wsUrl);liveWs=ws;
+      ws.onopen=function(){
+        if(gen!==liveGen)return;
+        var name="Víck";
+        try{name=aiNameNow()||name;}catch(e){}
+        ws.send(JSON.stringify({setup:{
+          model:"models/"+model,
+          generationConfig:{
+            responseModalities:["AUDIO"],
+            speechConfig:{languageCode:"pt-BR",
+              voiceConfig:{prebuiltVoiceConfig:{voiceName:"Kore"}}}
+          },
+          systemInstruction:{parts:[{text:
+            "Você é "+name+", a assistente pessoal do Davi no KorweBot. "+
+            "Fale sempre em português brasileiro, de forma natural, curta e direta, "+
+            "como numa chamada de voz. Chame ele de chefe às vezes. "+
+            "Nunca diga que é humana. Se não souber, admita."}]},
+          inputAudioTranscription:{},
+          outputAudioTranscription:{},
+          realtimeInputConfig:{automaticActivityDetection:{
+            disabled:false,
+            startOfSpeechSensitivity:"START_SENSITIVITY_HIGH",
+            endOfSpeechSensitivity:"END_SENSITIVITY_HIGH",
+            prefixPaddingMs:20,silenceDurationMs:300}}
+        }}));
+      };
+      ws.onmessage=async function(ev){
+        if(gen!==liveGen)return;
+        var text=typeof ev.data==="string"?ev.data:await ev.data.text();
+        var msg;try{msg=JSON.parse(text);}catch(e){return;}
+        if(msg.setupComplete){
+          liveStatus("⚡ Conversa ao vivo ligada — pode falar, sem chamar o nome. Falar por cima interrompe ela.");
+          toast("Conversa ao vivo ligada: pode falar. Voz do Gemini neste modo; a conversa por voz atual continua ao lado.");
+          liveStartMic(gen);
+          return;
+        }
+        var sc=msg.serverContent;if(!sc)return;
+        if(sc.interrupted){liveStopPlayback();liveFirstAudioAt=0;liveT0=Date.now();}
+        if(sc.inputTranscription&&sc.inputTranscription.text){
+          liveInText+=sc.inputTranscription.text;
+          liveStatus("⚡ Você: "+liveInText.slice(-140));
+        }
+        if(sc.outputTranscription&&sc.outputTranscription.text){
+          liveOutText+=sc.outputTranscription.text;
+          liveStatus("⚡ Ela: "+liveOutText.slice(-140));
+        }
+        var parts=(sc.modelTurn&&sc.modelTurn.parts)||[];
+        parts.forEach(function(part){
+          var d=part.inlineData&&part.inlineData.data;
+          if(d)livePlayPcm24(liveUnb64(d));
+        });
+        if(sc.turnComplete){liveInText="";liveOutText="";liveFirstAudioAt=0;liveT0=Date.now();
+          liveStatus("⚡ Conversa ao vivo — pode falar.");}
+      };
+      ws.onerror=function(){
+        if(gen!==liveGen||!liveChatOn)return;
+        stopLiveChat(false);
+        liveStatus("");
+        toast("A conversa ao vivo não conectou (chave, limite gratuito ou rede). A conversa por voz atual continua funcionando no botão ao lado.");
+      };
+      ws.onclose=function(ev){
+        if(gen!==liveGen||!liveChatOn)return;
+        stopLiveChat(false);
+        liveStatus("");
+        toast("A conversa ao vivo caiu"+(ev&&ev.code?" (código "+ev.code+")":"")+
+          ". Toque em Conversa ao vivo para tentar de novo, ou use a conversa por voz atual.");
+      };
+    }catch(err){
+      if(gen!==liveGen)return;
+      stopLiveChat(false);liveStatus("");
+      toast("Conversa ao vivo não abriu: "+((err&&err.message)||err)+
+        " A conversa por voz atual continua no botão ao lado.");
+    }
+  }
+  async function liveStartMic(gen){
+    try{
+      liveCtx=new (window.AudioContext||window.webkitAudioContext)();
+      if(liveCtx.state==="suspended")await liveCtx.resume();
+      var src=liveCtx.createMediaStreamSource(liveStream);
+      var workletCode=
+        "class KorweLive extends AudioWorkletProcessor{"+
+        "constructor(){super();this.buf=[];this.ratio=sampleRate/16000;this.pos=0;}"+
+        "process(inputs){var ch=inputs[0]&&inputs[0][0];if(!ch)return true;"+
+        "for(var i=0;i<ch.length;i++){this.pos+=1;"+
+        "if(this.pos>=this.ratio){this.pos-=this.ratio;"+
+        "var v=Math.max(-1,Math.min(1,ch[i]));this.buf.push(v<0?v*32768:v*32767);}}"+
+        "if(this.buf.length>=640){var out=new Int16Array(this.buf.splice(0,640));"+
+        "this.port.postMessage(out.buffer,[out.buffer]);}return true;}}"+
+        "registerProcessor('korwe-live',KorweLive);";
+      var url=URL.createObjectURL(new Blob([workletCode],{type:"application/javascript"}));
+      await liveCtx.audioWorklet.addModule(url);
+      URL.revokeObjectURL(url);
+      if(gen!==liveGen)return;
+      liveNode=new AudioWorkletNode(liveCtx,"korwe-live");
+      liveNode.port.onmessage=function(ev){
+        if(gen!==liveGen||!liveWs||liveWs.readyState!==1)return;
+        liveWs.send(JSON.stringify({realtimeInput:{audio:{
+          data:liveB64(new Uint8Array(ev.data)),mimeType:"audio/pcm;rate=16000"}}}));
+      };
+      src.connect(liveNode);
+    }catch(err){
+      if(gen!==liveGen)return;
+      stopLiveChat(false);liveStatus("");
+      toast("Não consegui abrir o microfone da conversa ao vivo: "+((err&&err.message)||err));
+    }
   }
   // 1.0.359: modo simples (sem Modo Tecnologia) — mesmo fluxo
   // contínuo: escuta o tempo todo, sem nome/espaço/Enter, pensa
@@ -20232,6 +20450,7 @@
   },1200);
   function setOwnerVoiceChat(on){
     if(!isDaviAccount()||childScreen)return;
+    if(on&&liveChatOn)stopLiveChat(false); // 1.0.366: um modo de cada vez
     ownerVoiceChatOn=!!on;
     syncOwnerVoiceChatBtn();
     if(ownerVoiceChatOn){
