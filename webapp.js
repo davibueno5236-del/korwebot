@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.370", WEB_VERSION_CODE = 371;
+  var WEB_VERSION = "1.0.371", WEB_VERSION_CODE = 372;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -7288,13 +7288,20 @@
       '<span class="ev-code-cursor" aria-hidden="true"></span></section>';
   }
   var evCodeTimer=null;
+  // 1.0.371 (correcao do Davi): o codigo NUNCA reinicia nem some.
+  // Escreve palavra por palavra infinitamente: ao acabar um arquivo
+  // continua no proximo, rolando para cima; so o topo ja fora da
+  // vista e descartado para nao pesar no notebook de 4 GB.
+  function evCodeWords(line){
+    return line.match(/\s+|\S+/g)||[""];
+  }
   function evCodeStart(){
     var foto=$("ev-foto");if(!foto)return;
     var panels=foto.querySelectorAll("[data-code-panel]");
     panels.forEach(function(panel,i){
       if(panel.__codeState)return;
-      panel.__codeState={snippet:(i*3)%EV_CODE_SNIPPETS.length,pos:0,wait:0,
-        speed:3+(i%4)};
+      panel.__codeState={snippet:(i*3)%EV_CODE_SNIPPETS.length,line:0,word:0,
+        lines:[""],speed:1+(i%2),tick:i%3};
     });
     if(evCodeTimer)return;
     evCodeTimer=setInterval(function(){
@@ -7305,37 +7312,54 @@
         var pre=panel.querySelector("[data-code-pre]"),
             file=panel.querySelector("[data-code-file]");
         if(!pre)return;
-        if(st.wait>0){st.wait--;return;}
         var snip=EV_CODE_SNIPPETS[st.snippet%EV_CODE_SNIPPETS.length];
         if(file&&file.textContent!==snip.f)file.textContent=snip.f;
-        var full=snip.c.join("\n");
-        st.pos=Math.min(full.length,st.pos+st.speed);
-        pre.textContent=full.slice(0,st.pos);
-        pre.scrollTop=pre.scrollHeight;
-        if(st.pos>=full.length){
-          st.wait=28;st.pos=0;st.snippet++;
-          pre.textContent="";
+        for(var n=0;n<st.speed;n++){
+          var words=evCodeWords(snip.c[st.line]||"");
+          if(st.word<words.length){
+            st.lines[st.lines.length-1]+=words[st.word];
+            st.word++;
+          }else{
+            st.lines.push("");st.line++;st.word=0;
+            if(st.line>=snip.c.length){
+              // continua sem reiniciar: proximo arquivo logo abaixo
+              st.snippet++;st.line=0;
+              snip=EV_CODE_SNIPPETS[st.snippet%EV_CODE_SNIPPETS.length];
+              if(file)file.textContent=snip.f;
+            }
+          }
         }
+        if(st.lines.length>90)st.lines.splice(0,st.lines.length-90);
+        pre.textContent=st.lines.join("\n");
+        pre.scrollTop=pre.scrollHeight;
       });
-    },55);
+    },70);
   }
   function evFotoBuild(){
     var gauges=$("ev-foto-gauges"),left=$("ev-foto-left"),mid=$("ev-foto-midleft"),
         center=$("ev-foto-center"),main=$("ev-foto-mainright"),far=$("ev-foto-farright"),
         bottom=$("ev-foto-bottom");
     if(!gauges||gauges.children.length)return;
-    gauges.innerHTML=evCodePanel("ev-code-mini c1")+evCodePanel("ev-code-mini c2")+
-      evCodePanel("ev-code-mini c3")+evCodePanel("ev-code-mini c4")+
-      evCodePanel("ev-code-mini c2")+evCodePanel("ev-code-mini c1");
-    left.innerHTML=evCodePanel("c1")+
-      '<section class="ev-approved-panel ev-approved-list-panel">'+evFotoPanelHead("▦","AGENDAMENTOS")+
+    // 1.0.371 (correcao do Davi): NAO e tudo codigo. Mistura de
+    // paineis de codigo com paineis reais/essenciais, um maior que
+    // o outro, estilo baguncado e espalhado (classes ev-mix-*).
+    gauges.innerHTML=evFotoGauge("hora","HORA","◷")+
+      evCodePanel("ev-code-mini c2 ev-mix-a")+
+      evFotoGauge("clima","CLIMA","☁")+
+      evFotoGauge("rede","REDE","≋")+
+      evCodePanel("ev-code-mini c3 ev-mix-b")+
+      evFotoGauge("voz","VOZ","🎙");
+    left.innerHTML=evCodePanel("c1 ev-mix-c")+
+      '<section class="ev-approved-panel ev-approved-list-panel ev-mix-d">'+evFotoPanelHead("▦","AGENDAMENTOS")+
         '<div class="ev-approved-list" data-field="schedules"></div>'+
         '<button type="button" class="ev-approved-panel-foot" data-foto-action="settings"><span data-field="schedules-foot">agenda</span><b>›</b></button></section>'+
-      '<section class="ev-approved-panel ev-approved-list-panel">'+evFotoPanelHead("▤","ARQUIVOS")+
+      '<section class="ev-approved-panel ev-approved-list-panel ev-mix-e">'+evFotoPanelHead("▤","ARQUIVOS")+
         '<div class="ev-approved-list" data-field="files"></div>'+
         '<button type="button" class="ev-approved-panel-foot" data-foto-action="library"><span data-field="files-foot">biblioteca</span><b>›</b></button></section>';
-    mid.innerHTML=evCodePanel("c3")+
-      '<button type="button" class="ev-approved-next" data-foto-action="settings" title="Próximo agendamento">'+
+    mid.innerHTML=
+      '<section class="ev-approved-panel ev-approved-list-panel ev-mix-f">'+evFotoPanelHead("✉","CONVERSAS")+
+        '<div class="ev-approved-list" data-field="conversations"></div></section>'+
+      '<button type="button" class="ev-approved-next ev-mix-g" data-foto-action="settings" title="Próximo agendamento">'+
         '<svg viewBox="0 0 140 140" aria-hidden="true"><circle class="ag-track" cx="70" cy="70" r="62"/>'+
         '<g class="ag-spin"><circle class="ag-seg" cx="70" cy="70" r="62"/></g>'+
         '<g class="ag-spin-rev"><circle class="ag-dots" cx="70" cy="70" r="52"/></g>'+
@@ -7347,7 +7371,7 @@
       evFotoBars(42,"ev-approved-voice-wave")+evFotoSphereSvg()+
       '<b data-field="center-state">PRONTA</b></div></div>';
     main.innerHTML=
-      '<section class="ev-approved-panel ev-approved-music" data-field="music-panel">'+evFotoPanelHead("♪","MÚSICA")+
+      '<section class="ev-approved-panel ev-approved-music ev-mix-h" data-field="music-panel">'+evFotoPanelHead("♪","MÚSICA")+
         '<div class="ev-approved-music-now"><div class="ev-approved-album" aria-hidden="true"><span>▶</span><i></i></div>'+
         '<div><small data-field="music-state">nenhuma tocando</small><strong data-field="music-name">Músicas salvas</strong>'+
         '<span data-field="music-count">0 salvas</span></div></div>'+
@@ -7356,20 +7380,25 @@
           '<button type="button" data-foto-action="music-resume" title="Continuar música" aria-label="Continuar música">▶</button>'+
           '<button type="button" data-foto-action="music-stop" title="Parar música" aria-label="Parar música">⏹</button></div>'+
         evFotoBars(36,"ev-approved-equalizer")+'</section>'+
-      evCodePanel("c2");
-    far.innerHTML=evCodePanel("c4")+
-      '<section class="ev-approved-panel ev-approved-list-panel">'+evFotoPanelHead("↗","LINKS")+
+      evCodePanel("c2 ev-mix-i");
+    far.innerHTML=evCodePanel("c4 ev-mix-j")+
+      '<section class="ev-approved-panel ev-approved-list-panel ev-mix-k">'+evFotoPanelHead("↗","LINKS")+
         '<div class="ev-approved-list" data-field="links"></div></section>'+
-      evCodePanel("c1")+
+      '<section class="ev-approved-panel ev-mix-l">'+evFotoPanelHead("☁","CLIMA · SISTEMA")+
+        '<div class="ev-approved-weather-big"><strong data-field="weather-temp">—</strong>'+
+        '<span data-field="weather-cond">carregando</span></div>'+
+        '<div class="ev-approved-kv" data-field="weather-rows"></div></section>'+
       '<label class="ev-approved-model-picker ev-code-model" for="ev-foto-model-select"><span>MODELO SEM API</span>'+
         '<select id="ev-foto-model-select" aria-label="Modelo sem API" title="Modelo sem API"></select></label>';
-    bottom.innerHTML=evCodePanel("c3")+
-      '<section class="ev-approved-panel ev-approved-audio">'+
+    bottom.innerHTML=evCodePanel("c3 ev-mix-m")+
+      '<section class="ev-approved-panel ev-approved-audio ev-mix-n">'+
         '<div class="ev-approved-panel-head"><span aria-hidden="true">🎙</span><strong>VOZ · NÍVEL DE ÁUDIO</strong><i aria-hidden="true"></i></div>'+
         '<div class="ev-approved-audio-stage"><canvas id="ev-wave-canvas" aria-label="Onda de áudio do microfone"></canvas>'+
         evFotoBars(64,"ev-approved-audio-bars")+'<span class="ev-approved-audio-scan" aria-hidden="true"></span></div>'+
         '<div class="ev-approved-audio-scale" aria-hidden="true"><span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span><span>00:25</span><span>00:30</span></div></section>'+
-      evCodePanel("c4");
+      '<section class="ev-approved-panel ev-mix-o">'+evFotoPanelHead("◉","CONTA")+
+        '<div class="ev-approved-kv" data-field="account-rows"></div>'+
+        '<div class="ev-approved-kv"><div><span>plano</span><b data-field="account-plan">verificando</b></div></div></section>';
     evCodeStart();
   }
   function evFotoField(name){
