@@ -1,8 +1,8 @@
-// KorweBot 1.0.366 — token efêmero do Gemini Live (conversa ao vivo).
-// Só a conta verificada do dono (mesmo critério de update-request):
-// e-mail digitado nunca basta. A GEMINI_API_KEY do servidor nunca sai
-// daqui: o navegador recebe só um token de uso único, válido por
-// 30 minutos para a sessão já aberta e 2 minutos para começar.
+// KorweBot 1.0.372 — token efêmero do Gemini Live (conversa ao vivo).
+// Público no modo simples (ordem do Davi); dono sem limite.
+// Público tem teto por aparelho/IP e teto global do dia para não
+// torrar a cota gratuita do servidor. A GEMINI_API_KEY nunca sai
+// daqui: o navegador recebe só um token de uso único.
 import { redis, originAllowed, tokensMatch } from "../_lib.js";
 
 const OWNER_EMAIL = "davibueno5236@gmail.com";
@@ -72,6 +72,27 @@ async function isOwnerRequest(body) {
   return false;
 }
 
+async function publicLiveAllowed(req, body) {
+  const ip = String(req.headers.get("cf-connecting-ip") ||
+    String(req.headers.get("x-forwarded-for") || "").split(",")[0] || "").trim() || "sem-ip";
+  const device = normalizeCode(body?.deviceId);
+  const day = new Date().toISOString().slice(0, 10);
+  const hour = new Date().toISOString().slice(0, 13);
+  const checks = [
+    { key: `korwe:live:ip:${await sha256(ip)}:${hour}`, limit: 4, ttl: 3600 },
+    ...(device.length >= 8
+      ? [{ key: `korwe:live:dev:${await sha256(device)}:${hour}`, limit: 4, ttl: 3600 }]
+      : []),
+    { key: `korwe:live:global:${day}`, limit: 40, ttl: 86400 },
+  ];
+  for (const c of checks) {
+    const n = Number(await redis(["INCR", c.key])) || 0;
+    if (n === 1) await redis(["EXPIRE", c.key, String(c.ttl)]);
+    if (n > c.limit) return false;
+  }
+  return true;
+}
+
 export async function handler(req) {
   const origin = req.headers.get("origin") || "";
   if (origin && !originAllowed(req, origin)) {
@@ -100,18 +121,23 @@ export async function handler(req) {
   } catch {
     return json(400, { success: false, error: "Pedido inválido.", code: "bad_json" }, origin);
   }
-  if (!(await isOwnerRequest(body))) {
-    return json(403, {
-      success: false,
-      error: "A conversa ao vivo está liberada só na conta do dono por enquanto.",
-      code: "owner_only",
-    }, origin);
+  const owner = await isOwnerRequest(body);
+  if (!owner) {
+    let allowed = false;
+    try { allowed = await publicLiveAllowed(req, body); } catch { allowed = false; }
+    if (!allowed) {
+      return json(429, {
+        success: false,
+        error: "A conversa ao vivo gratuita atingiu o limite de agora (a cota do servidor é compartilhada). Tente de novo mais tarde, ou cole sua própria chave do Gemini em Configurações > Minhas chaves de API para usar sem esse limite.",
+        code: "live_rate_limited",
+      }, origin);
+    }
   }
   const apiKey = String(process.env.GEMINI_API_KEY || "").trim();
   if (!apiKey) {
     return json(503, {
       success: false,
-      error: "Sem chave do Gemini no servidor. Cole a sua chave em Configurações > Minhas chaves de API, ou use a conversa por voz atual.",
+      error: "Sem chave do Gemini no servidor. Cole a sua chave em Configurações > Minhas chaves de API, ou use o chat e a voz normais.",
       code: "no_server_key",
     }, origin);
   }
@@ -123,7 +149,7 @@ export async function handler(req) {
       headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
         uses: 1,
-        expireTime: new Date(now + 30 * 60 * 1000).toISOString(),
+        expireTime: new Date(now + (owner ? 30 : 15) * 60 * 1000).toISOString(),
         newSessionExpireTime: new Date(now + 2 * 60 * 1000).toISOString(),
         bidiGenerateContentSetup: {
           model: `models/${LIVE_MODEL}`,
@@ -145,16 +171,16 @@ export async function handler(req) {
       return json(502, {
         success: false,
         error: "O Google não liberou a conversa ao vivo agora" + (msg ? ": " + msg : ".") +
-          " Use a conversa por voz atual enquanto isso.",
+          " Use o chat e a voz normais enquanto isso.",
         code: "token_failed",
         googleStatus: res.status,
       }, origin);
     }
-    return json(200, { success: true, token: name, model: LIVE_MODEL, voice, expiresInSec: 1800 }, origin);
+    return json(200, { success: true, token: name, model: LIVE_MODEL, voice, expiresInSec: owner ? 1800 : 900 }, origin);
   } catch {
     return json(502, {
       success: false,
-      error: "Não consegui falar com o Google agora. Use a conversa por voz atual enquanto isso.",
+      error: "Não consegui falar com o Google agora. Use o chat e a voz normais enquanto isso.",
       code: "token_network",
     }, origin);
   }

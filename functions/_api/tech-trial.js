@@ -421,9 +421,9 @@ async function handler(req) {
     // 1.0.175: Juliana verificada recebe a mesma base de painéis/
     // funções do dono, visual leve sem animações focado no trabalho
     // dela — sem mapa, rua de referência nem nome do Davi.
-    const evPart = evAuthorized ? ownerVisualPart(true)
-      : cloud?.email === JULIANA_EMAIL ? { evVisual: true, julianaVisual: true }
-      : ownerVisualPart(false);
+    // 1.0.372 (ordem do Davi): Modo Tecnologia só para ele.
+    // Juliana mantém as ferramentas dela (julianaTools), sem painéis.
+    const evPart = evAuthorized ? ownerVisualPart(true) : ownerVisualPart(false);
     const julianaPart = { julianaTools: cloud?.email === JULIANA_EMAIL };
 
     // 1.0.200: banco de frases da voz clonada/importada.
@@ -716,6 +716,12 @@ async function handler(req) {
       }
       return json(200, { success: true, state: "unlimited", trialStart: null, remainingMs: null, ...notesPart, ...evPart, ...julianaPart, ...(cloud ? { cloudLinked: true } : {}) }, origin);
     }
+    // 1.0.372: sem teste/plano público do Modo. Público e Juliana
+    // recebem só o chat (notas de perfil e ferramentas dela intactas);
+    // registros antigos de plano/teste ficam guardados, sem acesso.
+    return json(200, { success: true, state: "chat_only", trialStart: null,
+      remainingMs: null, ...notesPart, ...evPart, ...julianaPart,
+      ...(cloud ? { cloudLinked: true } : {}) }, origin);
     // Plano ativo pelo código da pessoa: registro no servidor com
     // vencimento (ativação manual após Pix) ou lista antiga de
     // ambiente. Vencido = volta a valer o teste/bloqueio.
