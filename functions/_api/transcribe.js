@@ -321,6 +321,9 @@ export async function handler(req) {
     const racers = [
       tryGroqWhisper(env, bytes, mime, language, hint, diag),
       tryCloudflareWhisper(env, data, language, hint, diag, true),
+      // 1.0.363: Gemini entra na corrida — fala curta ainda
+      // levava 2,3-4,5s só no Whisper medido ao vivo.
+      tryGeminiAudio(env, data, mime, language, hint, diag),
     ].map((pr) => pr.catch(() => null));
     result = await new Promise((resolve) => {
       let settled = 0, silenceResult = null;
