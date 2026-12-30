@@ -805,8 +805,8 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
          Comando falado continua respondendo só por voz. -->
     <div class="tech-textbar" id="tech-textbar">
       <span class="ttb-grip" aria-hidden="true" title="Arraste para mudar de lugar">⌁</span>
-      <button id="tech-voicechat-btn" type="button" hidden aria-pressed="false">🎙 Conversa por voz</button>
       <button id="tech-livechat-btn" type="button" hidden aria-pressed="false">⚡ Conversa ao vivo</button>
+      <span class="live-voice-controls" id="tech-live-controls" hidden><label>Voz ao vivo <select id="tech-live-voice" aria-label="Voz da conversa ao vivo"><option value="Kore">Kore</option><option value="Zephyr">Zephyr</option><option value="Puck">Puck</option><option value="Charon">Charon</option><option value="Fenrir">Fenrir</option><option value="Leda">Leda</option><option value="Orus">Orus</option><option value="Aoede">Aoede</option><option value="Callirrhoe">Callirrhoe</option><option value="Autonoe">Autonoe</option><option value="Enceladus">Enceladus</option><option value="Iapetus">Iapetus</option><option value="Umbriel">Umbriel</option><option value="Algieba">Algieba</option><option value="Despina">Despina</option><option value="Erinome">Erinome</option><option value="Algenib">Algenib</option><option value="Rasalgethi">Rasalgethi</option><option value="Laomedeia">Laomedeia</option><option value="Achernar">Achernar</option><option value="Alnilam">Alnilam</option><option value="Schedar">Schedar</option><option value="Gacrux">Gacrux</option><option value="Pulcherrima">Pulcherrima</option><option value="Achird">Achird</option><option value="Zubenelgenubi">Zubenelgenubi</option><option value="Vindemiatrix">Vindemiatrix</option><option value="Sadachbia">Sadachbia</option><option value="Sadaltager">Sadaltager</option><option value="Sulafat">Sulafat</option></select></label><label>Velocidade <input id="tech-live-rate" type="range" min="0.5" max="2" step="0.05" value="1" aria-label="Velocidade da voz ao vivo"> <span id="tech-live-rate-val">1,00×</span></label></span>
       <button id="tech-mic-btn" type="button" aria-label="Gravar áudio" title="Gravar áudio: toque, fale pelo tempo que quiser e toque de novo para enviar">🎙</button>
       <span id="tech-rec-indicator" hidden><span class="tri-dot" aria-hidden="true"></span><span id="tech-rec-time">0:00</span><span class="tri-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></span>
       <button id="tech-rec-cancel" type="button" hidden aria-label="Cancelar gravação" title="Cancelar gravação">✕</button>
@@ -920,8 +920,8 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
           <button class="icon-btn" id="attach-file" type="button" title="Anexar arquivo" aria-label="Anexar arquivo"></button>
           <button class="icon-btn" id="attach-image" type="button" title="Anexar imagem" aria-label="Anexar imagem">▦</button>
           <button class="icon-btn" id="paste-image" type="button" title="Colar imagem da área de transferência" aria-label="Colar imagem">⧉</button>
-          <button id="simple-voicechat-btn" type="button" hidden aria-pressed="false">🎙 Conversa por voz</button>
           <button id="simple-livechat-btn" type="button" hidden aria-pressed="false">⚡ Conversa ao vivo</button>
+      <span class="live-voice-controls" id="simple-live-controls" hidden><label>Voz ao vivo <select id="simple-live-voice" aria-label="Voz da conversa ao vivo"><option value="Kore">Kore</option><option value="Zephyr">Zephyr</option><option value="Puck">Puck</option><option value="Charon">Charon</option><option value="Fenrir">Fenrir</option><option value="Leda">Leda</option><option value="Orus">Orus</option><option value="Aoede">Aoede</option><option value="Callirrhoe">Callirrhoe</option><option value="Autonoe">Autonoe</option><option value="Enceladus">Enceladus</option><option value="Iapetus">Iapetus</option><option value="Umbriel">Umbriel</option><option value="Algieba">Algieba</option><option value="Despina">Despina</option><option value="Erinome">Erinome</option><option value="Algenib">Algenib</option><option value="Rasalgethi">Rasalgethi</option><option value="Laomedeia">Laomedeia</option><option value="Achernar">Achernar</option><option value="Alnilam">Alnilam</option><option value="Schedar">Schedar</option><option value="Gacrux">Gacrux</option><option value="Pulcherrima">Pulcherrima</option><option value="Achird">Achird</option><option value="Zubenelgenubi">Zubenelgenubi</option><option value="Vindemiatrix">Vindemiatrix</option><option value="Sadachbia">Sadachbia</option><option value="Sadaltager">Sadaltager</option><option value="Sulafat">Sulafat</option></select></label><label>Velocidade <input id="simple-live-rate" type="range" min="0.5" max="2" step="0.05" value="1" aria-label="Velocidade da voz ao vivo"> <span id="simple-live-rate-val">1,00×</span></label></span>
           <button class="icon-btn" id="record-audio" type="button" title="Gravar áudio" aria-label="Gravar áudio">●</button>
           <span class="hint" id="record-status"></span>
         </div>
@@ -956,7 +956,7 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
 <script src="no-visit.js" defer></script>
 <script src="feedback.js" defer></script>
 <script src="cloud.js?v=1.0.358" defer></script>
-<script src="webapp.js?v=1.0.366" defer></script>
+<script src="webapp.js?v=1.0.367" defer></script>
 <script src="app-installed.js" defer></script>
 <script src="rating.js" defer></script>
 <script src="familia-davi.js?v=1.0.360" defer></script>

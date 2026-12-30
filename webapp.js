@@ -12142,7 +12142,7 @@
     if(label&&typeof ownerContinuousOn==="function"&&ownerContinuousOn()&&
        /espaço para gravar/.test(label))
       label="Conversa por voz ligada — pode falar";
-    if(typeof syncOwnerVoiceChatBtn==="function")syncOwnerVoiceChatBtn();
+    if(typeof syncLiveChatBtn==="function")syncLiveChatBtn();
     var orb=$("tech-orb"),st=$("tech-status");
     if(orb)orb.className="tech-orb"+(state?" "+state:"");
     if(st&&label)st.textContent=techT(label);
@@ -15858,22 +15858,7 @@
     });
   }
   function wireTechMicButton(){
-    var svcb=$("simple-voicechat-btn");
-    if(svcb&&!svcb.getAttribute("data-voicechat-wired")){
-      svcb.setAttribute("data-voicechat-wired","1");
-      svcb.addEventListener("click",function(e){
-        e.stopPropagation();setOwnerVoiceChat(!ownerVoiceChatOn);
-      });
-    }
-    var vcb=$("tech-voicechat-btn");
-    if(vcb&&!vcb.getAttribute("data-voicechat-wired")){
-      vcb.setAttribute("data-voicechat-wired","1");
-      vcb.addEventListener("click",function(e){
-        e.stopPropagation();
-        setOwnerVoiceChat(!ownerVoiceChatOn);
-      });
-    }
-    syncOwnerVoiceChatBtn();
+    if(typeof syncLiveChatBtn==="function")syncLiveChatBtn();
     var mic=$("tech-mic-btn"),cancel=$("tech-rec-cancel");
     if(mic&&!mic.getAttribute("data-tech-mic-wired")){
       mic.setAttribute("data-tech-mic-wired","1");
@@ -16394,12 +16379,6 @@
   function wireTechStage(){
     wireTechDrag();wireTechTextBar();wireTechMicButton();applyTechLayout();
     var orb=$("tech-orb");if(orb)orb.addEventListener("click",function(){
-      // 1.0.358: na conta dele, tocar na bola abre/encerra a
-      // conversa por voz contínua (sem espaço/Enter/nome).
-      if(typeof ownerRecOnly==="function"&&ownerRecOnly()&&
-         !techEntrySeq.active){
-        setOwnerVoiceChat(!ownerVoiceChatOn);return;
-      }
       // 1.0.119: clicando enquanto ela escuta/fala (ou na sequência
       // de entrada), para escuta e fala juntas e fica em silêncio.
       var speakingNow=(window.speechSynthesis&&speechSynthesis.speaking)||
@@ -20133,39 +20112,55 @@
   // 1.0.243: na conta do Davi, voz só por gravação manual
   // (espaço grava, Enter envia, ou o microfone da barra).
   function ownerRecOnly(){return isDaviAccount();}
-  // 1.0.358 (ordem do Davi): conversa por voz contínua que nem
-  // chamada de voz — abre pelo botão visível, ela escuta o tempo
-  // todo sem espaço/Enter e sem chamar o nome, responde após
-  // ~500ms de pausa, pensa enquanto ele fala (especulação nas
-  // parciais) e falar por cima interrompe. Desligado = esquema
-  // espaço/Enter de antes, intacto como alternativa.
+  // 1.0.367 (ordem do Davi): conversa por voz antiga removida.
+  // Compatibilidade inerte para o núcleo ao vivo não ser tocado:
   var ownerVoiceChatOn=false;
-  function ownerContinuousOn(){
-    return ownerVoiceChatOn&&isDaviAccount()&&!childScreen;
+  function ownerContinuousOn(){return false;}
+  function setOwnerVoiceChat(){}
+  var LIVE_VOICES=["Kore","Zephyr","Puck","Charon","Fenrir","Leda","Orus","Aoede","Callirrhoe","Autonoe","Enceladus","Iapetus","Umbriel","Algieba","Despina","Erinome","Algenib","Rasalgethi","Laomedeia","Achernar","Alnilam","Schedar","Gacrux","Pulcherrima","Achird","Zubenelgenubi","Vindemiatrix","Sadachbia","Sadaltager","Sulafat"];
+  function liveVoiceName(){
+    try{var v=localStorage.getItem("korwe_live_voice")||"Kore";
+      return LIVE_VOICES.indexOf(v)>=0?v:"Kore";}catch(e){return "Kore";}
   }
-  function syncOwnerVoiceChatBtn(){
+  function liveVoiceRate(){
+    try{var r=parseFloat(localStorage.getItem("korwe_live_rate")||"1");
+      return isFinite(r)?Math.min(2,Math.max(0.5,r)):1;}catch(e){return 1;}
+  }
+  function syncLiveVoiceControls(){
     var show=isDaviAccount()&&!childScreen;
-    ["tech-voicechat-btn","simple-voicechat-btn"].forEach(function(id){
-      var b=$(id);if(!b)return;
-      b.hidden=!show;
-      if(!b.getAttribute("data-voicechat-wired")){
-        b.setAttribute("data-voicechat-wired","1");
-        b.addEventListener("click",function(e){
-          e.stopPropagation();setOwnerVoiceChat(!ownerVoiceChatOn);
-        });
+    ["tech","simple"].forEach(function(prefix){
+      var box=$(prefix+"-live-controls"),sel=$(prefix+"-live-voice"),
+          rate=$(prefix+"-live-rate"),val=$(prefix+"-live-rate-val");
+      if(box)box.hidden=!show;
+      if(sel){
+        sel.value=liveVoiceName();
+        if(!sel.getAttribute("data-live-voice-wired")){
+          sel.setAttribute("data-live-voice-wired","1");
+          sel.addEventListener("change",function(){
+            try{localStorage.setItem("korwe_live_voice",sel.value);}catch(e){}
+            syncLiveVoiceControls();
+            toast("Voz ao vivo: "+sel.value+". Vale na próxima vez que abrir a conversa ao vivo.");
+          });
+        }
       }
-      if(!show)return;
-      b.textContent=ownerVoiceChatOn?"⏹ Encerrar conversa por voz":"🎙 Conversa por voz";
-      b.setAttribute("aria-pressed",ownerVoiceChatOn?"true":"false");
-      b.classList.toggle("on",ownerVoiceChatOn);
-      b.title=ownerVoiceChatOn
-        ?"Conversa por voz ligada: ela escuta o tempo todo, sem espaço/Enter e sem chamar o nome. Toque para encerrar."
-        :"Abrir conversa por voz: ela escuta o tempo todo e responde sozinha, sem espaço/Enter e sem chamar o nome.";
+      if(rate){
+        rate.value=String(liveVoiceRate());
+        if(val)val.textContent=liveVoiceRate().toFixed(2).replace(".",",")+"×";
+        if(!rate.getAttribute("data-live-rate-wired")){
+          rate.setAttribute("data-live-rate-wired","1");
+          rate.addEventListener("input",function(){
+            var r=Math.min(2,Math.max(0.5,parseFloat(rate.value)||1));
+            try{localStorage.setItem("korwe_live_rate",String(r));}catch(e){}
+            if(typeof liveSources!=="undefined")
+              liveSources.forEach(function(src){try{src.playbackRate.value=r;}catch(e){}});
+            syncLiveVoiceControls();
+          });
+        }
+      }
     });
-    syncLiveChatBtn();
   }
   // ===== 1.0.366: Conversa ao vivo (Gemini Live, áudio direto) =====
-  // Botão NOVO ao lado da conversa por voz atual, sem substituir nada:
+  // Botão da conversa ao vivo (1.0.367: é o único modo contínuo dele):
   // microfone -> modelo -> som, sem transcrever e gerar voz depois.
   // Voz é a do Gemini (Kore, pt-BR), não a Thalita, neste modo.
   // Só conta do Davi. Chave própria salva no navegador vai direto;
@@ -20178,6 +20173,7 @@
     try{setTechState(liveChatOn?"listening":"",t);}catch(e){}
   }
   function syncLiveChatBtn(){
+    syncLiveVoiceControls();
     var show=isDaviAccount()&&!childScreen;
     ["tech-livechat-btn","simple-livechat-btn"].forEach(function(id){
       var b=$(id);if(!b)return;
@@ -20195,7 +20191,7 @@
       b.classList.toggle("on",liveChatOn);
       b.title=liveChatOn
         ?"Conversa ao vivo ligada (Gemini Live, áudio direto). Falar por cima interrompe. Toque para encerrar."
-        :"Conversa ao vivo com o Gemini: áudio direto, resposta quase instantânea, voz do Gemini. A conversa por voz atual continua ao lado.";
+        :"Conversa ao vivo com o Gemini: áudio direto, resposta quase instantânea, voz do Gemini.";
     });
   }
   function liveB64(bytes){
@@ -20219,10 +20215,10 @@
     var n=Math.floor(bytes.length/2),buf=livePlayCtx.createBuffer(1,n,24000),
         ch=buf.getChannelData(0),view=new DataView(bytes.buffer,bytes.byteOffset,n*2);
     for(var i=0;i<n;i++)ch[i]=view.getInt16(i*2,true)/32768;
-    var src=livePlayCtx.createBufferSource();src.buffer=buf;
+    var src=livePlayCtx.createBufferSource();src.buffer=buf;src.playbackRate.value=liveVoiceRate();
     src.connect(livePlayCtx.destination);
     var at=Math.max(livePlayCtx.currentTime+0.02,livePlayAt);
-    src.start(at);livePlayAt=at+buf.duration;
+    src.start(at);livePlayAt=at+buf.duration/liveVoiceRate();
     liveSources.push(src);
     src.onended=function(){liveSources=liveSources.filter(function(x){return x!==src;});};
     if(!liveFirstAudioAt){
@@ -20241,7 +20237,7 @@
     syncLiveChatBtn();
     if(announce){
       liveStatus("");
-      toast("Conversa ao vivo encerrada. A conversa por voz atual continua no botão ao lado.");
+      toast("Conversa ao vivo encerrada.");
     }
   }
   async function startLiveChat(){
@@ -20285,7 +20281,7 @@
           generationConfig:{
             responseModalities:["AUDIO"],
             speechConfig:{languageCode:"pt-BR",
-              voiceConfig:{prebuiltVoiceConfig:{voiceName:"Kore"}}}
+              voiceConfig:{prebuiltVoiceConfig:{voiceName:liveVoiceName()}}}
           },
           systemInstruction:{parts:[{text:
             "Você é "+name+", a assistente pessoal do Davi no KorweBot. "+
@@ -20307,7 +20303,7 @@
         var msg;try{msg=JSON.parse(text);}catch(e){return;}
         if(msg.setupComplete){
           liveStatus("⚡ Conversa ao vivo ligada — pode falar, sem chamar o nome. Falar por cima interrompe ela.");
-          toast("Conversa ao vivo ligada: pode falar. Voz do Gemini neste modo; a conversa por voz atual continua ao lado.");
+          toast("Conversa ao vivo ligada: pode falar. Voz do Gemini neste modo.");
           liveStartMic(gen);
           return;
         }
@@ -20333,20 +20329,20 @@
         if(gen!==liveGen||!liveChatOn)return;
         stopLiveChat(false);
         liveStatus("");
-        toast("A conversa ao vivo não conectou (chave, limite gratuito ou rede). A conversa por voz atual continua funcionando no botão ao lado.");
+        toast("A conversa ao vivo não conectou (chave, limite gratuito ou rede). Toque de novo para tentar.");
       };
       ws.onclose=function(ev){
         if(gen!==liveGen||!liveChatOn)return;
         stopLiveChat(false);
         liveStatus("");
         toast("A conversa ao vivo caiu"+(ev&&ev.code?" (código "+ev.code+")":"")+
-          ". Toque em Conversa ao vivo para tentar de novo, ou use a conversa por voz atual.");
+          ". Toque em Conversa ao vivo para tentar de novo.");
       };
     }catch(err){
       if(gen!==liveGen)return;
       stopLiveChat(false);liveStatus("");
       toast("Conversa ao vivo não abriu: "+((err&&err.message)||err)+
-        " A conversa por voz atual continua no botão ao lado.");
+        " Toque de novo para tentar.");
     }
   }
   async function liveStartMic(gen){
@@ -20381,107 +20377,7 @@
       toast("Não consegui abrir o microfone da conversa ao vivo: "+((err&&err.message)||err));
     }
   }
-  // 1.0.359: modo simples (sem Modo Tecnologia) — mesmo fluxo
-  // contínuo: escuta o tempo todo, sem nome/espaço/Enter, pensa
-  // nas parciais, responde falado (techAskAndSpeak) e reabre.
-  var simpleVoiceBusy=false,simpleVoiceRec=null;
   function simpleVoiceStatus(t){var el=$("record-status");if(el)el.textContent=t||"";}
-  function simpleVoiceLoop(){
-    if(!ownerContinuousOn()||techOn()||simpleVoiceBusy)return;
-    simpleVoiceBusy=true;pauseWakeListener();prewarmVoice();
-    try{stopClapListener();}catch(e){}
-    var gen=++techVoiceGen,delivered=false,spec=null,specTimer=null,lastPartial="";
-    stopSpeaking();simpleVoiceStatus("🎙 Conversa por voz ligada — pode falar");
-    simpleVoiceRec=listenOnce(function(heard){
-      delivered=true;simpleVoiceRec=null;
-      simpleVoiceStatus("🎙 Ouvi: \u201c"+heard+"\u201d — processando…"+(kb361.ouviMs!=null?" (ouvi em "+kb361Fmt(kb361.ouviMs)+")":""));
-      if(specTimer)clearTimeout(specTimer);
-      if(gen!==techVoiceGen){if(spec)spec.cancel();simpleVoiceBusy=false;return;}
-      techAskAndSpeak(heard,gen,spec).catch(function(err){
-        toast("Não consegui responder agora: "+((err&&err.message)||err));
-      }).then(function(){
-        simpleVoiceBusy=false;
-        if(gen===techVoiceGen&&ownerContinuousOn()&&!techOn())
-          setTimeout(simpleVoiceLoop,50);
-      });
-    },function(st){
-      if(st==="idle"&&simpleVoiceBusy&&gen===techVoiceGen&&ownerContinuousOn()){
-        setTimeout(function(){
-          if(!delivered&&ownerContinuousOn()&&!techOn()){
-            simpleVoiceBusy=false;simpleVoiceRec=null;simpleVoiceLoop();
-          }
-        },80);
-      }
-    },function(partial){
-      if(gen!==techVoiceGen)return;
-      simpleVoiceStatus("🎙 Ouvindo: "+partial);
-      lastPartial=partial;
-      if(specTimer)clearTimeout(specTimer);
-      specTimer=setTimeout(function(){
-        if(gen!==techVoiceGen||lastPartial!==partial)return;
-        if(spec&&spec.matches(partial))return;
-        var conv=activeConv();if(!conv)conv=newConversation();
-        var base=conv.messages.filter(function(m){return!m.error;}).slice(-12)
-          .map(function(m){return{role:m.role,content:m.content,attachments:m.attachments};});
-        var next=startVoiceSpeculation(partial,base);
-        if(next){if(spec)spec.cancel();spec=next;}
-      },90);
-    },{noHoldSpace:true,serverOnly:true,continuous360:true,
-      onLevel:function(rms,pk,speech){
-        if(gen!==techVoiceGen||delivered)return;
-        var now=Date.now();
-        if(now-(simpleVoiceLoop._diagAt||0)<350)return;
-        simpleVoiceLoop._diagAt=now;
-        simpleVoiceStatus(speech
-          ?"🎙 Ouvindo você… (nível "+Math.round(Math.min(100,pk*100))+"%)"
-          :"🎙 Conversa por voz ligada — pode falar (microfone nível "+
-            Math.round(Math.min(100,pk*100))+"%)");
-      }});
-    if(!simpleVoiceRec){simpleVoiceBusy=false;simpleVoiceStatus("");}
-  }
-  // Vigia: conversa aberta nunca fica morta por um retorno cedo
-  // (gravação espaço ativa, mic manual, troca de modo).
-  setInterval(function(){
-    if(!ownerContinuousOn())return;
-    if(techOn()){
-      if(!techVoiceBusy&&!(typeof techRec!=="undefined"&&techRec.active)&&
-         techVoiceState!=="speaking"&&techVoiceState!=="processing")techTalk();
-    }else if(!simpleVoiceBusy)simpleVoiceLoop();
-  },1200);
-  function setOwnerVoiceChat(on){
-    if(!isDaviAccount()||childScreen)return;
-    if(on&&liveChatOn)stopLiveChat(false); // 1.0.366: um modo de cada vez
-    ownerVoiceChatOn=!!on;
-    syncOwnerVoiceChatBtn();
-    if(ownerVoiceChatOn){
-      try{stopClapListener();}catch(e){}
-      // Abre a conversa: libera microfone manual/digitação, para
-      // gravação espaço/Enter se houver e entra na escuta contínua
-      // (techTalk -> listenOnce, parciais especulativas, pausa de
-      // ~500ms libera, streaming até a voz, loop reabre sozinho).
-      if(typeof releaseTechCallMicOff==="function")releaseTechCallMicOff(false);
-      if(typeof releaseTechManualMicOff==="function")releaseTechManualMicOff();
-      if(typeof releaseTechTypingMicOff==="function")releaseTechTypingMicOff();
-      if(typeof techRec!=="undefined"&&techRec.active)
-        stopTechRecording(false,true);
-      techVoiceBusy=false;
-      toast("Conversa por voz ligada: pode falar, sem espaço, sem Enter e sem chamar o nome. Falar por cima interrompe ela. Toque em Encerrar para sair.");
-      if(techOn())techTalk();else simpleVoiceLoop();
-    }else{
-      // Encerra de verdade: corta escuta e fala, volta ao espaço/Enter.
-      techVoiceGen++;techVoiceBusy=false;
-      if(typeof techActiveRec!=="undefined"&&techActiveRec){
-        try{techActiveRec.abort();}catch(e){}techActiveRec=null;}
-      try{stopTechBarge(true);}catch(e){}
-      if(simpleVoiceRec){try{simpleVoiceRec.abort();}catch(e){}simpleVoiceRec=null;}
-      simpleVoiceBusy=false;simpleVoiceStatus("");
-      stopSpeaking();
-      if(typeof flowLiveReset==="function")flowLiveReset();
-      setTechState("","Aperte espaço para gravar · Enter envia");
-      toast("Conversa por voz encerrada. Espaço grava, Enter envia, como antes.");
-    }
-    if(typeof updateWakeUI==="function")updateWakeUI();
-  }
   function autoTreatment(){
     if(isDaviAccount())return "chefe";
     var p=profile();
@@ -22520,7 +22416,7 @@
         :(on?("Escuta ativada 24h com o site aberto: ela transcreve e entende enquanto você fala e responde após meio segundo de pausa. Ouvindo o nome “"+name+"”: diga só o nome para ela responder e abrir a escuta, ou fale o nome antes ou depois da frase. Desativar para de escutar e de falar na hora. Mantenha esta aba aberta e permita o microfone."):"Sistema de escuta desativado: ela não escuta nada. Ative para escutar 24h com a aba aberta."));
     });
     if(typeof syncEvVoiceButton==="function")syncEvVoiceButton();
-    if(typeof syncOwnerVoiceChatBtn==="function")syncOwnerVoiceChatBtn();
+    if(typeof syncLiveChatBtn==="function")syncLiveChatBtn();
     syncListenIndicator();
     wakeDiagRender();
   }
@@ -25541,9 +25437,9 @@
   function openVoice(){
     prewarmVoice();
     if(typeof ownerRecOnly==="function"&&ownerRecOnly()){
-      if(techOn()){closeAllScreens();setOwnerVoiceChat(true);}
+      if(techOn()){closeAllScreens();if(!liveChatOn)startLiveChat();}
       else{
-        toast("Aperte espaço para gravar o áudio e Enter para enviar.");
+        toast("Toque em Conversa ao vivo para falar, ou aperte espaço para gravar e Enter para enviar.");
         var ci=$("composer-input");if(ci)ci.focus();
       }
       return;
