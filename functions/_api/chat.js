@@ -360,10 +360,15 @@ export async function handler(req) {
     return { reply };
   }
 
-  // Workers AI (Cloudflare): reserva que não depende de chave nem
-  // de cota de terceiros. Sem streaming próprio: devolve o texto
-  // pronto e o caminho stream emite como um pedaço só.
-  async function tryCloudflareText(spec) {
+  // Workers AI (Cloudflare): modelo padrão sem API, não depende
+  // de chave nem de cota de terceiros.
+  // 1.0.357 (ordem do Davi, 30/12): streaming ATÉ A VOZ — antes o
+  // padrão segurava a resposta inteira e soltava um pedaço só no
+  // fim, então a voz só começava depois de gerar tudo. Agora pede
+  // stream:true ao Workers AI e repassa cada pedaço conforme
+  // chega; o cliente fala a primeira frase sem esperar o resto.
+  // Se o modelo não devolver stream, cai no texto pronto de antes.
+  async function tryCloudflareText(spec, stream) {
     const ai = env && env.AI;
     if (!ai || typeof ai.run !== "function") { noteDiag(spec, "sem-binding"); return null; }
     if (hasBinaryAtt) { noteDiag(spec, "anexo-binario"); return null; }
@@ -373,9 +378,14 @@ export async function handler(req) {
     for (const cfModel of ["@cf/meta/llama-3.1-8b-instruct-fp8-fast", "@cf/google/gemma-4-26b-a4b-it", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"]) {
       try {
         const out = await Promise.race([
-          ai.run(cfModel, { messages: cfMessages, max_tokens: maxTokens }),
+          ai.run(cfModel, { messages: cfMessages, max_tokens: maxTokens, ...(stream ? { stream: true } : {}) }),
           new Promise((_, reject) => setTimeout(() => reject(new Error("tempo-esgotado")), briefVoice ? 12000 : 20000)),
         ]);
+        // Stream de verdade: ReadableStream de eventos SSE do
+        // Workers AI (data: {"response":"..."}), repassado pedaço
+        // a pedaço pelo transform abaixo (kind "cloudflare").
+        if (stream && out && typeof out.getReader === "function")
+          return { streamBody: out, kind: "cloudflare" };
         const reply = String(out?.response || out?.result?.response || "").trim();
         if (reply) return { reply };
         noteDiag(spec, "vazio");
@@ -385,7 +395,7 @@ export async function handler(req) {
   }
 
   const tryModel = (spec, stream) =>
-    spec.startsWith("cloudflare:") ? tryCloudflareText(spec)
+    spec.startsWith("cloudflare:") ? tryCloudflareText(spec, stream)
     : (spec.startsWith("groq:") || spec.startsWith("openrouter:"))
       ? tryOpenAiCompat(spec, stream) : tryGemini(spec, stream);
 
@@ -420,7 +430,11 @@ export async function handler(req) {
               const j = JSON.parse(data);
               const delta = r.kind === "gemini"
                 ? (j?.candidates?.[0]?.content?.parts || []).map((x) => x?.text || "").join("")
-                : (j?.choices?.[0]?.delta?.content || "");
+                : r.kind === "cloudflare"
+                  // Workers AI: {"response":"pedaço"}; alguns
+                  // modelos usam formato OpenAI (choices/delta).
+                  ? String(j?.response || j?.choices?.[0]?.delta?.content || "")
+                  : (j?.choices?.[0]?.delta?.content || "");
               if (delta) { sentAny = true; controller.enqueue(enc.encode(`data: ${JSON.stringify({ delta })}\n\n`)); }
             } catch {}
           }

@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.356", WEB_VERSION_CODE = 357;
+  var WEB_VERSION = "1.0.357", WEB_VERSION_CODE = 358;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -23176,6 +23176,10 @@
     function flushPending(){
       var text=pending.trim();pending="";if(!text)return;
       spoke=true;
+      // 1.0.357: Álex (Andrew no servidor) pré-gera esta frase já
+      // agora, enquanto a anterior ainda toca — sem isso a geração
+      // só começava no fim da fala anterior e abria pausa.
+      try{if(typeof alexPrefetch==="function")alexPrefetch(text);}catch(e){}
       chain=chain.then(function(){
         if(cancelled||seq!==voiceSpeakSeq)return;
         voiceTimeMark("speak");
@@ -23208,14 +23212,19 @@
           }
           // Frase longa ainda gerando: fala o trecho até a vírgula/
           // ponto-e-vírgula (1.0.106), sem esperar o ponto final.
+          // 1.0.357: a PRIMEIRA fala sai ainda mais cedo (trecho de
+          // 26+ caracteres), para a voz começar no primeiro pedaço
+          // do streaming; as seguintes mantêm o ritmo de antes.
           m=rest.match(/^[\s\S]*?[,;:](?=\s)/);
-          if(m&&m[0].trim().length>=42){
+          if(m&&m[0].trim().length>=(spoke?42:26)){
             enqueue(m[0]);spokenLen+=m[0].length;rest=full.slice(spokenLen);continue;
           }
-          // Sem pontuação: teto de ~90 caracteres num limite de palavra.
-          if(rest.length>=90){
-            var cut=rest.lastIndexOf(" ",90);
-            if(cut>=50){
+          // Sem pontuação: teto num limite de palavra (primeira
+          // fala mais cedo, depois ~90 para não picotar).
+          var cap=spoke?90:64;
+          if(rest.length>=cap){
+            var cut=rest.lastIndexOf(" ",cap);
+            if(cut>=(spoke?50:40)){
               enqueue(rest.slice(0,cut));spokenLen+=cut;rest=full.slice(spokenLen);continue;
             }
           }
@@ -24726,6 +24735,23 @@
         if(!blob||blob.size<500)
           throw new Error("a Microsoft devolveu áudio vazio");
         return{blob:blob,playbackRate:1};});
+  }
+  // 1.0.357: pré-gera o áudio do Álex para a próxima frase do
+  // streaming enquanto a atual ainda toca (mesma chave de cache
+  // do alexSpeak, então a fala reaproveita sem gerar de novo).
+  function alexPrefetch(text){
+    if(!alexVoiceOn())return;
+    var rate=Math.max(0.5,Math.min(2,speechRateSetting()));
+    speechChunks(String(text||"").replace(/[#*`>]/g,"")).forEach(function(chunk){
+      var ck=rate.toFixed(2)+"|pt-BR|"+chunk;
+      if(!alexTtsCache[ck]){
+        var pr=alexAndrewFetchBlob(chunk,rate);
+        alexTtsCache[ck]=pr;
+        pr.catch(function(){delete alexTtsCache[ck];});
+        var keys=Object.keys(alexTtsCache);
+        if(keys.length>80)delete alexTtsCache[keys[0]];
+      }
+    });
   }
   function alexSpeak(text,queued,opts){
     var chunks=speechChunks(text);
