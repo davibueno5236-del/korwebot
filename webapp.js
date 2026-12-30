@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.373", WEB_VERSION_CODE = 374;
+  var WEB_VERSION = "1.0.374", WEB_VERSION_CODE = 374;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -20213,7 +20213,7 @@
       livePlayCtx=null,livePlayAt=0,liveSources=[],liveGen=0,liveT0=0,
       liveFirstAudioAt=0,liveInText="",liveOutText="",liveSetupDone=false;
   var liveTokenCache=null,liveTokenPromise=null;
-  // 1.0.373 minimo atraso: pre-busca do passe ao encostar no botao
+  // 1.0.374 minimo atraso: pre-busca do passe ao encostar no botao
   // (nao ao abrir a pagina, para nao queimar cota do publico) + cache
   // curto por voz. Token e de uso unico: consumido ao ligar.
   function livePrefetchToken(){
@@ -20417,7 +20417,7 @@
       if(livePlayCtx.state==="suspended")livePlayCtx.resume();
       var ownKey=String((p&&p.settings.keys&&p.settings.keys.gemini)||"").trim();
       var wsUrl,model="gemini-live-1";
-      // 1.0.373: microfone abre em paralelo com o passe (antes era fila)
+      // 1.0.374: microfone abre em paralelo com o passe (antes era fila)
       var micP=navigator.mediaDevices.getUserMedia({audio:{
         echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
       if(ownKey){

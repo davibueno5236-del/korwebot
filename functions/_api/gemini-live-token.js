@@ -54,9 +54,27 @@ async function verifiedCloudIdentity(idToken) {
     return null;
   }
 }
-async function isOwnerRequest(body) {
+async function isOwnerRequest(req, body) {
   const cloud = await verifiedCloudIdentity(body?.idToken);
   if (cloud && cloud.email === OWNER_EMAIL) return true;
+  // 1.0.374: aplicativo Windows do Davi não tem login Google; ele
+  // cola o código de dono uma vez no app e o servidor confere o
+  // hash guardado (mesmo do claim-owner), com limite de tentativas
+  // por IP. Sem isso o app caía no limite público compartilhado.
+  const ownerCode = String(body?.ownerCode || "").trim().toUpperCase();
+  if (ownerCode) {
+    try {
+      const ip = String(req.headers.get("cf-connecting-ip") ||
+        String(req.headers.get("x-forwarded-for") || "").split(",")[0] || "").trim() || "sem-ip";
+      const attemptKey = `korwe:owner:attempts:liveapp:${await sha256(ip)}`;
+      const attempts = Number(await redis(["INCR", attemptKey])) || 0;
+      if (attempts === 1) await redis(["EXPIRE", attemptKey, "86400"]);
+      if (attempts <= 60) {
+        const stored = String(await redis(["GET", "korwe:owner:codehash"]) || "");
+        if (stored && tokensMatch(await sha256(ownerCode), stored)) return true;
+      }
+    } catch {}
+  }
   const email = String(body?.email || "").trim().toLowerCase();
   const device = normalizeCode(body?.deviceId);
   try {
@@ -121,14 +139,14 @@ export async function handler(req) {
   } catch {
     return json(400, { success: false, error: "Pedido inválido.", code: "bad_json" }, origin);
   }
-  const owner = await isOwnerRequest(body);
+  const owner = await isOwnerRequest(req, body);
   if (!owner) {
     let allowed = false;
     try { allowed = await publicLiveAllowed(req, body); } catch { allowed = false; }
     if (!allowed) {
       return json(429, {
         success: false,
-        error: "A conversa ao vivo gratuita atingiu o limite de agora (a cota do servidor é compartilhada). Tente de novo mais tarde, ou cole sua própria chave do Gemini em Configurações > Minhas chaves de API para usar sem esse limite.",
+        error: "A conversa ao vivo gratuita atingiu o limite de agora (a cota do servidor é compartilhada). Tente de novo mais tarde, cole sua própria chave do Gemini, ou — no aplicativo do Davi — cole o código de dono no campo dele para sair do limite público.",
         code: "live_rate_limited",
       }, origin);
     }
