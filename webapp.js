@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.357", WEB_VERSION_CODE = 358;
+  var WEB_VERSION = "1.0.358", WEB_VERSION_CODE = 359;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -12117,6 +12117,10 @@
         techProcessingWatchdog=null;}
       techSfxProcCapped=false;
     }
+    if(label&&typeof ownerContinuousOn==="function"&&ownerContinuousOn()&&
+       /espaço para gravar/.test(label))
+      label="Conversa por voz ligada — pode falar";
+    if(typeof syncOwnerVoiceChatBtn==="function")syncOwnerVoiceChatBtn();
     var orb=$("tech-orb"),st=$("tech-status");
     if(orb)orb.className="tech-orb"+(state?" "+state:"");
     if(st&&label)st.textContent=techT(label);
@@ -12435,7 +12439,8 @@
       (typeof globalSpeakDepth!=="undefined"&&globalSpeakDepth>0);
   }
   function startTechBarge(){
-    if(typeof ownerRecOnly==="function"&&ownerRecOnly())return; // 1.0.243: sem escuta automática na conta dele
+    if(typeof ownerRecOnly==="function"&&ownerRecOnly()&&
+       !(typeof ownerContinuousOn==="function"&&ownerContinuousOn()))return;
     if(ownerVisualOnly())return; // 1.0.233: não bloqueia (voz no site)
     if(typeof speakerGuardStart==="function")speakerGuardStart();
     if(techBargeRec||techBargeInterrupted||!SR||!speechBargeSpeakingNow()||techAnyCaptureOff())return;
@@ -14278,6 +14283,8 @@
     if(spaceReleaseHintEl)spaceReleaseHintEl.hidden=!show;
   }
   function spaceOnlyMode(){
+    if(typeof ownerContinuousOn==="function"&&ownerContinuousOn())
+      return false; // 1.0.358: conversa contínua não espera espaço
     // Decisão do Davi (2026-12-16): na conta dele ela só responde
     // ao apertar espaço; silêncio longo não dispara nada. Outras
     // contas/sem teclado mantêm a pausa de 0,5s.
@@ -15825,6 +15832,15 @@
     });
   }
   function wireTechMicButton(){
+    var vcb=$("tech-voicechat-btn");
+    if(vcb&&!vcb.getAttribute("data-voicechat-wired")){
+      vcb.setAttribute("data-voicechat-wired","1");
+      vcb.addEventListener("click",function(e){
+        e.stopPropagation();
+        setOwnerVoiceChat(!ownerVoiceChatOn);
+      });
+    }
+    syncOwnerVoiceChatBtn();
     var mic=$("tech-mic-btn"),cancel=$("tech-rec-cancel");
     if(mic&&!mic.getAttribute("data-tech-mic-wired")){
       mic.setAttribute("data-tech-mic-wired","1");
@@ -15848,7 +15864,8 @@
   }
   function techTalk(){
     if(!techOn())return;
-    if(typeof ownerRecOnly==="function"&&ownerRecOnly()){
+    if(typeof ownerRecOnly==="function"&&ownerRecOnly()&&
+       !(typeof ownerContinuousOn==="function"&&ownerContinuousOn())){
       if(!techVoiceBusy)
         setTechState("","Aperte espaço para gravar · Enter envia");
       return;
@@ -15904,7 +15921,15 @@
         setTimeout(function(){if(gen===techVoiceGen&&techOn())techTalk();},50);
       });
     },function(s){
-      if(s==="idle"&&techVoiceBusy&&gen===techVoiceGen){
+      if(s==="idle"&&techVoiceBusy&&gen===techVoiceGen&&
+         typeof ownerContinuousOn==="function"&&ownerContinuousOn()){
+        // 1.0.358: silêncio não fecha a conversa; reabre a escuta.
+        techVoiceBusy=false;techActiveRec=null;
+        setTechState("listening","Conversa por voz ligada — pode falar");
+        setTimeout(function(){
+          if(ownerContinuousOn()&&techOn()&&!techVoiceBusy)techTalk();
+        },80);
+      }else if(s==="idle"&&techVoiceBusy&&gen===techVoiceGen){
         // Sem fala detectada: encerra a sessão e volta o captador do nome.
         // A escuta 24h continua; só o painel some até chamarem o nome.
         ownerVoiceTextClose();
@@ -16318,6 +16343,12 @@
   function wireTechStage(){
     wireTechDrag();wireTechTextBar();wireTechMicButton();applyTechLayout();
     var orb=$("tech-orb");if(orb)orb.addEventListener("click",function(){
+      // 1.0.358: na conta dele, tocar na bola abre/encerra a
+      // conversa por voz contínua (sem espaço/Enter/nome).
+      if(typeof ownerRecOnly==="function"&&ownerRecOnly()&&
+         !techEntrySeq.active){
+        setOwnerVoiceChat(!ownerVoiceChatOn);return;
+      }
       // 1.0.119: clicando enquanto ela escuta/fala (ou na sequência
       // de entrada), para escuta e fala juntas e fica em silêncio.
       var speakingNow=(window.speechSynthesis&&speechSynthesis.speaking)||
@@ -19895,7 +19926,8 @@
   // transiente curto tipo palma/batida não acende).
   var LISTEN_PAUSE_MS=500;
   function listenSystemOn(){
-    if(typeof ownerRecOnly==="function"&&ownerRecOnly())return false; // 1.0.243: sem escuta automática pelo nome na conta dele
+    if(typeof ownerRecOnly==="function"&&ownerRecOnly())
+      return typeof ownerContinuousOn==="function"&&ownerContinuousOn(); // 1.0.358: só com a conversa por voz aberta pelo botão
     if(ownerVisualOnly())return false; // 1.0.233: não bloqueia (voz no site)
     var p=profile();return !!(p&&p.settings.listenEnabled!==false);
   }
@@ -20000,6 +20032,58 @@
   // 1.0.243: na conta do Davi, voz só por gravação manual
   // (espaço grava, Enter envia, ou o microfone da barra).
   function ownerRecOnly(){return isDaviAccount();}
+  // 1.0.358 (ordem do Davi): conversa por voz contínua que nem
+  // chamada de voz — abre pelo botão visível, ela escuta o tempo
+  // todo sem espaço/Enter e sem chamar o nome, responde após
+  // ~500ms de pausa, pensa enquanto ele fala (especulação nas
+  // parciais) e falar por cima interrompe. Desligado = esquema
+  // espaço/Enter de antes, intacto como alternativa.
+  var ownerVoiceChatOn=false;
+  function ownerContinuousOn(){
+    return ownerVoiceChatOn&&isDaviAccount()&&!childScreen;
+  }
+  function syncOwnerVoiceChatBtn(){
+    var b=$("tech-voicechat-btn");if(!b)return;
+    var show=isDaviAccount()&&!childScreen;
+    b.hidden=!show;
+    if(!show)return;
+    b.textContent=ownerVoiceChatOn?"⏹ Encerrar conversa por voz":"🎙 Conversa por voz";
+    b.setAttribute("aria-pressed",ownerVoiceChatOn?"true":"false");
+    b.classList.toggle("on",ownerVoiceChatOn);
+    b.title=ownerVoiceChatOn
+      ?"Conversa por voz ligada: ela escuta o tempo todo, sem espaço/Enter e sem chamar o nome. Toque para encerrar."
+      :"Abrir conversa por voz: ela escuta o tempo todo e responde sozinha, sem espaço/Enter e sem chamar o nome.";
+  }
+  function setOwnerVoiceChat(on){
+    if(!isDaviAccount()||childScreen)return;
+    ownerVoiceChatOn=!!on;
+    syncOwnerVoiceChatBtn();
+    if(ownerVoiceChatOn){
+      // Abre a conversa: libera microfone manual/digitação, para
+      // gravação espaço/Enter se houver e entra na escuta contínua
+      // (techTalk -> listenOnce, parciais especulativas, pausa de
+      // ~500ms libera, streaming até a voz, loop reabre sozinho).
+      if(typeof releaseTechCallMicOff==="function")releaseTechCallMicOff(false);
+      if(typeof releaseTechManualMicOff==="function")releaseTechManualMicOff();
+      if(typeof releaseTechTypingMicOff==="function")releaseTechTypingMicOff();
+      if(typeof techRec!=="undefined"&&techRec.active)
+        stopTechRecording(false,true);
+      techVoiceBusy=false;
+      toast("Conversa por voz ligada: pode falar, sem espaço, sem Enter e sem chamar o nome. Falar por cima interrompe ela. Toque em Encerrar para sair.");
+      if(techOn())techTalk();
+    }else{
+      // Encerra de verdade: corta escuta e fala, volta ao espaço/Enter.
+      techVoiceGen++;techVoiceBusy=false;
+      if(typeof techActiveRec!=="undefined"&&techActiveRec){
+        try{techActiveRec.abort();}catch(e){}techActiveRec=null;}
+      try{stopTechBarge(true);}catch(e){}
+      stopSpeaking();
+      if(typeof flowLiveReset==="function")flowLiveReset();
+      setTechState("","Aperte espaço para gravar · Enter envia");
+      toast("Conversa por voz encerrada. Espaço grava, Enter envia, como antes.");
+    }
+    if(typeof updateWakeUI==="function")updateWakeUI();
+  }
   function autoTreatment(){
     if(isDaviAccount())return "chefe";
     var p=profile();
@@ -21987,6 +22071,7 @@
   }
   function wakeNameNow(){var p=profile();return p?String(p.settings.wakeName||"").trim():"";}
   function wakeListenerOn(){
+    if(typeof ownerRecOnly==="function"&&ownerRecOnly())return false; // 1.0.358: sem captador de nome na conta dele; conversa contínua escuta tudo
     var p=profile();
     // 1.0.168: com nome escolhido e site aberto, o captador fica
     // sempre de guarda, mesmo se o interruptor estava desligado.
@@ -22037,6 +22122,7 @@
         :(on?("Escuta ativada 24h com o site aberto: ela transcreve e entende enquanto você fala e responde após meio segundo de pausa. Ouvindo o nome “"+name+"”: diga só o nome para ela responder e abrir a escuta, ou fale o nome antes ou depois da frase. Desativar para de escutar e de falar na hora. Mantenha esta aba aberta e permita o microfone."):"Sistema de escuta desativado: ela não escuta nada. Ative para escutar 24h com a aba aberta."));
     });
     if(typeof syncEvVoiceButton==="function")syncEvVoiceButton();
+    if(typeof syncOwnerVoiceChatBtn==="function")syncOwnerVoiceChatBtn();
     syncListenIndicator();
     wakeDiagRender();
   }
@@ -25052,7 +25138,7 @@
   function openVoice(){
     prewarmVoice();
     if(typeof ownerRecOnly==="function"&&ownerRecOnly()){
-      if(techOn()){closeAllScreens();startTechRecording();}
+      if(techOn()){closeAllScreens();setOwnerVoiceChat(true);}
       else{
         toast("Aperte espaço para gravar o áudio e Enter para enviar.");
         var ci=$("composer-input");if(ci)ci.focus();

@@ -4724,3 +4724,7 @@ body.tech-ev-child #ev-camera-panel.ev-camera-fullscreen{inset:0!important;top:0
 .ev-approved-model-picker select{width:100%;box-sizing:border-box;background:rgba(0,26,44,.92);color:#eaffff;border:1px solid rgba(56,253,255,.65);border-radius:5px;padding:5px 6px;font:inherit;font-size:11px;cursor:pointer;outline:none}
 .ev-approved-model-picker select:focus{border-color:#54e0ff;box-shadow:0 0 14px rgba(0,220,255,.65)}
 .ev-approved-model-picker option{background:#02141f;color:#eaffff}
+
+/* 1.0.358 conversa por voz contínua (conta do dono) */
+#tech-voicechat-btn{white-space:nowrap;font-weight:700}
+#tech-voicechat-btn.on{background:rgba(255,70,70,.85);color:#fff}
