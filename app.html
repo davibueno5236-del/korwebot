@@ -927,7 +927,8 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
         </div>
         <form class="input-row" id="composer-form">
           <textarea id="composer-input" rows="1" placeholder="Mensagem para o KorweBot…" aria-label="Mensagem para o KorweBot"></textarea>
-          <select id="server-model" class="server-model" aria-label="Modelo sem API" title="Modelo sem API"></select>
+          <select id="server-model" class="server-model" aria-label="Modelo: sem API ou Gemini Flash-Lite com minha API" title="Modelo: sem API ou Gemini Flash-Lite com minha API"></select>
+          <input id="simple-gemini-key" type="password" autocomplete="off" placeholder="Cole sua chave Gemini (salva sozinha)" aria-label="Chave Gemini, salva automaticamente" hidden>
           <button class="icon-btn mic-btn" id="dictate-btn" type="button" title="Ditar por voz" aria-label="Ditar por voz">●</button>
           <button class="send" id="send-btn" type="submit" aria-label="Enviar">→</button>
           <button class="send stop" id="stop-btn" type="button" aria-label="Interromper" hidden>■</button>
@@ -955,8 +956,8 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
 <script src="config.js" defer></script>
 <script src="no-visit.js" defer></script>
 <script src="feedback.js" defer></script>
-<script src="cloud.js?v=1.0.397" defer></script>
-<script src="webapp.js?v=1.0.397" defer></script>
+<script src="cloud.js?v=1.0.398" defer></script>
+<script src="webapp.js?v=1.0.398" defer></script>
 <script src="app-installed.js" defer></script>
 <script src="rating.js" defer></script>
 <script src="familia-davi.js?v=1.0.360" defer></script>

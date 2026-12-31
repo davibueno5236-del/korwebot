@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.397", WEB_VERSION_CODE = 398;
+  var WEB_VERSION = "1.0.398", WEB_VERSION_CODE = 399;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -78,6 +78,34 @@
     {id:"gemini-2.5-flash-lite",label:"Gemini 2.5 Flash-Lite (sem API)"}
   ];
   function serverModelLabel(id){var m=SERVER_MODELS.find(function(x){return x.id===id;});return m?m.label:SERVER_MODELS[0].label;}
+  // 1.0.398 (ordem do Davi 31/12 20:56): no modo simples, alem dos
+  // modelos sem API (mantidos para todos), opcao Gemini Flash-Lite
+  // com a API da propria pessoa; preencher/colar a chave salva
+  // sozinho, sem botao, e o uso vai direto na chave dela.
+  var OWN_GEMINI_FLASH_LITE="own:gemini-3.5-flash-lite";
+  var OWN_GEMINI_FLASH_LITE_LABEL="Gemini 3.5 Flash-Lite (com minha API)";
+  function simpleModelValue(p){
+    return (p&&p.settings.usageMode==="keys"&&p.settings.provider==="gemini"&&
+      p.settings.models.gemini==="gemini-3.5-flash-lite")?OWN_GEMINI_FLASH_LITE:p.settings.serverModel;
+  }
+  function applySimpleModelChoice(p,value){
+    if(value===OWN_GEMINI_FLASH_LITE){
+      p.settings.usageMode="keys";p.settings.usageModeManualServer=false;
+      p.settings.provider="gemini";p.settings.models.gemini="gemini-3.5-flash-lite";
+    }else{
+      p.settings.usageMode="server";p.settings.usageModeManualServer=true;
+      p.settings.serverModel=value;p.settings.serverModelExplicit=true;p.settings.serverModelNoApi311=true;
+    }
+  }
+  function simpleModelOptionsHtml(p){
+    return SERVER_MODELS.map(function(m){return '<option value="'+esc(m.id)+'"'+(simpleModelValue(p)===m.id?' selected':'')+'>'+esc(m.label)+'</option>';}).join("")+
+      '<option value="'+OWN_GEMINI_FLASH_LITE+'"'+(simpleModelValue(p)===OWN_GEMINI_FLASH_LITE?' selected':'')+'>'+OWN_GEMINI_FLASH_LITE_LABEL+'</option>';
+  }
+  function saveGeminiKeyAuto(p,value){
+    p.settings.keys.gemini=String(value||"").trim();
+    if(p.settings.keys.gemini)applySimpleModelChoice(p,OWN_GEMINI_FLASH_LITE);
+    persist();
+  }
   var PROVIDERS = {
     muse:   { label: "Muse", model: "muse-spark-1.3", keyHint: "Chave da Meta (dev.meta.ai)" },
     claude: { label: "Claude", model: "claude-haiku-5-5", keyHint: "Chave da Anthropic" },
@@ -3941,7 +3969,7 @@
     var keys={},models={};Object.keys(PROVIDERS).forEach(function(p){keys[p]="";models[p]=PROVIDERS[p].model;});
     return{settings:{displayName:"",displayNameExplicit:false,nameFix1075:false,usageMode:"server",serverModel:DEFAULT_SERVER_MODEL,serverModelExplicit:false,serverModelNoApi311:true,serverModelLessLimit323:true,deviceId:secureId(),serverRemaining:null,serverPlan:"free",serverLimit:20,provider:"claude",keys:keys,models:models,theme:"dark",techMode:false,techLite:false,clapOpenTech:true,clapMicAsked:false,techEntryMusic:null,techEntryMusicEnabled:true,techEntryMusicVolume:100,techEntryMusicVolumeExplicit:false,techEntryMusicSource:"youtube",techEntryMp3:null,techEntryMp3Volume:100,techEntryMp3StartSec:0,techEntryDelaySec:0,techEntryMusicDurationSec:0,techEntryPhrase:true,techEntryCount:0,techEntryCheck:true,autoLanguage:true,detectedSpeechLang:"",whatsappSend:false,whatsappAlertsEnabled:false,whatsappAlertsRead:false,ownerVisualMode:"panels",ownerScreenBgOnEntry:true,techSfx:true,techSfxVolume:85,techLayout:{},techLayoutLocked:true,language:"system",languageExplicit:false,
       voiceProvider:"ElevenLabs",voiceKeys:{ElevenLabs:"",Cartesia:"",KorweVoz:"",OpenRouterClonada:""},voices:[],activeVoiceId:"",wakeName:"",wakeListenerEnabled:true,listenEnabled:true,browserVoiceURI:"",browserVoiceName:"",browserVoiceLang:"",browserVoiceManual:false,browserVoiceRate:1.3,voiceVolume:100,micSensitivity:200,speakerOnly:false,speakerThreshold:72,speakerProfile:null,voiceEcho:true,voiceEchoLevel:35,ownerAutoAnswersEnabled:true,ownerAutoAnswers:[],ownerAutoAnswerCounts:{},ownerAutoStats:{bank:0,reserve:0},ownerQaMemory:[],ownerDayEnabled:true,ownerDayLog:[],ownerDayLastSeenAt:0,ownerDayBriefKey:"",ownerDayWarned:{},clonedVoiceId:"",clonedVoiceName:"",clonedVoiceSource:"api",trainedVoiceName:"",voiceSource:"browser",aiPersona:"vick",quintaTrainedVoice:false,favoriteBrowserVoices:[],favoriteSavedVoiceIds:[],browserVoiceRateSet:false,browserVoiceAutoMigrated:false,
-      locationEnabled:false,gmailEmail:"",gmailToken:"",gmailAppEmail:""},
+      liveVoice:"",liveRate:1,locationEnabled:false,gmailEmail:"",gmailToken:"",gmailAppEmail:""},
       conversations:[],activeId:null,mode:"chat",memories:[],files:[],events:[],scheduledEvents:[],savedLinks:[],youtubeMusics:[],whatsappContacts:[]};
   }
   function normalizeProfile(p){
@@ -17322,9 +17350,18 @@
     var serverMode=p.settings.usageMode==="server";
     $("provider-label").textContent=serverMode?("Servidor KorweBot · "+serverModelLabel(p.settings.serverModel)):(PROVIDERS[p.settings.provider].label+" · "+p.settings.models[p.settings.provider]);
     var sm=$("server-model");
-    if(sm){sm.hidden=!serverMode;
-      if(!sm.options.length)SERVER_MODELS.forEach(function(m){var o=document.createElement("option");o.value=m.id;o.textContent=m.label;sm.appendChild(o);});
-      sm.value=p.settings.serverModel;}
+    if(sm){sm.hidden=false;
+      if(sm.options.length!==SERVER_MODELS.length+1){
+        sm.innerHTML="";
+        SERVER_MODELS.forEach(function(m){var o=document.createElement("option");o.value=m.id;o.textContent=m.label;sm.appendChild(o);});
+        var oo=document.createElement("option");oo.value=OWN_GEMINI_FLASH_LITE;oo.textContent=OWN_GEMINI_FLASH_LITE_LABEL;sm.appendChild(oo);
+      }
+      sm.value=simpleModelValue(p);
+      sm.title="Modelo: sem API ou Gemini Flash-Lite com minha API";sm.setAttribute("aria-label",sm.title);}
+    var gk=$("simple-gemini-key");
+    if(gk){var ownSel=simpleModelValue(p)===OWN_GEMINI_FLASH_LITE;
+      gk.hidden=!ownSel;
+      if(ownSel&&document.activeElement!==gk)gk.value=p.settings.keys.gemini||"";}
     $("mode-chat").classList.toggle("on",p.mode==="chat");
     $("mode-code").classList.toggle("on",p.mode==="code");
     var conv=activeConv();
@@ -17343,7 +17380,25 @@
     }
     renderAll();
   }
-  $("server-model").addEventListener("change",function(){var p=profile();if(!p)return;p.settings.serverModel=this.value;p.settings.serverModelExplicit=true;p.settings.serverModelNoApi311=true;persist();renderAll();toast("Modelo do servidor: "+serverModelLabel(this.value));});
+  $("server-model").addEventListener("change",function(){var p=profile();if(!p)return;
+    applySimpleModelChoice(p,this.value);persist();renderAll();
+    if(this.value===OWN_GEMINI_FLASH_LITE){
+      var gk=$("simple-gemini-key");
+      if(String(p.settings.keys.gemini||"").trim())toast("Gemini 3.5 Flash-Lite com sua API, direto na sua chave.");
+      else{toast("Cole sua chave Gemini ao lado — ela salva sozinha.");if(gk)gk.focus();}
+    }else toast("Modelo sem API: "+serverModelLabel(this.value));
+  });
+  // 1.0.398: preencher/colar a chave salva automaticamente, sem botao.
+  (function(){var gk=$("simple-gemini-key");if(!gk)return;
+    var saveT=null;
+    function saveNow(){var p=profile();if(!p)return;saveGeminiKeyAuto(p,gk.value);
+      $("provider-label").textContent="Gemini · gemini-3.5-flash-lite";
+      clearTimeout(saveT);saveT=setTimeout(function(){
+        if(String(gk.value||"").trim())toast("Chave Gemini salva automaticamente · usando sua API.");},600);}
+    gk.addEventListener("input",saveNow);
+    gk.addEventListener("paste",function(){setTimeout(saveNow,0);});
+    gk.addEventListener("change",saveNow);
+  })();
   $("mode-chat").addEventListener("click",function(){setMode("chat",true);});
   $("mode-code").addEventListener("click",function(){setMode("code",true);});
 
@@ -20216,12 +20271,25 @@
   function setOwnerVoiceChat(){}
   var LIVE_VOICES=["Kore","Zephyr","Puck","Charon","Fenrir","Leda","Orus","Aoede","Callirrhoe","Autonoe","Enceladus","Iapetus","Umbriel","Algieba","Despina","Erinome","Algenib","Rasalgethi","Laomedeia","Achernar","Alnilam","Schedar","Gacrux","Pulcherrima","Achird","Zubenelgenubi","Vindemiatrix","Sadachbia","Sadaltager","Sulafat"];
   function liveVoiceName(){
-    try{var v=localStorage.getItem("korwe_live_voice")||"Kore";
+    try{var p=profile();var v=(p&&p.settings.liveVoice)||localStorage.getItem("korwe_live_voice")||"Kore";
       return LIVE_VOICES.indexOf(v)>=0?v:"Kore";}catch(e){return "Kore";}
   }
   function liveVoiceRate(){
-    try{var r=parseFloat(localStorage.getItem("korwe_live_rate")||"1");
+    try{var p=profile();var r=parseFloat((p&&p.settings.liveRate)||localStorage.getItem("korwe_live_rate")||"1");
       return isFinite(r)?Math.min(2,Math.max(0.5,r)):1;}catch(e){return 1;}
+  }
+  // 1.0.398: escolher voz/velocidade ja salva sozinho (perfil +
+  // navegador), sem botao de salvar.
+  function saveLiveVoiceAuto(v){
+    try{localStorage.setItem("korwe_live_voice",v);}catch(e){}
+    var p=profile();if(p){p.settings.liveVoice=v;persist();}
+  }
+  var liveRateSaveTimer=null;
+  function saveLiveRateAuto(r,now){
+    try{localStorage.setItem("korwe_live_rate",String(r));}catch(e){}
+    var p=profile();if(!p)return;p.settings.liveRate=r;
+    if(now){clearTimeout(liveRateSaveTimer);persist();}
+    else{clearTimeout(liveRateSaveTimer);liveRateSaveTimer=setTimeout(function(){persist();},300);}
   }
   function syncLiveVoiceControls(){
     // 1.0.372: conversa ao vivo pública no modo simples;
@@ -20236,7 +20304,7 @@
         if(!sel.getAttribute("data-live-voice-wired")){
           sel.setAttribute("data-live-voice-wired","1");
           sel.addEventListener("change",function(){
-            try{localStorage.setItem("korwe_live_voice",sel.value);}catch(e){} liveTokenCache=null;
+            saveLiveVoiceAuto(sel.value);liveTokenCache=null;
             syncLiveVoiceControls();
             if(typeof liveChatOn!=="undefined"&&liveChatOn){
               // 1.0.369: trocar de voz com a conversa aberta reinicia a
@@ -20258,10 +20326,13 @@
           rate.setAttribute("data-live-rate-wired","1");
           rate.addEventListener("input",function(){
             var r=Math.min(2,Math.max(0.5,parseFloat(rate.value)||1));
-            try{localStorage.setItem("korwe_live_rate",String(r));}catch(e){}
+            saveLiveRateAuto(r,false);
             // 1.0.369: velocidade sem mudar o tom (WSOLA); nada de
             // playbackRate, que afinava/engrossava a voz.
             syncLiveVoiceControls();
+          });
+          rate.addEventListener("change",function(){
+            saveLiveRateAuto(Math.min(2,Math.max(0.5,parseFloat(rate.value)||1)),true);
           });
         }
       }
@@ -20297,7 +20368,9 @@
   function livePrefetchToken(){
     try{
       var p=profile();
-      if(String((p&&p.settings.keys&&p.settings.keys.gemini)||"").trim())return Promise.resolve(null);
+      if(p&&p.settings.usageMode==="keys"&&String((p.settings.keys&&p.settings.keys.gemini)||"").trim())return Promise.resolve(null);
+      if(p&&p.settings.usageMode==="keys"&&p.settings.provider==="gemini")
+        return Promise.resolve({error:"Cole sua chave Gemini no campo ao lado do modelo — ela salva sozinha — e tente de novo."});
       var voice=liveVoiceName();
       var aiNm="";try{aiNm=aiNameNow()||"";}catch(e){}
       if(liveTokenCache&&liveTokenCache.voice===voice&&liveTokenCache.aiName===aiNm&&liveTokenCache.owner===isDaviAccount()&&Date.now()<liveTokenCache.exp)return Promise.resolve(liveTokenCache);
@@ -20622,7 +20695,7 @@
     try{
       var p=profile();liveSetupDone=false;
       liveEnsurePlayCtx();livePlayedThisTurn=false;
-      var ownKey=String((p&&p.settings.keys&&p.settings.keys.gemini)||"").trim();
+      var ownKey=(p&&p.settings.usageMode==="keys")?String((p.settings.keys&&p.settings.keys.gemini)||"").trim():"";
       // 1.0.392 (ordem do Davi: modelo Live da API propria diferente
       // do servidor; relato: mesmo 1011 mesmo com a chave dele): o
       // servidor usa gemini-live-1 (modelo de producao, cota do
@@ -27655,15 +27728,25 @@
           '<p>Comece a conversar sem preencher nada. Sem limite de mensagens do KorweBot. Como o servidor é compartilhado, em horários de muito uso ele pode ficar lento ou temporariamente indisponível.</p>'+
           '<div class="field"><label for="usage-server-model">Modelo sem API</label>'+
           '<select id="usage-server-model" aria-label="Modelo sem API">'+
-          SERVER_MODELS.map(function(m){return '<option value="'+esc(m.id)+'"'+(p.settings.serverModel===m.id?' selected':'')+'>'+esc(m.label)+'</option>';}).join("")+
+          simpleModelOptionsHtml(p)+
           '</select><p class="hint">Não precisa de chave de API. O padrão é Cloudflare Workers AI, o gratuito com menos limite. Se um modelo der erro, troque aqui.</p></div>'+
           '<div class="row"><button class="btn '+(server?"":"primary2")+'" id="use-server" '+(server?"disabled":"")+'>'+(server?"Em uso":"Usar o servidor")+'</button>'+
           '</div></div>'+
           '<div class="card"><h3>'+(!server?"✓ ":"")+'Minhas chaves de API</h3>'+
           '<p>Use todas as IAs (Muse, Claude, Gemini, Groq e ChatGPT) com as suas próprias chaves. É a opção mais completa para quem já tem chave.</p>'+
+          '<div class="field"><label for="usage-gemini-key">Chave Gemini — Gemini 3.5 Flash-Lite com minha API (salva sozinha)</label>'+
+          '<input type="password" id="usage-gemini-key" autocomplete="off" placeholder="Cole sua chave Gemini" value="'+esc(p.settings.keys.gemini||"")+'">'+
+          '<p class="hint">Preencher ou colar já salva automaticamente, sem botão, e passa a usar o Gemini 3.5 Flash-Lite direto na sua chave.</p></div>'+
           '<button class="btn '+(!server?"":"primary2")+'" id="use-keys" '+(!server?"disabled":"")+'>'+(!server?"Em uso":"Usar minhas chaves")+'</button></div>';
         var usm=body.querySelector("#usage-server-model");
-        if(usm)usm.onchange=function(){p.settings.usageMode="server";p.settings.usageModeManualServer=true;p.settings.usageModeManualServer=true;p.settings.serverModel=this.value;p.settings.serverModelExplicit=true;p.settings.serverModelNoApi311=true;persist();renderAll();draw();toast("Modelo sem API: "+serverModelLabel(this.value));};
+        if(usm)usm.onchange=function(){applySimpleModelChoice(p,this.value);persist();renderAll();draw();
+          toast(this.value===OWN_GEMINI_FLASH_LITE?"Gemini 3.5 Flash-Lite com sua API. Cole a chave abaixo — salva sozinha.":"Modelo sem API: "+serverModelLabel(this.value));};
+        var ugk=body.querySelector("#usage-gemini-key");
+        if(ugk){var ugkSave=function(){saveGeminiKeyAuto(p,ugk.value);renderAll();};
+          ugk.addEventListener("input",ugkSave);
+          ugk.addEventListener("paste",function(){setTimeout(ugkSave,0);});
+          ugk.addEventListener("change",function(){ugkSave();draw();
+            if(String(ugk.value||"").trim())toast("Chave Gemini salva automaticamente · usando sua API.");});}
         var bs=body.querySelector("#use-server"),bk=body.querySelector("#use-keys");
         if(bs)bs.onclick=function(){p.settings.usageMode="server";p.settings.usageModeManualServer=true;persist();renderAll();draw();toast("Agora você está usando o servidor KorweBot.");};
         if(bk)bk.onclick=function(){p.settings.usageMode="keys";p.settings.usageModeManualServer=false;persist();renderAll();draw();toast("Agora você está usando suas chaves de API.");};
@@ -27678,7 +27761,7 @@
         '<p class="hint">Estes são os modelos que já vêm no servidor KorweBot. Não precisa preencher chave de API.</p>'+
         '<div class="field"><label for="llm-server-model">Modelo sem API</label>'+
         '<select id="llm-server-model" aria-label="Modelo sem API">'+
-        SERVER_MODELS.map(function(m){return '<option value="'+esc(m.id)+'"'+(p.settings.serverModel===m.id?' selected':'')+'>'+esc(m.label)+'</option>';}).join("")+
+        simpleModelOptionsHtml(p)+
         '</select><p class="hint">Padrão: Cloudflare Workers AI (menos limite). Trocando aqui, o KorweBot usa o Servidor KorweBot com esse modelo.</p></div></div>'+
         '<p class="hint">Abaixo ficam os provedores com a sua própria chave de API, só se você quiser usar.</p>'+
         '<div class="field"><label for="llm-provider">Provedor com minha chave</label><select id="llm-provider">'+
@@ -27694,12 +27777,21 @@
           '<input type="text" id="llm-model" value="'+esc(p.settings.models[provider])+'">'+fieldGuide(GUIDES.model)+'</div>'+
           secretField("llm-key","Chave de API do "+PROVIDERS[provider].label,p.settings.keys[provider],PROVIDERS[provider].keyHint,GUIDES[provider]);
         wireSecretToggles(body);
+        var lk=body.querySelector("#llm-key");
+        if(lk){var lkSave=function(){p.settings.keys[provider]=lk.value.trim();
+            if(lk.value.trim()){p.settings.usageMode="keys";p.settings.usageModeManualServer=false;p.settings.provider=provider;}
+            persist();renderAll();};
+          lk.addEventListener("input",lkSave);
+          lk.addEventListener("paste",function(){setTimeout(lkSave,0);});
+          lk.addEventListener("change",function(){lkSave();
+            if(lk.value.trim())toast("Chave salva automaticamente · usando sua API.");});}
         body.querySelector("#llm-extra").innerHTML="";
       }
       body.querySelector("#llm-server-model").addEventListener("change",function(){
-        p.settings.usageMode="server";p.settings.usageModeManualServer=true;p.settings.serverModel=this.value;
-        p.settings.serverModelExplicit=true;p.settings.serverModelNoApi311=true;
-        persist();renderAll();toast("Modelo sem API: "+serverModelLabel(this.value));
+        applySimpleModelChoice(p,this.value);persist();renderAll();
+        if(this.value===OWN_GEMINI_FLASH_LITE){body.querySelector("#llm-provider").value="gemini";drawFields();
+          toast("Gemini 3.5 Flash-Lite com sua API. Cole a chave abaixo — salva sozinha.");}
+        else toast("Modelo sem API: "+serverModelLabel(this.value));
       });
       body.querySelector("#llm-provider").addEventListener("change",function(){
         p.settings.provider=this.value;persist();renderAll();drawFields();
