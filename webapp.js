@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.388", WEB_VERSION_CODE = 389;
+  var WEB_VERSION = "1.0.389", WEB_VERSION_CODE = 390;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -20592,6 +20592,7 @@
       if(gen!==liveGen){liveStream.getTracks().forEach(function(t){t.stop();});return;}
       liveStartMic(gen);
       var ws=new WebSocket(wsUrl);liveWs=ws;
+      var liveDropped=false;
       try{ws.binaryType="arraybuffer";}catch(e){}
       ws.onopen=function(){
         if(gen!==liveGen)return;
@@ -20606,6 +20607,12 @@
           },
           systemInstruction:{parts:[{text:liveIdentityInstruction(name,isDaviAccount())}]},
           tools:liveTools(),
+          // 1.0.389 causa raiz do 1011: sem compressao de contexto a
+          // sessao de audio enche a janela em ~15 min (o microfone
+          // manda audio continuo, silencio conta) e o servidor mata
+          // com 1011 (duracao maxima). Janela deslizante estende a
+          // sessao sem mudar voz, audio nem identidade.
+          contextWindowCompression:{slidingWindow:{}},
           inputAudioTranscription:{},
           outputAudioTranscription:{},
           realtimeInputConfig:{automaticActivityDetection:{
@@ -20626,6 +20633,22 @@
           liveStatus("⚡ Conversa ao vivo ligada — pode falar, sem chamar o nome. Falar por cima interrompe ela.");
           liveSetupDone=true;liveSetupAt=Date.now();
           toast("Conversa ao vivo ligada: pode falar.");
+          return;
+        }
+        if(msg.goAway){
+          // 1.0.389 causa raiz: a conexao vive ~10 min e o servidor
+          // avisa com goAway antes de matar; o cliente ignorava o
+          // aviso e tomava 1011. Agora renova planejado, sessao nova
+          // com passe novo, antes do corte. Sem sessionResumption
+          // (foi o que quebrou na 1.0.385).
+          if(liveDropped)return;
+          liveDropped=true;
+          liveStatus("⚡ Renovando a conexão da conversa ao vivo…");
+          stopLiveChat(false);
+          liveTokenCache=null;liveTokenPromise=null;liveRetryCount=0;
+          liveRetryTimer=setTimeout(function(){
+            liveRetryTimer=null;startLiveChat();
+          },600);
           return;
         }
         if(msg.toolCall&&msg.toolCall.functionCalls){
@@ -20663,15 +20686,30 @@
       // cada tentativa — o mesmo caminho de clicar de novo, sem
       // tocar no nucleo. Sessao que viveu mais de 1 min zera a
       // contagem (rotacao normal do servidor nao vira loop).
-      var liveDropped=false;
-      function liveHandleDrop(code){
+      function liveHandleDrop(code,reason){
         if(liveDropped||gen!==liveGen||!liveChatOn)return;
         liveDropped=true;
         var lived=Date.now()-(liveSetupAt||liveT0);
+        var why=String(reason||"").slice(0,180);
+        // 1.0.389: o motivo do fechamento era descartado; ele separa
+        // quota (429) de duracao maxima e de erro interno do Google.
+        // Vai para o log do servidor (sem audio, sem texto da conversa).
+        try{fetch("/api/gemini-live-token",{method:"POST",keepalive:true,
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({diag:{code:code||0,reason:why,livedMs:lived,
+            setupDone:!!liveSetupDone,version:WEB_VERSION}})}).catch(function(){});}catch(e){}
         stopLiveChat(false);
         liveTokenCache=null;liveTokenPromise=null;
         if(lived>60000)liveRetryCount=0;
         var transient=!code||code===1006||code===1011||code===1012||code===1013;
+        var quota=/quota|429|RESOURCE_EXHAUSTED|rate.?limit/i.test(why);
+        if(quota){
+          // Quota estourada: religar na hora so martela o limite e
+          // repete o 1011. Para e diz a verdade.
+          liveRetryCount=0;liveStatus("");
+          toast("A conversa ao vivo caiu: limite de uso do servidor atingido agora (código "+(code||1011)+"). Espere alguns minutos e toque de novo, ou cole sua própria chave do Gemini em Configurações.");
+          return;
+        }
         if(transient&&liveRetryCount<2){
           liveRetryCount++;
           var wait=liveRetryCount===1?1500:4000;
@@ -20686,10 +20724,11 @@
         liveRetryCount=0;
         liveStatus("");
         toast("A conversa ao vivo caiu"+(code?" (código "+code+")":"")+
+          (why?": "+why:"")+
           ". Toque em Conversa ao vivo para tentar de novo.");
       }
-      ws.onerror=function(){liveHandleDrop(0);};
-      ws.onclose=function(ev){liveHandleDrop(ev&&ev.code?ev.code:0);};
+      ws.onerror=function(){liveHandleDrop(0,"");};
+      ws.onclose=function(ev){liveHandleDrop(ev&&ev.code?ev.code:0,ev&&ev.reason?ev.reason:"");};
     }catch(err){
       if(gen!==liveGen)return;
       liveRetryCount=0;liveTokenCache=null;liveTokenPromise=null;

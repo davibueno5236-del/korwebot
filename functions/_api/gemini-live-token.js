@@ -1,4 +1,11 @@
-// KorweBot 1.0.380 — token efêmero da conversa ao vivo.
+// KorweBot 1.0.389 — token efêmero da conversa ao vivo.
+// 1.0.389 causa raiz do 1011 repetido: (1) sem compressao de
+// contexto a sessao de audio morre em ~15 min com 1011 (duracao
+// maxima) — slidingWindow travado aqui e no setup do cliente;
+// (2) goAway (~10 min de conexao) era ignorado pelo cliente, que
+// agora renova planejado; (3) o motivo do fechamento (quota 429
+// x duracao x erro interno) era descartado — cliente manda diag
+// e este endpoint grava no log do servidor, sem audio/texto.
 // 1.0.375 (ordem do Davi): a identidade dela vai TRAVADA nas
 // constraints do token (systemInstruction), igual a voz em 1.0.369.
 // Sem travar, o setup do cliente era ignorado e ela respondia como
@@ -201,6 +208,16 @@ export async function handler(req) {
   } catch {
     return json(400, { success: false, error: "Pedido inválido.", code: "bad_json" }, origin);
   }
+  if (body?.diag && typeof body.diag === "object") {
+    console.log("korwe-live-diag", JSON.stringify({
+      code: Number(body.diag.code) || 0,
+      reason: String(body.diag.reason || "").slice(0, 180),
+      livedMs: Number(body.diag.livedMs) || 0,
+      setupDone: body.diag.setupDone === true,
+      version: String(body.diag.version || "").slice(0, 20),
+    }));
+    return json(200, { success: true, diag: true }, origin);
+  }
   const owner = await isOwnerRequest(req, body);
   if (!owner) {
     let allowed = false;
@@ -235,6 +252,7 @@ export async function handler(req) {
           model: `models/${LIVE_MODEL}`,
           systemInstruction: { parts: [{ text: liveIdentityInstruction(body?.aiName, owner, body?.tools === true) }] },
           ...(body?.tools === true ? { tools: LIVE_TOOLS } : {}),
+          contextWindowCompression: { slidingWindow: {} },
           generationConfig: {
             responseModalities: ["AUDIO"],
             speechConfig: {
@@ -250,6 +268,7 @@ export async function handler(req) {
     const name = String(data?.name || "");
     if (!res.ok || !name.startsWith("auth_tokens/")) {
       const msg = String(data?.error?.message || "").slice(0, 160);
+      console.log("korwe-live-token-failed", JSON.stringify({ owner, status: res.status, msg }));
       return json(502, {
         success: false,
         error: "O Google não liberou a conversa ao vivo agora" + (msg ? ": " + msg : ".") +
@@ -258,6 +277,7 @@ export async function handler(req) {
         googleStatus: res.status,
       }, origin);
     }
+    console.log("korwe-live-token-ok", JSON.stringify({ owner, voice, tools: body?.tools === true }));
     return json(200, { success: true, token: name, model: LIVE_MODEL, voice, expiresInSec: owner ? 1800 : 900 }, origin);
   } catch {
     return json(502, {
