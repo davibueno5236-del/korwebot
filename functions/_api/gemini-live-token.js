@@ -1,4 +1,8 @@
-// KorweBot 1.0.392 — token efêmero da conversa ao vivo (servidor: gemini-live-1;
+// KorweBot 1.0.393 — servidor: appTools do APK (clima/localizacao)
+// + userCallName (nome que ela deve usar para chamar a pessoa,
+// ordem do Davi 31/12) travados na instrucao do passe. Nucleo
+// Live do cliente intacto.
+// 1.0.392 — token efêmero da conversa ao vivo (servidor: gemini-live-1;
 // chave própria do Davi no cliente: gemini-4-live, modelo do plano gratuito,
 // cota separada por modelo — era o 1011 repetido com a chave dele).
 // 1.0.389 causa raiz do 1011 repetido: (1) sem compressao de
@@ -50,10 +54,56 @@ export const LIVE_TOOLS = [{
     }
   }]
 }];
+// 1.0.10 APK (ordem do Davi): app da conversa ao vivo pede
+// appTools:true e ganha clima/localizacao reais do celular.
+// Sem appTools, nada muda: site segue com tools:true e a acao
+// do KorweBot; PC/APK antigos seguem sem ferramenta.
+export const APP_TOOLS = [{
+  functionDeclarations: [
+    {
+      name: "clima_atual",
+      description: "Busca o clima real atual (temperatura, condicao, sensacao termica, chuva, vento, umidade) na localizacao atual do celular, ou aproximada por IP sem permissao. Use quando perguntarem do clima, tempo, temperatura ou chuva.",
+      parameters: { type: "OBJECT", properties: {} }
+    },
+    {
+      name: "minha_localizacao",
+      description: "Busca a localizacao atual do celular (cidade, bairro, coordenadas e precisao) se houver permissao. Use quando perguntarem onde a pessoa esta. Sem permissao, devolve o pedido para permitir no aplicativo.",
+      parameters: { type: "OBJECT", properties: {} }
+    }
+  ]
+}];
+export function appToolsInstruction() {
+  return " Voce tem acesso ao clima atual e a localizacao do celular pelas ferramentas clima_atual e minha_localizacao. Quando perguntarem do clima, do tempo, da temperatura ou se vai chover, chame clima_atual e responda com os dados reais que ela devolver (temperatura, condicao, sensacao, chuva e vento), dizendo se a localizacao e do celular ou aproximada. Quando perguntarem onde a pessoa esta ou qual e a localizacao dela, chame minha_localizacao e responda com o que ela devolver, com a precisao honesta. Nunca invente clima nem localizacao: se a ferramenta disser que falta permissao ou que falhou, explique exatamente isso e peca para apertar o botao Permitir localizacao no aplicativo.";
+}
 export function liveToolsInstruction() {
   return " Voce tem acesso as acoes do KorweBot pela ferramenta executar_acao_korwebot: tocar, pausar e parar musica salva, abrir sites e links salvos, mandar mensagem no WhatsApp para contatos salvos, agenda, lembretes, memoria, clima e os demais comandos do site. Quando a pessoa pedir qualquer acao do site, chame a ferramenta com o pedido completo e exato dela em portugues e so conte o resultado depois que a ferramenta responder; nunca finja que executou. Acoes sensiveis (enviar WhatsApp, e-mail ou mexer em outra aba) NAO executam de primeira: a ferramenta devolve o pedido de confirmacao com pessoa e texto exatos; leia essa confirmacao para a pessoa e so chame a ferramenta de novo com o comando 'autorizo' depois que ela confirmar explicitamente; se ela recusar, chame com 'cancelar'. Se a ferramenta disser que algo falta (contato nao salvo, permissao desligada, musica nao salva), explique exatamente isso e o caminho, sem inventar sucesso. No WhatsApp, repita o resultado real da ferramenta: so diga que enviou se ela confirmar o tique de enviada; se ela disser que nao confirmou, ficou pendente ou nao enviou, diga exatamente isso, nunca transforme em enviei.";
 }
-export function liveIdentityInstruction(rawName, owner, withTools) {
+// 1.0.393 (ordem do Davi): campo no APK "como ela deve me
+// chamar" — o app manda userCallName no pedido do passe e o
+// nome vai travado na instrucao. Sanitizado: max 40 caracteres,
+// sem aspas, sem quebras de linha, so letras/numeros/espaco/
+// hifen/ponto (nada de injecao de instrucao pelo campo).
+// Vazio = nao chamar por nome nenhum.
+export function sanitizeUserCallName(raw) {
+  return String(raw || "")
+    .replace(/["'“”‘’`\\]/g, "")
+    .replace(/[^\p{L}\p{N} \-.]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 40)
+    .trim();
+}
+export function userCallNameInstruction(raw) {
+  // Campo ausente (site/PC antigos): comportamento de sempre,
+  // nada muda. Campo presente e vazio (APK sem nome escrito):
+  // nao chamar por nome nenhum.
+  if (raw === undefined || raw === null) return "";
+  const callName = sanitizeUserCallName(raw);
+  return callName
+    ? " Chame a pessoa exatamente de " + callName + " quando for chama-la pelo nome ou apelido, e nunca use outro nome, apelido ou tratamento para ela (nem chefe, nem senhor, nem qualquer outro): so " + callName + ", exatamente assim."
+    : " Nao chame a pessoa por nenhum nome nem apelido: fale com ela sem usar nome ou tratamento nenhum.";
+}
+export function liveIdentityInstruction(rawName, owner, withTools, appTools, userCallName) {
   const clean = String(rawName || "").replace(/[^\p{L}\p{N} \-]/gu, "").trim().slice(0, 40);
   const name = clean || (owner ? "Quinta-Feira" : "Víck");
   const isQuinta = name.toLowerCase().replace(/\s+/g, "-") === "quinta-feira";
@@ -81,7 +131,8 @@ export function liveIdentityInstruction(rawName, owner, withTools) {
     " Nunca se apresente como outro assistente, outro produto ou modelo de outra empresa, e nunca atribua sua criação ou seu desenvolvimento a outra pessoa ou empresa." +
     " Não mencione fornecedores, modelos ou a tecnologia por trás de você." +
     " Nunca diga que é humana. Se não souber, admita." +
-    (withTools ? liveToolsInstruction() : "");
+    userCallNameInstruction(userCallName) +
+    (appTools ? appToolsInstruction() : withTools ? liveToolsInstruction() : "");
 }
 
 function json(status, body, origin) {
@@ -254,8 +305,8 @@ export async function handler(req) {
         newSessionExpireTime: new Date(now + 2 * 60 * 1000).toISOString(),
         bidiGenerateContentSetup: {
           model: `models/${LIVE_MODEL}`,
-          systemInstruction: { parts: [{ text: liveIdentityInstruction(body?.aiName, owner, body?.tools === true) }] },
-          ...(body?.tools === true ? { tools: LIVE_TOOLS } : {}),
+          systemInstruction: { parts: [{ text: liveIdentityInstruction(body?.aiName, owner, body?.tools === true, body?.appTools === true, body?.userCallName) }] },
+          ...(body?.appTools === true ? { tools: APP_TOOLS } : body?.tools === true ? { tools: LIVE_TOOLS } : {}),
           contextWindowCompression: { slidingWindow: {} },
           generationConfig: {
             responseModalities: ["AUDIO"],
@@ -281,7 +332,7 @@ export async function handler(req) {
         googleStatus: res.status,
       }, origin);
     }
-    console.log("korwe-live-token-ok", JSON.stringify({ owner, voice, tools: body?.tools === true }));
+    console.log("korwe-live-token-ok", JSON.stringify({ owner, voice, tools: body?.tools === true, appTools: body?.appTools === true, userCallName: sanitizeUserCallName(body?.userCallName) !== "" }));
     return json(200, { success: true, token: name, model: LIVE_MODEL, voice, expiresInSec: owner ? 1800 : 900 }, origin);
   } catch {
     return json(502, {
