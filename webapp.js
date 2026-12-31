@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.387", WEB_VERSION_CODE = 388;
+  var WEB_VERSION = "1.0.388", WEB_VERSION_CODE = 389;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -20235,6 +20235,14 @@
   // frase (ate 200 ms) e relaxa devagar quando a rede firma.
   var liveCushion=0.06,livePlayedThisTurn=false,liveStatusAt=0;
   var liveTokenCache=null,liveTokenPromise=null;
+  // 1.0.388 (relato do Davi: 1011 repetido mesmo clicando tentar de
+  // novo): cada tentativa depois de uma queda busca passe NOVO do
+  // servidor (cache limpo, nada de reaproveitar passe velho) e espera
+  // um pouquinho antes de religar sozinha (max. 2 vezes), porque
+  // tentar na hora pode bater na sessao anterior ainda nao liberada
+  // pelo servidor. Nucleo intacto: mesmo setup, mesmo audio, sem
+  // sessionResumption (foi o que quebrou na 1.0.385).
+  var liveRetryCount=0,liveRetryTimer=null,liveSetupAt=0;
   // 1.0.374 minimo atraso: pre-busca do passe ao encostar no botao
   // (nao ao abrir a pagina, para nao queimar cota do publico) + cache
   // curto por voz. Token e de uso unico: consumido ao ligar.
@@ -20252,7 +20260,7 @@
         if(idToken)body.idToken=idToken;
         var r=await fetch("/api/gemini-live-token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined});
         var j=await r.json().catch(function(){return null;});
-        if(j&&j.success){liveTokenCache={voice:voice,aiName:aiNm,owner:isDaviAccount(),token:j.token,model:j.model,exp:Date.now()+100000};return liveTokenCache;}
+        if(j&&j.success){liveTokenCache={voice:voice,aiName:aiNm,owner:isDaviAccount(),token:j.token,model:j.model,exp:Date.now()+60000};return liveTokenCache;}
         return {error:(j&&j.error)||"Não consegui liberar a conversa ao vivo."};
       })();
       liveTokenPromise={voice:voice,p:pr};
@@ -20459,6 +20467,10 @@
     }
   }
   function stopLiveChat(announce){
+    if(announce){ // encerrar no botao cancela qualquer religada
+      if(liveRetryTimer){clearTimeout(liveRetryTimer);liveRetryTimer=null;}
+      liveRetryCount=0;
+    }
     liveGen++;liveChatOn=false;
     if(liveWs){try{liveWs.close();}catch(e){}liveWs=null;}
     if(liveNode){try{liveNode.disconnect();}catch(e){}liveNode=null;}
@@ -20550,6 +20562,8 @@
   }
   async function startLiveChat(){
     if(childScreen||liveChatOn)return;
+    if(liveRetryTimer){clearTimeout(liveRetryTimer);liveRetryTimer=null;}
+    if(liveRetryCount>0){liveTokenCache=null;liveTokenPromise=null;}
     if(ownerVoiceChatOn)setOwnerVoiceChat(false);
     stopSpeaking();
     try{stopClapListener();}catch(e){}
@@ -20610,7 +20624,7 @@
         var msg;try{msg=JSON.parse(text);}catch(e){return;}
         if(msg.setupComplete){
           liveStatus("⚡ Conversa ao vivo ligada — pode falar, sem chamar o nome. Falar por cima interrompe ela.");
-          liveSetupDone=true;
+          liveSetupDone=true;liveSetupAt=Date.now();
           toast("Conversa ao vivo ligada: pode falar.");
           return;
         }
@@ -20644,21 +20658,41 @@
           liveInText="";liveOutText="";liveFirstAudioAt=0;liveT0=Date.now();
           liveStatus("⚡ Conversa ao vivo — pode falar.");}
       };
-      ws.onerror=function(){
-        if(gen!==liveGen||!liveChatOn)return;
+      // 1.0.388: queda inesperada (1011 e afins) religa sozinha ate
+      // 2 vezes, esperando 1,5s/4s e com passe novo do servidor a
+      // cada tentativa — o mesmo caminho de clicar de novo, sem
+      // tocar no nucleo. Sessao que viveu mais de 1 min zera a
+      // contagem (rotacao normal do servidor nao vira loop).
+      var liveDropped=false;
+      function liveHandleDrop(code){
+        if(liveDropped||gen!==liveGen||!liveChatOn)return;
+        liveDropped=true;
+        var lived=Date.now()-(liveSetupAt||liveT0);
         stopLiveChat(false);
+        liveTokenCache=null;liveTokenPromise=null;
+        if(lived>60000)liveRetryCount=0;
+        var transient=!code||code===1006||code===1011||code===1012||code===1013;
+        if(transient&&liveRetryCount<2){
+          liveRetryCount++;
+          var wait=liveRetryCount===1?1500:4000;
+          liveStatus("⚡ A conversa ao vivo caiu"+(code?" (código "+code+")":"")+
+            ". Reconectando sozinha com passe novo…");
+          toast("A conversa ao vivo caiu. Reconectando sozinha…");
+          liveRetryTimer=setTimeout(function(){
+            liveRetryTimer=null;startLiveChat();
+          },wait);
+          return;
+        }
+        liveRetryCount=0;
         liveStatus("");
-        toast("A conversa ao vivo não conectou (chave, limite gratuito ou rede). Toque de novo para tentar.");
-      };
-      ws.onclose=function(ev){
-        if(gen!==liveGen||!liveChatOn)return;
-        stopLiveChat(false);
-        liveStatus("");
-        toast("A conversa ao vivo caiu"+(ev&&ev.code?" (código "+ev.code+")":"")+
+        toast("A conversa ao vivo caiu"+(code?" (código "+code+")":"")+
           ". Toque em Conversa ao vivo para tentar de novo.");
-      };
+      }
+      ws.onerror=function(){liveHandleDrop(0);};
+      ws.onclose=function(ev){liveHandleDrop(ev&&ev.code?ev.code:0);};
     }catch(err){
       if(gen!==liveGen)return;
+      liveRetryCount=0;liveTokenCache=null;liveTokenPromise=null;
       stopLiveChat(false);liveStatus("");
       toast("Conversa ao vivo não abriu: "+((err&&err.message)||err)+
         " Toque de novo para tentar.");
