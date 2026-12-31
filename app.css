@@ -4820,3 +4820,6 @@ body.tech-ev.ev-phone-bg-on .ev-shell{background:rgba(1,7,19,.22)}
 .ev-hand-cursor i{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff}
 .ev-hand-cursor.pinca{border-color:#ffe259;box-shadow:0 0 18px rgba(255,226,89,.95)}
 .ev-hand-alvo{outline:2px solid #ffe259!important;outline-offset:2px}
+/* 1.0.382: botao grande na barra de baixo da tela dele (a foto
+   remove topo/Funcoes, onde o botao antigo morava) */
+.ev-approved-actions button.ev-phone-big{font-size:15px;font-weight:800;padding:6px 16px;border:2px solid #38fdff!important;background:#0a5a86!important;color:#fff!important;border-radius:10px;box-shadow:0 0 16px rgba(56,253,255,.75);animation:none!important}

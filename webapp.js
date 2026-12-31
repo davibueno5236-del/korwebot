@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.381", WEB_VERSION_CODE = 382;
+  var WEB_VERSION = "1.0.382", WEB_VERSION_CODE = 383;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -6996,7 +6996,7 @@
     var on=phoneCam.on;
     document.body.classList.toggle("ev-phone-bg-on",on&&evVisible());
     var note=$("ev-phone-note");if(note)note.hidden=!on||!evVisible();
-    ["ev-phone-cam-btn","ev-phone-cam-fn"].forEach(function(id){
+    ["ev-phone-cam-btn","ev-phone-cam-fn","ev-phone-cam-foto"].forEach(function(id){
       var b=$(id);if(!b)return;
       b.textContent=on?"📱 Desligar câmera do celular":"📱 Câmera do celular"+(id==="ev-phone-cam-fn"?" atrás dos painéis":"");
       b.setAttribute("aria-pressed",on?"true":"false");});
@@ -7331,7 +7331,7 @@
     }else phoneCam.hold={g:"",since:0};
   }
   function wirePhoneCam(){
-    ["ev-phone-cam-btn","ev-phone-cam-fn"].forEach(function(id){
+    ["ev-phone-cam-btn","ev-phone-cam-fn","ev-phone-cam-foto"].forEach(function(id){
       var b=$(id);
       if(b&&!b.getAttribute("data-wired")){b.setAttribute("data-wired","1");
         b.addEventListener("click",phoneStart);}});
