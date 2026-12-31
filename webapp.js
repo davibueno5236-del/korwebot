@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.391", WEB_VERSION_CODE = 392;
+  var WEB_VERSION = "1.0.392", WEB_VERSION_CODE = 393;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -20623,7 +20623,16 @@
       var p=profile();liveSetupDone=false;
       liveEnsurePlayCtx();livePlayedThisTurn=false;
       var ownKey=String((p&&p.settings.keys&&p.settings.keys.gemini)||"").trim();
-      var wsUrl,model="gemini-live-1";
+      // 1.0.392 (ordem do Davi: modelo Live da API propria diferente
+      // do servidor; relato: mesmo 1011 mesmo com a chave dele): o
+      // servidor usa gemini-live-1 (modelo de producao, cota do
+      // projeto do servidor); com a chave propria dele vai
+      // gemini-4-live, o modelo Live do plano gratuito, com cota
+      // separada por modelo no projeto dele. Era isso: chave gratis
+      // no gemini-live-1 bate no limite (20 sessoes/dia, 5/min no
+      // gratuito) e o Google derruba com 1011 repetido.
+      var wsUrl,model=ownKey?"gemini-4-live":"gemini-live-1";
+      var liveOwnKey=!!ownKey,liveErrMsg="";
       // 1.0.374: microfone abre em paralelo com o passe (antes era fila)
       var micP=navigator.mediaDevices.getUserMedia({audio:{
         echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
@@ -20677,6 +20686,13 @@
         var text=typeof ev.data==="string"?ev.data:
           new TextDecoder().decode(ev.data);
         var msg;try{msg=JSON.parse(text);}catch(e){return;}
+        if(msg.error){
+          // 1.0.392: o Google manda o motivo (quota/429 etc.) numa
+          // mensagem de erro antes de fechar com 1011; era ignorada
+          // e o fechamento vinha sem motivo no navegador.
+          try{liveErrMsg=String((msg.error.message||msg.error.status||msg.error.code||"")).slice(0,180);}catch(e){}
+          return;
+        }
         if(msg.setupComplete){
           liveStatus("⚡ Conversa ao vivo ligada — pode falar, sem chamar o nome. Falar por cima interrompe ela.");
           liveSetupDone=true;liveSetupAt=Date.now();
@@ -20738,24 +20754,31 @@
         if(liveDropped||gen!==liveGen||!liveChatOn)return;
         liveDropped=true;
         var lived=Date.now()-(liveSetupAt||liveT0);
-        var why=String(reason||"").slice(0,180);
+        var why=String(reason||liveErrMsg||"").slice(0,180);
         // 1.0.389: o motivo do fechamento era descartado; ele separa
         // quota (429) de duracao maxima e de erro interno do Google.
         // Vai para o log do servidor (sem audio, sem texto da conversa).
         try{fetch("/api/gemini-live-token",{method:"POST",keepalive:true,
           headers:{"Content-Type":"application/json"},
           body:JSON.stringify({diag:{code:code||0,reason:why,livedMs:lived,
-            setupDone:!!liveSetupDone,version:WEB_VERSION}})}).catch(function(){});}catch(e){}
+            setupDone:!!liveSetupDone,ownKey:liveOwnKey,model:model,
+            version:WEB_VERSION}})}).catch(function(){});}catch(e){}
         stopLiveChat(false);
         liveTokenCache=null;liveTokenPromise=null;
         if(lived>60000)liveRetryCount=0;
         var transient=!code||code===1006||code===1011||code===1012||code===1013;
-        var quota=/quota|429|RESOURCE_EXHAUSTED|rate.?limit/i.test(why);
+        // 1.0.392: 1011 derrubando a sessao em menos de 30 s e o
+        // padrao de limite/quota (o motivo nem sempre vem no
+        // fechamento). Religar sozinho nesses casos so queima mais
+        // sessoes da cota diaria e repete o 1011: para e diz a
+        // verdade, separando chave propria de servidor.
+        var quota=/quota|429|RESOURCE_EXHAUSTED|rate.?limit|exceeded|limit/i.test(why)||
+          (code===1011&&lived<30000);
         if(quota){
-          // Quota estourada: religar na hora so martela o limite e
-          // repete o 1011. Para e diz a verdade.
           liveRetryCount=0;liveStatus("");
-          toast("A conversa ao vivo caiu: limite de uso do servidor atingido agora (código "+(code||1011)+"). Espere alguns minutos e toque de novo, ou cole sua própria chave do Gemini em Configurações.");
+          toast(liveOwnKey
+            ?"A conversa ao vivo caiu rápido (código 1011): limite da sua chave Gemini atingido agora — no plano gratuito são só 20 sessões por dia e 5 por minuto, e cada religada conta uma. A cota diária renova à meia-noite do Pacífico (umas 5h da manhã aqui). Com sua chave ela já usa outro modelo (gemini-4-live), diferente do servidor."+(why?" Motivo do Google: "+why:"")
+            :"A conversa ao vivo caiu rápido (código 1011): limite de uso do servidor atingido agora — no plano gratuito são só 20 sessões por dia, compartilhadas. Cole sua própria chave do Gemini em Configurações: com ela a conversa usa outro modelo, direto na sua conta, sem servidor."+(why?" Motivo do Google: "+why:""));
           return;
         }
         if(transient&&liveRetryCount<2){

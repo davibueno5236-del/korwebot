@@ -1,4 +1,6 @@
-// KorweBot 1.0.389 — token efêmero da conversa ao vivo.
+// KorweBot 1.0.392 — token efêmero da conversa ao vivo (servidor: gemini-live-1;
+// chave própria do Davi no cliente: gemini-4-live, modelo do plano gratuito,
+// cota separada por modelo — era o 1011 repetido com a chave dele).
 // 1.0.389 causa raiz do 1011 repetido: (1) sem compressao de
 // contexto a sessao de audio morre em ~15 min com 1011 (duracao
 // maxima) — slidingWindow travado aqui e no setup do cliente;
@@ -214,6 +216,8 @@ export async function handler(req) {
       reason: String(body.diag.reason || "").slice(0, 180),
       livedMs: Number(body.diag.livedMs) || 0,
       setupDone: body.diag.setupDone === true,
+      ownKey: body.diag.ownKey === true,
+      model: String(body.diag.model || "").slice(0, 40),
       version: String(body.diag.version || "").slice(0, 20),
     }));
     return json(200, { success: true, diag: true }, origin);
