@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.389", WEB_VERSION_CODE = 390;
+  var WEB_VERSION = "1.0.390", WEB_VERSION_CODE = 391;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -3956,6 +3956,18 @@
     if(p.settings.usageMode!=="keys"&&p.settings.usageMode!=="server")
       p.settings.usageMode=Object.keys(PROVIDERS).some(function(k){return (p.settings.keys[k]||"").trim();})?"keys":"server";
     if(!SERVER_MODELS.some(function(m){return m.id===p.settings.serverModel;}))p.settings.serverModel=DEFAULT_SERVER_MODEL;
+    // 1.0.390 (relato do Davi: chave preenchida desde o inicio, mas o
+    // canto dizia modelo sem API e ele quer usar a API dele, sem
+    // servidor): salvar a chave nao ligava o modo Minhas chaves.
+    // Na conta do dono com chave Gemini salva, migra uma vez para
+    // Minhas chaves/Gemini; escolha manual depois fica salva (a
+    // bandeira impede a migracao de voltar). A conversa ao vivo ja
+    // usava a chave dele direto; agora chat e indicador tambem.
+    if(p.settings.techOwner&&!p.settings.keysModeFix390&&
+       String((p.settings.keys&&p.settings.keys.gemini)||"").trim()){
+      p.settings.usageMode="keys";p.settings.provider="gemini";
+      p.settings.keysModeFix390=true;
+    }
     // 1.0.311: padrão sem API sai do Gemini Flash. Quem nunca escolheu
     // modelo migra do antigo padrão; na conta do dono, qualquer Gemini
     // salvo migra uma vez. Escolha manual depois disso fica salva.
@@ -9841,7 +9853,7 @@
     var d=$("tech-date");if(d)d.textContent=now.toLocaleDateString(langTag(),{weekday:"long",day:"2-digit",month:"long",year:"numeric"});
     var cal=$("tech-cal");if(cal)cal.textContent=now.getDate()+" · "+now.toLocaleDateString(langTag(),{month:"long"});
     var s=$("tech-system");if(s)s.textContent=techT("Sistema KorweBot")+" "+WEB_VERSION+" · "+Intl.DateTimeFormat().resolvedOptions().timeZone;
-    var m=$("tech-model");if(m)m.textContent=techT(p.settings.usageMode==="server"?"Servidor KorweBot · modelos gratuitos":"Minhas chaves de API");
+    var m=$("tech-model");if(m)m.textContent=techT(p.settings.usageMode==="server"?"Servidor KorweBot · modelos gratuitos":("Minha chave de API · "+PROVIDERS[p.settings.provider].label+" · sem servidor"));
     syncTechModelPicker(p);
     var n=$("tech-counts");if(n)n.textContent=p.conversations.length+" "+techT("conversa(s)")+" · "+p.memories.length+" "+techT("memória(s)")+" · "+p.files.length+" "+techT("arquivo(s)");
     updateTechSignal();
@@ -9919,6 +9931,12 @@
         var o=document.createElement("option");o.value=m.id;o.textContent=m.label;sel.appendChild(o);});
       var label=server?"Modelo sem API":"Provedor de IA (minhas chaves)";
       sel.setAttribute("aria-label",label);sel.title=label;
+      // 1.0.390: o rotulo visivel era fixo "MODELO SEM API" no HTML
+      // e nunca mudava, mesmo com a chave dele em uso.
+      var lab=document.querySelector('label[for="tech-model-select"]');
+      if(lab)lab.textContent=server?"MODELO SEM API":"MINHA CHAVE DE API";
+      var evLab=document.querySelector(".ev-model-label");
+      if(evLab)evLab.textContent=server?"MODELO SEM API":"MINHA CHAVE DE API";
     }
     var val=server?p.settings.serverModel:p.settings.provider;
     if(sel.value!==val&&document.activeElement!==sel)sel.value=val;
@@ -27622,8 +27640,13 @@
         p.settings.provider=provider;
         p.settings.models[provider]=normalizeModel(provider,body.querySelector("#llm-model").value);
         p.settings.keys[provider]=body.querySelector("#llm-key").value.trim();
+        // 1.0.390: salvar chave preenchida liga o modo Minhas chaves
+        // na hora (antes ficava no servidor e o canto dizia sem API).
+        if(p.settings.keys[provider])p.settings.usageMode="keys";
         persist();renderAll();drawFields();
-        toast("Motor "+PROVIDERS[provider].label+" salvo");
+        toast(p.settings.keys[provider]
+          ?("Motor "+PROVIDERS[provider].label+" salvo · usando sua chave, sem servidor")
+          :("Motor "+PROVIDERS[provider].label+" salvo"));
       };
     });
   }
