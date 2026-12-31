@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.375", WEB_VERSION_CODE = 375;
+  var WEB_VERSION = "1.0.376", WEB_VERSION_CODE = 376;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -20404,6 +20404,10 @@
     }
   }
 
+  // 1.0.376 (ordem do Davi): escuta um pouquinho mais sensivel —
+  // ganho de microfone +20% no worklet (cancelamento de eco do
+  // navegador continua ligado) e prefixo de 40 ms para nao cortar
+  // o comeco da fala. Sensibilidade do servidor ja era a maxima.
   // 1.0.375 (ordem do Davi): memoria/identidade dela na conversa ao
   // vivo — Quinta-Feira desenvolvida pelo Davi Bueno no KorweBot,
   // sem falar de modelo original nem de empresa por tras. No passe
@@ -20474,7 +20478,7 @@
             disabled:false,
             startOfSpeechSensitivity:"START_SENSITIVITY_HIGH",
             endOfSpeechSensitivity:"END_SENSITIVITY_HIGH",
-            prefixPaddingMs:20,silenceDurationMs:220}}
+            prefixPaddingMs:40,silenceDurationMs:220}}
         }}));
       };
       ws.onmessage=async function(ev){
@@ -20536,7 +20540,7 @@
         "process(inputs){var ch=inputs[0]&&inputs[0][0];if(!ch)return true;"+
         "for(var i=0;i<ch.length;i++){this.pos+=1;"+
         "if(this.pos>=this.ratio){this.pos-=this.ratio;"+
-        "var v=Math.max(-1,Math.min(1,ch[i]));this.buf.push(v<0?v*32768:v*32767);}}"+
+        "var v=Math.max(-1,Math.min(1,ch[i]*1.2));this.buf.push(v<0?v*32768:v*32767);}}"+
         "if(this.buf.length>=320){var out=new Int16Array(this.buf.splice(0,320));"+
         "this.port.postMessage(out.buffer,[out.buffer]);}return true;}}"+
         "registerProcessor('korwe-live',KorweLive);";
