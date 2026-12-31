@@ -4803,3 +4803,20 @@ body:not(.tech) .composer-note{font-size:.65rem;line-height:1.15}
 .ev-approved-kv span{color:#7fd8ef;text-transform:uppercase;letter-spacing:.1em;font-size:.78em}
 .ev-approved-kv b{color:#dff7ff;font-weight:600;text-align:right;overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap}
+
+/* 1.0.381: camera do celular atras dos paineis + gestos (so dono) */
+.ev-phone-bg,.ev-phone-bg-img{display:none}
+body.tech-ev.ev-phone-bg-on .ev-phone-bg,body.tech-ev.ev-phone-bg-on .ev-phone-bg-img{display:block;position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;z-index:0;pointer-events:none;background:#010713}
+body.tech-ev.ev-phone-bg-on .ev-phone-bg.espelho,body.tech-ev.ev-phone-bg-on .ev-phone-bg-img.espelho{transform:scaleX(-1)}
+body.tech-ev.ev-phone-bg-on .ev-shell{background:rgba(1,7,19,.22)}
+.ev-phone-note{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:60;width:min(680px,94vw);background:rgba(1,22,34,.92);border:1px solid rgba(56,253,255,.6);border-radius:12px;color:#dffffe;padding:10px 14px;font-size:13px;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+.ev-phone-note-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ev-phone-note-head span{color:#8fe9ff}
+.ev-phone-code{font-size:34px;letter-spacing:10px;text-align:center;font-weight:800;color:#fff;margin:8px 0}
+.ev-phone-gestos{margin:6px 0;line-height:1.5;color:#bfefff}
+.ev-phone-actions{display:flex;gap:8px;flex-wrap:wrap}
+.ev-phone-actions button{border:1px solid #38d9ff;background:#0a4a6e;color:#fff;border-radius:8px;padding:7px 11px;cursor:pointer;font:inherit}
+.ev-hand-cursor{position:fixed;z-index:80;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid #38fdff;border-radius:50%;pointer-events:none;box-shadow:0 0 14px rgba(56,253,255,.8),inset 0 0 10px rgba(56,253,255,.5)}
+.ev-hand-cursor i{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff}
+.ev-hand-cursor.pinca{border-color:#ffe259;box-shadow:0 0 18px rgba(255,226,89,.95)}
+.ev-hand-alvo{outline:2px solid #ffe259!important;outline-offset:2px}

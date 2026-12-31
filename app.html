@@ -454,11 +454,31 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
          contas, este bloco fica oculto e o HUD antigo permanece. -->
     <div class="ev-shell" id="ev-shell" hidden aria-label="Painéis do Modo Tecnologia">
       <video class="ev-screen-bg" id="ev-screen-bg" muted playsinline aria-hidden="true"></video>
+      <!-- 1.0.381 (ordem do Davi): ele ao vivo atras dos paineis,
+           camera do celular (APK/site, codigo so na 1a vez, USB =
+           menos delay) ou camera USB/local sem codigo; gestos da
+           mao no ar clicam/arrastam paineis. So Modo dele. -->
+      <video class="ev-phone-bg" id="ev-phone-bg" muted playsinline aria-hidden="true"></video>
+      <img class="ev-phone-bg-img" id="ev-phone-bg-img" alt="" hidden>
+      <div class="ev-hand-cursor" id="ev-hand-cursor" hidden aria-hidden="true"><i></i></div>
+      <div class="ev-phone-note owner-only" id="ev-phone-note" hidden>
+        <div class="ev-phone-note-head"><b>📱 Câmera do celular atrás dos painéis</b>
+          <span id="ev-phone-status" role="status">desligada</span></div>
+        <div class="ev-phone-code" id="ev-phone-code" hidden></div>
+        <p class="ev-phone-gestos">Gestos: <b>apontar</b> = cursor · <b>pinça</b> (polegar+indicador) = clicar / segurar e arrastar painel · <b>mão aberta</b> = pausar · <b>punho</b> = conversa por voz · <b>V</b> = Funções · <b>joinha</b> = continuar música. Menor delay: cabo USB + Roteamento USB no celular, ou câmera USB/local sem código.</p>
+        <div class="ev-phone-actions">
+          <button type="button" id="ev-phone-gestures" aria-pressed="true">Gestos: ligados</button>
+          <button type="button" id="ev-phone-mirror" aria-pressed="true">Espelho: ligado</button>
+          <button type="button" id="ev-phone-local">Usar câmera USB/local (sem código)</button>
+          <button type="button" id="ev-phone-off">Desligar câmera do celular</button>
+        </div>
+      </div>
       <div class="ev-screen-note" id="ev-screen-note" hidden><span id="ev-screen-note-text"></span> <button type="button" id="ev-screen-bg-switch" hidden>Trocar para tela inteira</button></div>
       <header class="ev-topbar">
         <div class="ev-brand"><span class="ev-dot"></span> KORWEBOT <b id="ev-brand-name">// {nome}</b></div>
         <div class="ev-top-status" id="ev-top-status">verificando identidade…</div>
         <button class="ev-top-btn" id="ev-reset-layout-top" type="button" title="Voltar todos os painéis para o padrão da foto">Voltar lugares ao padrão</button>
+        <button class="ev-top-btn owner-only" id="ev-phone-cam-btn" type="button" aria-pressed="false" title="Você ao vivo atrás dos painéis pela câmera do celular, com gestos da mão no ar. Código só na primeira vez.">📱 Câmera do celular</button>
         <button class="ev-top-btn" id="ev-screen-bg-btn" type="button" aria-pressed="false" title="Mostra sua área de trabalho atrás dos painéis. No seletor do navegador, escolha Tela inteira e o monitor inicial, não uma aba nem janela. O navegador exige autorizar toda vez. Nada é gravado, enviado ou salvo.">Tela atrás dos painéis</button>
         <button class="ev-top-btn" id="ev-talk" type="button">● Falar / parar</button>
       </header>
@@ -545,6 +565,7 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
           <button type="button" id="ev-sheet">Planilha</button>
           <button type="button" id="ev-screen">Ver minha tela</button>
           <button type="button" class="owner-only" id="ev-camera-open">Câmera / webcam</button>
+          <button type="button" class="owner-only" id="ev-phone-cam-fn" aria-pressed="false">📱 Câmera do celular atrás dos painéis</button>
           <button type="button" class="owner-only" id="ev-training-open">Respostas automáticas</button>
           <button type="button" id="ev-screen-bg-fn" aria-pressed="false">Tela atrás dos painéis</button>
           <button type="button" id="ev-code-open">Programação</button>
@@ -956,7 +977,7 @@ document.title=(j==="biblioteca"?"Biblioteca de Arquivos":j==="estudos"?"Estudos
 <script src="no-visit.js" defer></script>
 <script src="feedback.js" defer></script>
 <script src="cloud.js?v=1.0.358" defer></script>
-<script src="webapp.js?v=1.0.380" defer></script>
+<script src="webapp.js?v=1.0.381" defer></script>
 <script src="app-installed.js" defer></script>
 <script src="rating.js" defer></script>
 <script src="familia-davi.js?v=1.0.360" defer></script>
