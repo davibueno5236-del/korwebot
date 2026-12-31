@@ -113,13 +113,13 @@ async function isOwnerRequest(body) {
   }
   return false;
 }
-async function sessionForToken(token, prefix) {
+async function sessionForToken(token) {
   const clean = cleanString(token, 128);
   if (!/^[a-f0-9]{32,128}$/.test(clean)) return null;
-  const cacheKey = "tok:" + prefix + (await sha256(clean));
+  const cacheKey = "tok:" + (await sha256(clean));
   const cached = cacheGet(cacheKey);
   if (cached) return cached;
-  const session = await redis(["GET", `${prefix}tok:${await sha256(clean)}`]);
+  const session = await redis(["GET", `korwe:camnb:tok:${await sha256(clean)}`]);
   if (!session) return null;
   cacheSet(cacheKey, String(session), 60000);
   return String(session);
@@ -158,12 +158,6 @@ export async function handler(req) {
     return json(503, { success: false, error: "Ponte da câmera ainda não ativada no servidor.", code: "camera_bridge_not_configured" }, true);
   }
   const action = cleanString(body.action, 32);
-  // 1.0.381: canal celular separado do notebook (camera do
-  // celular do dono atras dos paineis + gestos). Mesmo fluxo
-  // seguro: codigo de uso unico gerado so pela conta verificada
-  // do dono, depois pareamento lembrado; chaves separadas para
-  // nao misturar com a camera do notebook.
-  const P = body.channel === "celular" ? "korwe:camcel:" : "korwe:camnb:";
   try {
     // Notebook: parear com o código mostrado no site do PC.
     if (action === "pair-join") {
@@ -173,13 +167,13 @@ export async function handler(req) {
         return json(400, { success: false, error: "Digite o código de 6 números mostrado no site do PC.", code: "bad_code" }, true);
       }
       const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "sem-ip";
-      const attemptsKey = `${P}tentativas:${await sha256(ip)}`;
+      const attemptsKey = `korwe:camnb:tentativas:${await sha256(ip)}`;
       const attempts = Number(await redis(["INCR", attemptsKey])) || 0;
       if (attempts === 1) await redis(["EXPIRE", attemptsKey, "600"]);
       if (attempts > 20) {
         return json(429, { success: false, error: "Muitas tentativas de código. Espere 10 minutos e gere um código novo no site.", code: "too_many_attempts" }, true);
       }
-      const pairKey = `${P}pair:${await sha256(code)}`;
+      const pairKey = `korwe:camnb:pair:${await sha256(code)}`;
       const session = await redis(["GET", pairKey]);
       if (!session) {
         return json(404, { success: false, error: "Código não encontrado ou vencido. Gere um código novo no painel Câmera do site e tente de novo.", code: "pair_not_found" }, true);
@@ -192,11 +186,11 @@ export async function handler(req) {
       // (auto-get), sem código manual toda vez.
       const remember = body.remember === true;
       const ttl = remember ? AUTO_TTL : TOKEN_TTL;
-      await redis(["SET", `${P}tok:${await sha256(token)}`, String(session), "EX", String(ttl)]);
+      await redis(["SET", `korwe:camnb:tok:${await sha256(token)}`, String(session), "EX", String(ttl)]);
       if (remember) {
-        await redis(["SET", `${P}auto:session`, String(session), "EX", String(AUTO_TTL)]);
-        await redis(["SET", `${P}auto:tokhash`, await sha256(token), "EX", String(AUTO_TTL)]);
-        await redis(["SET", `${P}presence:${session}`, String(Date.now()), "EX", String(PRESENCE_TTL)]);
+        await redis(["SET", "korwe:camnb:auto:session", String(session), "EX", String(AUTO_TTL)]);
+        await redis(["SET", "korwe:camnb:auto:tokhash", await sha256(token), "EX", String(AUTO_TTL)]);
+        await redis(["SET", `korwe:camnb:presence:${session}`, String(Date.now()), "EX", String(PRESENCE_TTL)]);
       }
       return json(200, { success: true, token, session: String(session), remembered: remember }, true);
     }
@@ -206,19 +200,19 @@ export async function handler(req) {
     // direto quando o dono entra no site depois dele.
     if (action === "presence") {
       if (!notebookOrigin) return json(403, { success: false, error: "Origem não permitida.", code: "origin_not_allowed" }, true);
-      const session = await sessionForToken(body.token, P);
+      const session = await sessionForToken(body.token);
       if (!session) {
         return json(401, { success: false, error: "Pareamento vencido. Gere um código novo no site e pareie de novo uma vez.", code: "session_expired" }, true);
       }
-      await redis(["SET", `${P}presence:${session}`, String(Date.now()), "EX", String(PRESENCE_TTL)]);
+      await redis(["SET", `korwe:camnb:presence:${session}`, String(Date.now()), "EX", String(PRESENCE_TTL)]);
       const tokHash = await sha256(cleanString(body.token, 128));
-      const autoHash = await redis(["GET", `${P}auto:tokhash`]);
+      const autoHash = await redis(["GET", "korwe:camnb:auto:tokhash"]);
       if (autoHash && tokensMatch(String(autoHash), tokHash)) {
-        await redis(["EXPIRE", `${P}tok:${tokHash}`, String(AUTO_TTL)]);
-        await redis(["EXPIRE", `${P}auto:session`, String(AUTO_TTL)]);
-        await redis(["EXPIRE", `${P}auto:tokhash`, String(AUTO_TTL)]);
+        await redis(["EXPIRE", `korwe:camnb:tok:${tokHash}`, String(AUTO_TTL)]);
+        await redis(["EXPIRE", "korwe:camnb:auto:session", String(AUTO_TTL)]);
+        await redis(["EXPIRE", "korwe:camnb:auto:tokhash", String(AUTO_TTL)]);
       }
-      const want = await redis(["GET", `${P}want:${session}`]);
+      const want = await redis(["GET", `korwe:camnb:want:${session}`]);
       return json(200, { success: true, wanted: !!want, session: String(session) }, true);
     }
     // Notebook: sinalização do vídeo direto (WebRTC). O notebook
@@ -226,7 +220,7 @@ export async function handler(req) {
     // navegador ao outro, sem passar quadro a quadro pela ponte.
     if (action === "signal-offer" || action === "signal-answer-get") {
       if (!notebookOrigin) return json(403, { success: false, error: "Origem não permitida.", code: "origin_not_allowed" }, true);
-      const session = await sessionForToken(body.token, P);
+      const session = await sessionForToken(body.token);
       if (!session) {
         return json(401, { success: false, error: "Sessão da câmera vencida. Gere um código novo no site e pareie de novo.", code: "session_expired" }, true);
       }
@@ -235,17 +229,17 @@ export async function handler(req) {
         if (!sdp.startsWith("v=0") || sdp.length > MAX_SDP_CHARS) {
           return json(400, { success: false, error: "Oferta de vídeo inválida.", code: "bad_sdp" }, true);
         }
-        await redis(["SET", `${P}offer:${session}`, sdp, "EX", String(SIGNAL_TTL)]);
+        await redis(["SET", `korwe:camnb:offer:${session}`, sdp, "EX", String(SIGNAL_TTL)]);
         return json(200, { success: true }, true);
       }
-      const answer = await redis(["GET", `${P}answer:${session}`]);
-      if (answer) await redis(["DEL", `${P}answer:${session}`]); // resposta consumida
+      const answer = await redis(["GET", `korwe:camnb:answer:${session}`]);
+      if (answer) await redis(["DEL", `korwe:camnb:answer:${session}`]); // resposta consumida
       return json(200, { success: true, answer: answer ? String(answer) : null }, true);
     }
     // Notebook: mandar o quadro mais novo (só ele fica guardado).
     if (action === "frame-push") {
       if (!notebookOrigin) return json(403, { success: false, error: "Origem não permitida.", code: "origin_not_allowed" }, true);
-      const session = await sessionForToken(body.token, P);
+      const session = await sessionForToken(body.token);
       if (!session) {
         return json(401, { success: false, error: "Sessão da câmera vencida. Gere um código novo no site e pareie de novo.", code: "session_expired" }, true);
       }
@@ -253,29 +247,29 @@ export async function handler(req) {
       if (!frame.startsWith("data:image/jpeg;base64,") || frame.length > MAX_FRAME_CHARS) {
         return json(400, { success: false, error: "Quadro inválido ou grande demais.", code: "bad_frame" }, true);
       }
-      await redis(["SET", `${P}frame:${session}`,
+      await redis(["SET", `korwe:camnb:frame:${session}`,
         JSON.stringify({ frame, at: Date.now() }), "EX", String(FRAME_TTL)]);
       return json(200, { success: true }, true);
     }
     // Notebook ou dono: desligar apaga quadro e sessão.
     if (action === "stop") {
-      const session = await sessionForToken(body.token, P);
+      const session = await sessionForToken(body.token);
       if (session) {
-        await redis(["DEL", `${P}frame:${session}`]);
-        await redis(["DEL", `${P}offer:${session}`]);
-        await redis(["DEL", `${P}answer:${session}`]);
-        await redis(["DEL", `${P}presence:${session}`]);
+        await redis(["DEL", `korwe:camnb:frame:${session}`]);
+        await redis(["DEL", `korwe:camnb:offer:${session}`]);
+        await redis(["DEL", `korwe:camnb:answer:${session}`]);
+        await redis(["DEL", `korwe:camnb:presence:${session}`]);
         // 1.0.306: keep=true (programa novo fechando/desligando)
         // para a imagem mas mantém o pareamento lembrado, para
         // conectar sozinho na próxima vez que ele abrir.
         if (body.keep !== true) {
           const tokHash = await sha256(cleanString(body.token, 128));
-          memCache.delete("tok:" + P + tokHash);
-          await redis(["DEL", `${P}tok:${tokHash}`]);
-          const autoHash = await redis(["GET", `${P}auto:tokhash`]);
+          memCache.delete("tok:" + tokHash);
+          await redis(["DEL", `korwe:camnb:tok:${tokHash}`]);
+          const autoHash = await redis(["GET", "korwe:camnb:auto:tokhash"]);
           if (autoHash && tokensMatch(String(autoHash), tokHash)) {
-            await redis(["DEL", `${P}auto:session`]);
-            await redis(["DEL", `${P}auto:tokhash`]);
+            await redis(["DEL", "korwe:camnb:auto:session"]);
+            await redis(["DEL", "korwe:camnb:auto:tokhash"]);
           }
         }
         return json(200, { success: true, kept: body.keep === true }, true);
@@ -301,32 +295,32 @@ export async function handler(req) {
     // sozinho ao entrar no site, sem código. Marca want para o
     // programa do notebook saber que o PC quer a imagem agora.
     if (action === "auto-get") {
-      const autoSession = await redis(["GET", `${P}auto:session`]);
+      const autoSession = await redis(["GET", "korwe:camnb:auto:session"]);
       if (!autoSession) return json(200, { success: true, paired: false, online: false }, false);
       const session = String(autoSession);
-      await redis(["EXPIRE", `${P}auto:session`, String(AUTO_TTL)]);
-      await redis(["SET", `${P}want:${session}`, String(Date.now()), "EX", String(PRESENCE_TTL)]);
-      const presence = await redis(["GET", `${P}presence:${session}`]);
-      const frame = presence ? null : await redis(["GET", `${P}frame:${session}`]);
+      await redis(["EXPIRE", "korwe:camnb:auto:session", String(AUTO_TTL)]);
+      await redis(["SET", `korwe:camnb:want:${session}`, String(Date.now()), "EX", String(PRESENCE_TTL)]);
+      const presence = await redis(["GET", `korwe:camnb:presence:${session}`]);
+      const frame = presence ? null : await redis(["GET", `korwe:camnb:frame:${session}`]);
       return json(200, { success: true, paired: true, online: !!(presence || frame), session }, false);
     }
     // Dono (1.0.306): esquecer o pareamento lembrado por completo.
     if (action === "auto-forget") {
-      const autoSession = await redis(["GET", `${P}auto:session`]);
-      const autoHash = await redis(["GET", `${P}auto:tokhash`]);
+      const autoSession = await redis(["GET", "korwe:camnb:auto:session"]);
+      const autoHash = await redis(["GET", "korwe:camnb:auto:tokhash"]);
       if (autoHash) {
-        memCache.delete("tok:" + P + String(autoHash));
-        await redis(["DEL", `${P}tok:${autoHash}`]);
+        memCache.delete("tok:" + String(autoHash));
+        await redis(["DEL", `korwe:camnb:tok:${autoHash}`]);
       }
       if (autoSession) {
-        await redis(["DEL", `${P}frame:${autoSession}`]);
-        await redis(["DEL", `${P}offer:${autoSession}`]);
-        await redis(["DEL", `${P}answer:${autoSession}`]);
-        await redis(["DEL", `${P}presence:${autoSession}`]);
-        await redis(["DEL", `${P}want:${autoSession}`]);
+        await redis(["DEL", `korwe:camnb:frame:${autoSession}`]);
+        await redis(["DEL", `korwe:camnb:offer:${autoSession}`]);
+        await redis(["DEL", `korwe:camnb:answer:${autoSession}`]);
+        await redis(["DEL", `korwe:camnb:presence:${autoSession}`]);
+        await redis(["DEL", `korwe:camnb:want:${autoSession}`]);
       }
-      await redis(["DEL", `${P}auto:session`]);
-      await redis(["DEL", `${P}auto:tokhash`]);
+      await redis(["DEL", "korwe:camnb:auto:session"]);
+      await redis(["DEL", "korwe:camnb:auto:tokhash"]);
       return json(200, { success: true, forgotten: true }, false);
     }
     if (action === "pair-create") {
@@ -334,12 +328,12 @@ export async function handler(req) {
       let code = "";
       for (let i = 0; i < 5; i++) {
         code = String(Math.floor(100000 + Math.random() * 900000));
-        const taken = await redis(["GET", `${P}pair:${await sha256(code)}`]);
+        const taken = await redis(["GET", `korwe:camnb:pair:${await sha256(code)}`]);
         if (!taken) break;
         code = "";
       }
       if (!code) return json(502, { success: false, error: "Não consegui gerar o código agora. Tente de novo.", code: "pair_failed" }, false);
-      await redis(["SET", `${P}pair:${await sha256(code)}`, session, "EX", String(PAIR_TTL)]);
+      await redis(["SET", `korwe:camnb:pair:${await sha256(code)}`, session, "EX", String(PAIR_TTL)]);
       return json(200, { success: true, code, session, expiresInSec: PAIR_TTL }, false);
     }
     const session = cleanString(body.session, 64);
@@ -347,16 +341,16 @@ export async function handler(req) {
       return json(400, { success: false, error: "Sessão inválida.", code: "bad_session" }, false);
     }
     if (action === "stop") {
-      await redis(["DEL", `${P}frame:${session}`]);
-      await redis(["DEL", `${P}offer:${session}`]);
-      await redis(["DEL", `${P}answer:${session}`]);
+      await redis(["DEL", `korwe:camnb:frame:${session}`]);
+      await redis(["DEL", `korwe:camnb:offer:${session}`]);
+      await redis(["DEL", `korwe:camnb:answer:${session}`]);
       return json(200, { success: true }, false);
     }
     if (action === "signal-offer-get") {
-      const offer = await redis(["GET", `${P}offer:${session}`]);
+      const offer = await redis(["GET", `korwe:camnb:offer:${session}`]);
       // Oferta consumida: o notebook reoferece pela presença
       // quando o PC volta a querer, sem reusar oferta velha.
-      if (offer) await redis(["DEL", `${P}offer:${session}`]);
+      if (offer) await redis(["DEL", `korwe:camnb:offer:${session}`]);
       return json(200, { success: true, offer: offer ? String(offer) : null }, false);
     }
     if (action === "signal-answer") {
@@ -364,10 +358,10 @@ export async function handler(req) {
       if (!sdp.startsWith("v=0") || sdp.length > MAX_SDP_CHARS) {
         return json(400, { success: false, error: "Resposta de vídeo inválida.", code: "bad_sdp" }, false);
       }
-      await redis(["SET", `${P}answer:${session}`, sdp, "EX", String(SIGNAL_TTL)]);
+      await redis(["SET", `korwe:camnb:answer:${session}`, sdp, "EX", String(SIGNAL_TTL)]);
       return json(200, { success: true }, false);
     }
-    const raw = await redis(["GET", `${P}frame:${session}`]);
+    const raw = await redis(["GET", `korwe:camnb:frame:${session}`]);
     if (!raw) return json(200, { success: true, waiting: true, frame: null }, false);
     let record = null;
     try { record = JSON.parse(String(raw)); } catch {}
