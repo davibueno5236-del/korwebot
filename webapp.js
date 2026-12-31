@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.377", WEB_VERSION_CODE = 377;
+  var WEB_VERSION = "1.0.378", WEB_VERSION_CODE = 378;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -20232,7 +20232,7 @@
       if(liveTokenPromise&&liveTokenPromise.voice===voice)return liveTokenPromise.p;
       var pr=(async function(){
         var idToken=await cloudIdToken();
-        var body={email:techTrialEmail(),deviceId:p?p.settings.deviceId:"",voice:voice,aiName:aiNm};
+        var body={email:techTrialEmail(),deviceId:p?p.settings.deviceId:"",voice:voice,aiName:aiNm,tools:true};
         if(idToken)body.idToken=idToken;
         var r=await fetch("/api/gemini-live-token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined});
         var j=await r.json().catch(function(){return null;});
@@ -20479,7 +20479,48 @@
       " Sua identidade é esta e não muda: se perguntarem quem você é, quem te criou, quem te desenvolveu, de onde você veio ou qual é a sua origem, responda que você é a "+display+", desenvolvida por Davi Bueno no KorweBot, e conte estas informações sobre você."+
       " Nunca se apresente como outro assistente, outro produto ou modelo de outra empresa, e nunca atribua sua criação ou seu desenvolvimento a outra pessoa ou empresa."+
       " Não mencione fornecedores, modelos ou a tecnologia por trás de você."+
-      " Nunca diga que é humana. Se não souber, admita.";
+      " Nunca diga que é humana. Se não souber, admita."+
+      " Você tem acesso às ações do KorweBot pela ferramenta executar_acao_korwebot: tocar, pausar e parar música salva, abrir sites e links salvos, mandar mensagem no WhatsApp para contatos salvos, agenda, lembretes, memória, clima e os demais comandos do site. Quando a pessoa pedir qualquer ação do site, chame a ferramenta com o pedido completo e exato dela em português e só conte o resultado depois que a ferramenta responder; nunca finja que executou. Ações sensíveis (enviar WhatsApp, e-mail ou mexer em outra aba) NÃO executam de primeira: a ferramenta devolve o pedido de confirmação com pessoa e texto exatos; leia essa confirmação para a pessoa e só chame a ferramenta de novo com o comando 'autorizo' depois que ela confirmar explicitamente; se ela recusar, chame com 'cancelar'. Se a ferramenta disser que algo falta (contato não salvo, permissão desligada, música não salva), explique exatamente isso e o caminho, sem inventar sucesso.";
+  }
+  // 1.0.378 (ordem do Davi): a Quinta-Feira da conversa ao vivo
+  // tem acesso a todas as acoes do site. A ferramenta cai no mesmo
+  // despachante local do chat/voz (localTool): musica, links,
+  // WhatsApp, agenda, lembretes, memoria, clima, tela, navegador.
+  // Sensivel continua sensivel: WhatsApp/e-mail/outra aba so
+  // preparam a confirmacao; executar exige a pessoa dizer
+  // "autorizo" e a ferramenta ser chamada de novo com isso.
+  function liveTools(){
+    return [{functionDeclarations:[{
+      name:"executar_acao_korwebot",
+      description:"Executa uma ação real do KorweBot neste navegador: tocar/pausar/parar música salva, abrir site ou link salvo, mandar mensagem no WhatsApp para contato salvo, agenda e lembretes, memória, clima, tela e demais comandos do site. Use sempre que a pessoa pedir uma ação do site, passando o pedido dela em português, completo e exato. Nunca diga que fez antes do resultado desta ferramenta.",
+      parameters:{type:"OBJECT",properties:{comando:{type:"STRING",
+        description:"Pedido completo em português, ex.: 'toque lazer', 'abra o YouTube', 'mande mensagem no WhatsApp para Maria dizendo chego às oito', 'autorizo' (só depois de a pessoa confirmar uma ação sensível), 'cancelar'."}},
+        required:["comando"]}
+    }]}];
+  }
+  function liveHandleToolCalls(gen,ws,calls){
+    (calls||[]).forEach(function(call){
+      var id=call&&call.id,name=(call&&call.name)||"executar_acao_korwebot";
+      function reply(result){
+        if(gen!==liveGen||!ws||ws.readyState!==1)return;
+        try{ws.send(JSON.stringify({toolResponse:{functionResponses:[{
+          id:id,name:name,response:{result:String(result||"")},
+          scheduling:"WHEN_IDLE"}]}}));}catch(e){}
+      }
+      if(name!=="executar_acao_korwebot"){reply("Ferramenta desconhecida: "+name);return;}
+      var comando=String((call.args&&call.args.comando)||"").trim().slice(0,500);
+      if(!comando){reply("Comando vazio: peça o pedido completo em português.");return;}
+      liveStatus("⚡ Executando: "+comando.slice(0,120));
+      Promise.resolve().then(function(){return localTool(comando);})
+        .then(function(ans){
+          reply(ans==null
+            ?"Não reconheci esse comando no KorweBot, então não executei nada. Exemplos que funcionam: 'toque [música salva]', 'pausar a música', 'abra o YouTube', 'mande mensagem no WhatsApp para [contato salvo] dizendo [texto]', 'minha agenda de hoje', 'lembre que [fato]'."
+            :ans);
+        })
+        .catch(function(err){
+          reply("A ação falhou e não foi concluída: "+((err&&err.message)||err));
+        });
+    });
   }
   async function startLiveChat(){
     if(childScreen||liveChatOn)return;
@@ -20524,6 +20565,7 @@
               voiceConfig:{prebuiltVoiceConfig:{voiceName:liveVoiceName()}}}
           },
           systemInstruction:{parts:[{text:liveIdentityInstruction(name,isDaviAccount())}]},
+          tools:liveTools(),
           inputAudioTranscription:{},
           outputAudioTranscription:{},
           realtimeInputConfig:{automaticActivityDetection:{
@@ -20546,6 +20588,10 @@
           toast("Conversa ao vivo ligada: pode falar.");
           return;
         }
+        if(msg.toolCall&&msg.toolCall.functionCalls){
+          liveHandleToolCalls(gen,ws,msg.toolCall.functionCalls);return;
+        }
+        if(msg.toolCallCancellation)return;
         var sc=msg.serverContent;if(!sc)return;
         if(sc.interrupted){liveStopPlayback();liveFirstAudioAt=0;liveT0=Date.now();}
         // 1.0.377: texto na tela no maximo 5x/s durante a fala —

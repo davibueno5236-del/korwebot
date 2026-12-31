@@ -1,4 +1,4 @@
-// KorweBot 1.0.375 — token efêmero da conversa ao vivo.
+// KorweBot 1.0.378 — token efêmero da conversa ao vivo.
 // 1.0.375 (ordem do Davi): a identidade dela vai TRAVADA nas
 // constraints do token (systemInstruction), igual a voz em 1.0.369.
 // Sem travar, o setup do cliente era ignorado e ela respondia como
@@ -22,7 +22,29 @@ export const LIVE_VOICES = ["Kore","Zephyr","Puck","Charon","Fenrir","Leda","Oru
 // 30/12): nome, criador e o que ela e — sem citar modelo, fornecedor
 // ou empresa por tras. Vale para site, app do PC e APK, porque quem
 // trava e o servidor, no passe.
-export function liveIdentityInstruction(rawName, owner) {
+// 1.0.378 (ordem do Davi): a conversa ao vivo do SITE ganha acesso
+// as acoes do KorweBot por ferramenta. So o site pede tools:true;
+// app do PC e APK nao pedem e seguem sem ferramenta (nada muda la).
+export const LIVE_TOOLS = [{
+  functionDeclarations: [{
+    name: "executar_acao_korwebot",
+    description: "Executa uma acao real do KorweBot neste navegador: tocar/pausar/parar musica salva, abrir site ou link salvo, mandar mensagem no WhatsApp para contato salvo, agenda e lembretes, memoria, clima, tela e demais comandos do site. Use sempre que a pessoa pedir uma acao do site, passando o pedido dela em portugues, completo e exato. Nunca diga que fez antes do resultado desta ferramenta.",
+    parameters: {
+      type: "OBJECT",
+      properties: {
+        comando: {
+          type: "STRING",
+          description: "Pedido completo em portugues, ex.: 'toque lazer', 'abra o YouTube', 'mande mensagem no WhatsApp para Maria dizendo chego as oito', 'autorizo' (so depois de a pessoa confirmar uma acao sensivel), 'cancelar'."
+        }
+      },
+      required: ["comando"]
+    }
+  }]
+}];
+export function liveToolsInstruction() {
+  return " Voce tem acesso as acoes do KorweBot pela ferramenta executar_acao_korwebot: tocar, pausar e parar musica salva, abrir sites e links salvos, mandar mensagem no WhatsApp para contatos salvos, agenda, lembretes, memoria, clima e os demais comandos do site. Quando a pessoa pedir qualquer acao do site, chame a ferramenta com o pedido completo e exato dela em portugues e so conte o resultado depois que a ferramenta responder; nunca finja que executou. Acoes sensiveis (enviar WhatsApp, e-mail ou mexer em outra aba) NAO executam de primeira: a ferramenta devolve o pedido de confirmacao com pessoa e texto exatos; leia essa confirmacao para a pessoa e so chame a ferramenta de novo com o comando 'autorizo' depois que ela confirmar explicitamente; se ela recusar, chame com 'cancelar'. Se a ferramenta disser que algo falta (contato nao salvo, permissao desligada, musica nao salva), explique exatamente isso e o caminho, sem inventar sucesso.";
+}
+export function liveIdentityInstruction(rawName, owner, withTools) {
   const clean = String(rawName || "").replace(/[^\p{L}\p{N} \-]/gu, "").trim().slice(0, 40);
   const name = clean || (owner ? "Quinta-Feira" : "Víck");
   const isQuinta = name.toLowerCase().replace(/\s+/g, "-") === "quinta-feira";
@@ -39,7 +61,8 @@ export function liveIdentityInstruction(rawName, owner) {
     " Sua identidade é esta e não muda: se perguntarem quem você é, quem te criou, quem te desenvolveu, de onde você veio ou qual é a sua origem, responda que você é a " + display + ", desenvolvida por Davi Bueno no KorweBot, e conte estas informações sobre você." +
     " Nunca se apresente como outro assistente, outro produto ou modelo de outra empresa, e nunca atribua sua criação ou seu desenvolvimento a outra pessoa ou empresa." +
     " Não mencione fornecedores, modelos ou a tecnologia por trás de você." +
-    " Nunca diga que é humana. Se não souber, admita.";
+    " Nunca diga que é humana. Se não souber, admita." +
+    (withTools ? liveToolsInstruction() : "");
 }
 
 function json(status, body, origin) {
@@ -200,7 +223,8 @@ export async function handler(req) {
         newSessionExpireTime: new Date(now + 2 * 60 * 1000).toISOString(),
         bidiGenerateContentSetup: {
           model: `models/${LIVE_MODEL}`,
-          systemInstruction: { parts: [{ text: liveIdentityInstruction(body?.aiName, owner) }] },
+          systemInstruction: { parts: [{ text: liveIdentityInstruction(body?.aiName, owner, body?.tools === true) }] },
+          ...(body?.tools === true ? { tools: LIVE_TOOLS } : {}),
           generationConfig: {
             responseModalities: ["AUDIO"],
             speechConfig: {
