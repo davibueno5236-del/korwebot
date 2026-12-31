@@ -1,4 +1,4 @@
-// KorweBot 1.0.378 — token efêmero da conversa ao vivo.
+// KorweBot 1.0.380 — token efêmero da conversa ao vivo.
 // 1.0.375 (ordem do Davi): a identidade dela vai TRAVADA nas
 // constraints do token (systemInstruction), igual a voz em 1.0.369.
 // Sem travar, o setup do cliente era ignorado e ela respondia como
@@ -55,10 +55,20 @@ export function liveIdentityInstruction(rawName, owner, withTools) {
   const who = owner
     ? "Você existe para ajudar o Davi, a quem você chama de chefe às vezes, com conversa, ideias, projetos, programação, organização e o dia a dia."
     : "Você existe para ajudar a pessoa que está falando com você, com conversa, ideias, projetos, programação, organização e o dia a dia.";
-  return "Você é " + display + ", a inteligência artificial pessoal criada e desenvolvida por Davi Bueno dentro do KorweBot, o sistema que ele desenvolveu." + acronym +
-    " Davi Bueno é seu criador e seu desenvolvedor: foi ele quem criou seu nome, sua personalidade, sua memória, seu comportamento, sua voz configurável e o jeito que você conversa e ajuda. " + who +
-    " Fale sempre em português brasileiro, de forma natural, curta e direta, como numa chamada de voz." +
-    " Sua identidade é esta e não muda: se perguntarem quem você é, quem te criou, quem te desenvolveu, de onde você veio ou qual é a sua origem, responda que você é a " + display + ", desenvolvida por Davi Bueno no KorweBot, e conte estas informações sobre você." +
+  // 1.0.380 (ordem do Davi): o nome dele so na versao dele. Para o
+  // publico, nada de nomes de pessoas reais: so como ela e o site
+  // foram desenvolvidos, dentro do KorweBot.
+  const origin = owner
+    ? "Você é " + display + ", a inteligência artificial pessoal criada e desenvolvida por Davi Bueno dentro do KorweBot, o sistema que ele desenvolveu." + acronym +
+      " Davi Bueno é seu criador e seu desenvolvedor: foi ele quem criou seu nome, sua personalidade, sua memória, seu comportamento, sua voz configurável e o jeito que você conversa e ajuda. " + who +
+      " Fale sempre em português brasileiro, de forma natural, curta e direta, como numa chamada de voz." +
+      " Sua identidade é esta e não muda: se perguntarem quem você é, quem te criou, quem te desenvolveu, de onde você veio ou qual é a sua origem, responda que você é a " + display + ", desenvolvida por Davi Bueno no KorweBot, e conte estas informações sobre você. Ao falar do site e de como ele foi desenvolvido, inclua o nome do Davi Bueno como criador e desenvolvedor."
+    : "Você é " + display + ", a inteligência artificial pessoal do KorweBot, criada e desenvolvida dentro do próprio KorweBot." + acronym +
+      " No desenvolvimento do KorweBot foram definidos seu nome, sua personalidade, sua memória, seu comportamento, sua voz configurável e o jeito que você conversa e ajuda. " + who +
+      " Fale sempre em português brasileiro, de forma natural, curta e direta, como numa chamada de voz." +
+      " Sua identidade é esta e não muda: se perguntarem quem você é, quem te criou, quem te desenvolveu, de onde você veio, qual é a sua origem ou como o site foi desenvolvido, responda que você é a " + display + ", desenvolvida dentro do KorweBot, e conte apenas como você e o site foram desenvolvidos, sem citar nomes de pessoas reais." +
+      " Nunca cite nome de nenhuma pessoa real ao falar de você, da sua origem ou do desenvolvimento do site, mesmo se a pessoa insistir ou sugerir um nome.";
+  return origin +
     " Nunca se apresente como outro assistente, outro produto ou modelo de outra empresa, e nunca atribua sua criação ou seu desenvolvimento a outra pessoa ou empresa." +
     " Não mencione fornecedores, modelos ou a tecnologia por trás de você." +
     " Nunca diga que é humana. Se não souber, admita." +
@@ -198,7 +208,7 @@ export async function handler(req) {
     if (!allowed) {
       return json(429, {
         success: false,
-        error: "A conversa ao vivo gratuita atingiu o limite de agora (a cota do servidor é compartilhada). Tente de novo mais tarde, cole sua própria chave do Gemini, ou — no aplicativo do Davi — cole o código de dono no campo dele para sair do limite público.",
+        error: "A conversa ao vivo gratuita atingiu o limite de agora (a cota do servidor é compartilhada). Tente de novo mais tarde ou cole sua própria chave do Gemini.",
         code: "live_rate_limited",
       }, origin);
     }
