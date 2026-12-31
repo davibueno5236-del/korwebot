@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.376", WEB_VERSION_CODE = 376;
+  var WEB_VERSION = "1.0.377", WEB_VERSION_CODE = 377;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -20210,8 +20210,14 @@
   // Público no modo simples; no Modo, só o Davi. Chave própria salva no navegador vai direto;
   // sem ela, o servidor emite token efêmero (a chave nunca sai dele).
   var liveChatOn=false,liveWs=null,liveStream=null,liveCtx=null,liveNode=null,
-      livePlayCtx=null,livePlayAt=0,liveSources=[],liveGen=0,liveT0=0,
+      livePlayCtx=null,livePlayAt=0,liveSources=new Set(),liveGen=0,liveT0=0,
       liveFirstAudioAt=0,liveInText="",liveOutText="",liveSetupDone=false;
+  // 1.0.377 (engasgadas relatadas pelo Davi): folga de reproducao
+  // adaptativa. Era 8 ms fixos: qualquer tremida da rede virava
+  // buraco audivel no meio da fala. Agora comeca em 60 ms (ainda
+  // quase instantaneo), cresce sozinha se faltar audio no meio da
+  // frase (ate 200 ms) e relaxa devagar quando a rede firma.
+  var liveCushion=0.06,livePlayedThisTurn=false,liveStatusAt=0;
   var liveTokenCache=null,liveTokenPromise=null;
   // 1.0.374 minimo atraso: pre-busca do passe ao encostar no botao
   // (nao ao abrir a pagina, para nao queimar cota do publico) + cache
@@ -20284,8 +20290,17 @@
   }
   function liveStopPlayback(){
     liveSources.forEach(function(src){try{src.stop();}catch(e){}});
-    liveSources=[];livePlayAt=0;
+    liveSources.clear();livePlayAt=0;livePlayedThisTurn=false;
+    if(typeof livePendingClear==="function")livePendingClear();
     if(typeof liveStretch!=="undefined"){liveStretch=null;liveStretchPending=[];}
+  }
+  function liveEnsurePlayCtx(){
+    if(!livePlayCtx){
+      try{livePlayCtx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"});}
+      catch(e){livePlayCtx=new (window.AudioContext||window.webkitAudioContext)();}
+    }
+    if(livePlayCtx.state==="suspended")livePlayCtx.resume();
+    return livePlayCtx;
   }
   // WSOLA-BEGIN (1.0.369: velocidade sem mudar o tom)
   // Time-stretch WSOLA puro (sem DOM): rate>1 acelera, rate<1 desacelera,
@@ -20339,16 +20354,54 @@
   }
   // WSOLA-END
   var liveStretch=null,liveStretchPending=[];
+  // 1.0.377: junta os pedacinhos que chegam em blocos de ~40 ms
+  // antes de tocar (menos fontes de audio e menos agendamento por
+  // segundo na thread principal). Pedaco grande toca na hora; resto
+  // pequeno espera no maximo 30 ms por companhia e toca mesmo assim.
+  var livePending=[],livePendingLen=0,livePendingTimer=null;
+  function livePendingClear(){
+    livePending=[];livePendingLen=0;
+    if(livePendingTimer){clearTimeout(livePendingTimer);livePendingTimer=null;}
+  }
+  function livePendingFlush(){
+    if(livePendingTimer){clearTimeout(livePendingTimer);livePendingTimer=null;}
+    if(!livePendingLen)return;
+    var all=new Float32Array(livePendingLen),off=0;
+    livePending.forEach(function(b){all.set(b,off);off+=b.length;});
+    livePending=[];livePendingLen=0;
+    liveScheduleNow(all);
+  }
   function liveScheduleSamples(samples){
     if(!samples||!samples.length)return;
+    livePending.push(samples);livePendingLen+=samples.length;
+    if(livePendingLen>=960){livePendingFlush();return;}
+    if(!livePendingTimer)
+      livePendingTimer=setTimeout(livePendingFlush,30);
+  }
+  function liveScheduleNow(samples){
+    if(!samples||!samples.length)return;
+    liveEnsurePlayCtx();
     var buf=livePlayCtx.createBuffer(1,samples.length,24000);
     buf.getChannelData(0).set(samples);
     var src=livePlayCtx.createBufferSource();src.buffer=buf;
     src.connect(livePlayCtx.destination);
-    var at=Math.max(livePlayCtx.currentTime+0.008,livePlayAt);
-    src.start(at);livePlayAt=at+buf.duration;
-    liveSources.push(src);
-    src.onended=function(){liveSources=liveSources.filter(function(x){return x!==src;});};
+    var now=livePlayCtx.currentTime,at;
+    if(livePlayAt>now){
+      // Fila ainda tocando: encadeia colado no bloco anterior,
+      // sem buraco nenhum entre pedacos.
+      at=livePlayAt;
+    }else{
+      // Fila vazia: comeco da fala ou faltou audio no meio da
+      // frase. Segura a folga para a rede adiantar de novo; se a
+      // falta foi no meio (nao pausa natural entre frases), a
+      // folga aprende e cresce um pouco, sem exagerar.
+      if(livePlayedThisTurn&&livePlayAt>0&&now-livePlayAt<0.35)
+        liveCushion=Math.min(0.20,liveCushion+0.025);
+      at=now+liveCushion*Math.max(1,liveVoiceRate());
+    }
+    src.start(at);livePlayAt=at+buf.duration;livePlayedThisTurn=true;
+    liveSources.add(src);
+    src.onended=function(){liveSources.delete(src);};
   }
   function liveStretchFlush(){
     if(!liveStretch)return;
@@ -20363,8 +20416,7 @@
     liveScheduleSamples(all);
   }
   function livePlayPcm24(bytes){
-    if(!livePlayCtx)livePlayCtx=new (window.AudioContext||window.webkitAudioContext)();
-    if(livePlayCtx.state==="suspended")livePlayCtx.resume();
+    liveEnsurePlayCtx();
     var n=Math.floor(bytes.length/2),samples=new Float32Array(n),
         view=new DataView(bytes.buffer,bytes.byteOffset,n*2);
     for(var i=0;i<n;i++)samples[i]=view.getInt16(i*2,true)/32768;
@@ -20440,8 +20492,7 @@
     liveStatus("⚡ Conectando a conversa ao vivo…");
     try{
       var p=profile();liveSetupDone=false;
-      if(!livePlayCtx)livePlayCtx=new (window.AudioContext||window.webkitAudioContext)();
-      if(livePlayCtx.state==="suspended")livePlayCtx.resume();
+      liveEnsurePlayCtx();livePlayedThisTurn=false;
       var ownKey=String((p&&p.settings.keys&&p.settings.keys.gemini)||"").trim();
       var wsUrl,model="gemini-live-1";
       // 1.0.374: microfone abre em paralelo com o passe (antes era fila)
@@ -20460,6 +20511,7 @@
       if(gen!==liveGen){liveStream.getTracks().forEach(function(t){t.stop();});return;}
       liveStartMic(gen);
       var ws=new WebSocket(wsUrl);liveWs=ws;
+      try{ws.binaryType="arraybuffer";}catch(e){}
       ws.onopen=function(){
         if(gen!==liveGen)return;
         var name="Víck";
@@ -20481,9 +20533,12 @@
             prefixPaddingMs:40,silenceDurationMs:220}}
         }}));
       };
-      ws.onmessage=async function(ev){
+      ws.onmessage=function(ev){
         if(gen!==liveGen)return;
-        var text=typeof ev.data==="string"?ev.data:await ev.data.text();
+        // 1.0.377: leitura sincrona e na ordem de chegada (antes o
+        // await por mensagem podia embaralhar pedacos de audio).
+        var text=typeof ev.data==="string"?ev.data:
+          new TextDecoder().decode(ev.data);
         var msg;try{msg=JSON.parse(text);}catch(e){return;}
         if(msg.setupComplete){
           liveStatus("⚡ Conversa ao vivo ligada — pode falar, sem chamar o nome. Falar por cima interrompe ela.");
@@ -20493,20 +20548,28 @@
         }
         var sc=msg.serverContent;if(!sc)return;
         if(sc.interrupted){liveStopPlayback();liveFirstAudioAt=0;liveT0=Date.now();}
+        // 1.0.377: texto na tela no maximo 5x/s durante a fala —
+        // redesenhar a cada pedacinho disputava a thread com o som.
+        var statusDue=Date.now()-liveStatusAt>=200;
         if(sc.inputTranscription&&sc.inputTranscription.text){
           liveInText+=sc.inputTranscription.text;
-          liveStatus("⚡ Você: "+liveInText.slice(-140));
+          if(statusDue){liveStatusAt=Date.now();
+            liveStatus("⚡ Você: "+liveInText.slice(-140));}
         }
         if(sc.outputTranscription&&sc.outputTranscription.text){
           liveOutText+=sc.outputTranscription.text;
-          liveStatus("⚡ Ela: "+liveOutText.slice(-140));
+          if(statusDue){liveStatusAt=Date.now();
+            liveStatus("⚡ Ela: "+liveOutText.slice(-140));}
         }
         var parts=(sc.modelTurn&&sc.modelTurn.parts)||[];
         parts.forEach(function(part){
           var d=part.inlineData&&part.inlineData.data;
           if(d)livePlayPcm24(liveUnb64(d));
         });
-        if(sc.turnComplete){liveStretchFlush();liveInText="";liveOutText="";liveFirstAudioAt=0;liveT0=Date.now();
+        if(sc.turnComplete){liveStretchFlush();livePendingFlush();
+          livePlayedThisTurn=false;
+          liveCushion=Math.max(0.06,liveCushion*0.85);
+          liveInText="";liveOutText="";liveFirstAudioAt=0;liveT0=Date.now();
           liveStatus("⚡ Conversa ao vivo — pode falar.");}
       };
       ws.onerror=function(){
