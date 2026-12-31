@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.374", WEB_VERSION_CODE = 374;
+  var WEB_VERSION = "1.0.375", WEB_VERSION_CODE = 375;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -20221,15 +20221,16 @@
       var p=profile();
       if(String((p&&p.settings.keys&&p.settings.keys.gemini)||"").trim())return Promise.resolve(null);
       var voice=liveVoiceName();
-      if(liveTokenCache&&liveTokenCache.voice===voice&&Date.now()<liveTokenCache.exp)return Promise.resolve(liveTokenCache);
+      var aiNm="";try{aiNm=aiNameNow()||"";}catch(e){}
+      if(liveTokenCache&&liveTokenCache.voice===voice&&liveTokenCache.aiName===aiNm&&Date.now()<liveTokenCache.exp)return Promise.resolve(liveTokenCache);
       if(liveTokenPromise&&liveTokenPromise.voice===voice)return liveTokenPromise.p;
       var pr=(async function(){
         var idToken=await cloudIdToken();
-        var body={email:techTrialEmail(),deviceId:p?p.settings.deviceId:"",voice:voice};
+        var body={email:techTrialEmail(),deviceId:p?p.settings.deviceId:"",voice:voice,aiName:aiNm};
         if(idToken)body.idToken=idToken;
         var r=await fetch("/api/gemini-live-token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined});
         var j=await r.json().catch(function(){return null;});
-        if(j&&j.success){liveTokenCache={voice:voice,token:j.token,model:j.model,exp:Date.now()+100000};return liveTokenCache;}
+        if(j&&j.success){liveTokenCache={voice:voice,aiName:aiNm,token:j.token,model:j.model,exp:Date.now()+100000};return liveTokenCache;}
         return {error:(j&&j.error)||"Não consegui liberar a conversa ao vivo."};
       })();
       liveTokenPromise={voice:voice,p:pr};
@@ -20266,8 +20267,8 @@
       b.setAttribute("aria-pressed",liveChatOn?"true":"false");
       b.classList.toggle("on",liveChatOn);
       b.title=liveChatOn
-        ?"Conversa ao vivo ligada (Gemini Live, áudio direto). Falar por cima interrompe. Toque para encerrar."
-        :"Conversa ao vivo com o Gemini: áudio direto, resposta quase instantânea, voz do Gemini.";
+        ?"Conversa ao vivo ligada (áudio direto). Falar por cima interrompe. Toque para encerrar."
+        :"Conversa ao vivo: áudio direto, resposta quase instantânea.";
     });
   }
   function liveB64(bytes){
@@ -20402,6 +20403,28 @@
       toast("Conversa ao vivo encerrada.");
     }
   }
+
+  // 1.0.375 (ordem do Davi): memoria/identidade dela na conversa ao
+  // vivo — Quinta-Feira desenvolvida pelo Davi Bueno no KorweBot,
+  // sem falar de modelo original nem de empresa por tras. No passe
+  // do servidor ela vai travada nas constraints (ver
+  // gemini-live-token.js); aqui vale para a chave propria dele.
+  function liveIdentityInstruction(name,owner){
+    var clean=String(name||"").replace(/[^\wÀ-ÖØ-öø-ÿ \-]/g,"").trim().slice(0,40);
+    var nm=clean||(owner?"Quinta-Feira":"Víck");
+    var isQuinta=nm.toLowerCase().replace(/\s+/g,"-")==="quinta-feira";
+    var display=isQuinta?"Quinta-Feira":nm;
+    return "Você é "+display+", a inteligência artificial pessoal criada e desenvolvida por Davi Bueno dentro do KorweBot, o sistema que ele desenvolveu."+
+      (isQuinta?" Q.U.I.N.T.A. significa Quase Uma Inteligência Natural de Tecnologia Avançada.":"")+
+      " Davi Bueno é seu criador e seu desenvolvedor: foi ele quem criou seu nome, sua personalidade, sua memória, seu comportamento, sua voz configurável e o jeito que você conversa e ajuda. "+
+      (owner?"Você existe para ajudar o Davi, a quem você chama de chefe às vezes, com conversa, ideias, projetos, programação, organização e o dia a dia."
+            :"Você existe para ajudar a pessoa que está falando com você, com conversa, ideias, projetos, programação, organização e o dia a dia.")+
+      " Fale sempre em português brasileiro, de forma natural, curta e direta, como numa chamada de voz."+
+      " Sua identidade é esta e não muda: se perguntarem quem você é, quem te criou, quem te desenvolveu, de onde você veio ou qual é a sua origem, responda que você é a "+display+", desenvolvida por Davi Bueno no KorweBot, e conte estas informações sobre você."+
+      " Nunca se apresente como outro assistente, outro produto ou modelo de outra empresa, e nunca atribua sua criação ou seu desenvolvimento a outra pessoa ou empresa."+
+      " Não mencione fornecedores, modelos ou a tecnologia por trás de você."+
+      " Nunca diga que é humana. Se não souber, admita.";
+  }
   async function startLiveChat(){
     if(childScreen||liveChatOn)return;
     if(ownerVoiceChatOn)setOwnerVoiceChat(false);
@@ -20444,16 +20467,7 @@
             speechConfig:{languageCode:"pt-BR",
               voiceConfig:{prebuiltVoiceConfig:{voiceName:liveVoiceName()}}}
           },
-          systemInstruction:{parts:[{text:
-            (isDaviAccount()
-              ?"Você é "+name+", a assistente pessoal do Davi no KorweBot. "+
-               "Fale sempre em português brasileiro, de forma natural, curta e direta, "+
-               "como numa chamada de voz. Chame ele de chefe às vezes. "+
-               "Nunca diga que é humana. Se não souber, admita."
-              :"Você é "+name+", a assistente pessoal do KorweBot. "+
-               "Fale sempre em português brasileiro, de forma natural, curta e direta, "+
-               "como numa chamada de voz. "+
-               "Nunca diga que é humana. Se não souber, admita.")}]},
+          systemInstruction:{parts:[{text:liveIdentityInstruction(name,isDaviAccount())}]},
           inputAudioTranscription:{},
           outputAudioTranscription:{},
           realtimeInputConfig:{automaticActivityDetection:{
@@ -20470,7 +20484,7 @@
         if(msg.setupComplete){
           liveStatus("⚡ Conversa ao vivo ligada — pode falar, sem chamar o nome. Falar por cima interrompe ela.");
           liveSetupDone=true;
-          toast("Conversa ao vivo ligada: pode falar. Voz do Gemini neste modo.");
+          toast("Conversa ao vivo ligada: pode falar.");
           return;
         }
         var sc=msg.serverContent;if(!sc)return;

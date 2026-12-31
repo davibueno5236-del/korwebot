@@ -1,4 +1,9 @@
-// KorweBot 1.0.372 — token efêmero do Gemini Live (conversa ao vivo).
+// KorweBot 1.0.375 — token efêmero da conversa ao vivo.
+// 1.0.375 (ordem do Davi): a identidade dela vai TRAVADA nas
+// constraints do token (systemInstruction), igual a voz em 1.0.369.
+// Sem travar, o setup do cliente era ignorado e ela respondia como
+// o modelo original; agora ela sabe que e a Quinta-Feira,
+// desenvolvida pelo Davi Bueno no KorweBot.
 // Público no modo simples (ordem do Davi); dono sem limite.
 // Público tem teto por aparelho/IP e teto global do dia para não
 // torrar a cota gratuita do servidor. A GEMINI_API_KEY nunca sai
@@ -12,6 +17,30 @@ export const LIVE_MODEL = "gemini-live-1";
 // constraints do token — por isso a voz escolhida precisa vir aqui,
 // senão entra sempre a voz padrão. Lista fechada, validada no servidor.
 export const LIVE_VOICES = ["Kore","Zephyr","Puck","Charon","Fenrir","Leda","Orus","Aoede","Callirrhoe","Autonoe","Enceladus","Iapetus","Umbriel","Algieba","Despina","Erinome","Algenib","Rasalgethi","Laomedeia","Achernar","Alnilam","Schedar","Gacrux","Pulcherrima","Achird","Zubenelgenubi","Vindemiatrix","Sadachbia","Sadaltager","Sulafat"];
+
+// Identidade dela (memoria fixa da conversa ao vivo, ordem do Davi
+// 30/12): nome, criador e o que ela e — sem citar modelo, fornecedor
+// ou empresa por tras. Vale para site, app do PC e APK, porque quem
+// trava e o servidor, no passe.
+export function liveIdentityInstruction(rawName, owner) {
+  const clean = String(rawName || "").replace(/[^\p{L}\p{N} \-]/gu, "").trim().slice(0, 40);
+  const name = clean || (owner ? "Quinta-Feira" : "Víck");
+  const isQuinta = name.toLowerCase().replace(/\s+/g, "-") === "quinta-feira";
+  const display = isQuinta ? "Quinta-Feira" : name;
+  const acronym = isQuinta
+    ? " Q.U.I.N.T.A. significa Quase Uma Inteligência Natural de Tecnologia Avançada."
+    : "";
+  const who = owner
+    ? "Você existe para ajudar o Davi, a quem você chama de chefe às vezes, com conversa, ideias, projetos, programação, organização e o dia a dia."
+    : "Você existe para ajudar a pessoa que está falando com você, com conversa, ideias, projetos, programação, organização e o dia a dia.";
+  return "Você é " + display + ", a inteligência artificial pessoal criada e desenvolvida por Davi Bueno dentro do KorweBot, o sistema que ele desenvolveu." + acronym +
+    " Davi Bueno é seu criador e seu desenvolvedor: foi ele quem criou seu nome, sua personalidade, sua memória, seu comportamento, sua voz configurável e o jeito que você conversa e ajuda. " + who +
+    " Fale sempre em português brasileiro, de forma natural, curta e direta, como numa chamada de voz." +
+    " Sua identidade é esta e não muda: se perguntarem quem você é, quem te criou, quem te desenvolveu, de onde você veio ou qual é a sua origem, responda que você é a " + display + ", desenvolvida por Davi Bueno no KorweBot, e conte estas informações sobre você." +
+    " Nunca se apresente como outro assistente, outro produto ou modelo de outra empresa, e nunca atribua sua criação ou seu desenvolvimento a outra pessoa ou empresa." +
+    " Não mencione fornecedores, modelos ou a tecnologia por trás de você." +
+    " Nunca diga que é humana. Se não souber, admita.";
+}
 
 function json(status, body, origin) {
   return new Response(JSON.stringify(body), {
@@ -171,6 +200,7 @@ export async function handler(req) {
         newSessionExpireTime: new Date(now + 2 * 60 * 1000).toISOString(),
         bidiGenerateContentSetup: {
           model: `models/${LIVE_MODEL}`,
+          systemInstruction: { parts: [{ text: liveIdentityInstruction(body?.aiName, owner) }] },
           generationConfig: {
             responseModalities: ["AUDIO"],
             speechConfig: {
