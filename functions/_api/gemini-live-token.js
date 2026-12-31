@@ -1,8 +1,4 @@
-// KorweBot 1.0.385 — token efêmero da conversa ao vivo.
-// 1.0.385: reconexao automatica apos queda 1011/rotacao — o passe
-// aceita varias retomadas dentro da validade (uses) e autoriza
-// sessionResumption nas constraints, para o cliente retomar a
-// MESMA sessao com o handle sem pedir passe novo a cada tropeco.
+// KorweBot 1.0.380 — token efêmero da conversa ao vivo.
 // 1.0.375 (ordem do Davi): a identidade dela vai TRAVADA nas
 // constraints do token (systemInstruction), igual a voz em 1.0.369.
 // Sem travar, o setup do cliente era ignorado e ela respondia como
@@ -232,14 +228,13 @@ export async function handler(req) {
       method: "POST",
       headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
-        uses: owner ? 20 : 6,
+        uses: 1,
         expireTime: new Date(now + (owner ? 30 : 15) * 60 * 1000).toISOString(),
-        newSessionExpireTime: new Date(now + (owner ? 30 : 15) * 60 * 1000).toISOString(),
+        newSessionExpireTime: new Date(now + 2 * 60 * 1000).toISOString(),
         bidiGenerateContentSetup: {
           model: `models/${LIVE_MODEL}`,
           systemInstruction: { parts: [{ text: liveIdentityInstruction(body?.aiName, owner, body?.tools === true) }] },
           ...(body?.tools === true ? { tools: LIVE_TOOLS } : {}),
-          sessionResumption: {},
           generationConfig: {
             responseModalities: ["AUDIO"],
             speechConfig: {
