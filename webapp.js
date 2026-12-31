@@ -2270,22 +2270,24 @@
         });
       }
       // 1.0.100: extensão antiga não prova o envio; nunca afirmar sem prova.
-      if(!st.whatsappVerifiedSend||!st.whatsappRepeatSend){
+      if(!st.whatsappVerifiedSend||!st.whatsappRepeatSend||!st.whatsappServerAckSend){
         return openExternalNewTab(url).then(function(opened){
-          return "Você autorizou, mas a extensão instalada está desatualizada"+(st.version?" (versão "+st.version+")":"")+" para enviar no WhatsApp com confirmação, então NÃO enviei nada. Baixe o ZIP novo da extensão em Downloads, substitua a pasta, recarregue em edge://extensions (ou chrome://extensions), mantenha a autorização ligada e peça de novo. Por enquanto "+(opened?"abri a conversa com "+contact.name+" com a mensagem pronta em segundo plano":"deixei a conversa com "+contact.name+" pronta no painel — toque em Abrir em nova aba")+" — confira e aperte enviar você mesmo se quiser.";
+          return "Você autorizou, mas a extensão instalada está desatualizada"+(st.version?" (versão "+st.version+")":"")+" para enviar no WhatsApp com confirmação de verdade (a antiga aceitava até mensagem pendente como enviada), então NÃO enviei nada. Baixe o ZIP novo da extensão 1.0.119 em Downloads, substitua o conteúdo da mesma pasta sem apagar a pasta, recarregue em edge://extensions (ou chrome://extensions), mantenha a autorização ligada, recarregue a aba do WhatsApp Web e peça de novo. Por enquanto "+(opened?"abri a conversa com "+contact.name+" com a mensagem pronta em segundo plano":"deixei a conversa com "+contact.name+" pronta no painel — toque em Abrir em nova aba")+" — confira e aperte enviar você mesmo se quiser.";
         });
       }
       return extCommand("whatsappSend",{phone:contact.phone,name:contact.name,text:text,confirmed:true},120000)
         .then(function(r){
           var res=(r&&r.result)||{};
           // Só afirma envio com prova vinda da conversa (bolha nova).
-          if(r&&r.ok&&res.ok&&res.verified===true)
-            return "Pronto: enviei para "+contact.name+" no WhatsApp e confirmei a mensagem na conversa: “"+text+"”.";
+          if(r&&r.ok&&res.ok&&res.verified===true&&res.code==="sent_verified")
+            return "Pronto: enviei para "+contact.name+" no WhatsApp e confirmei o tique de enviada na conversa: “"+text+"”.";
           diagLog("whatsapp",(res.code||"")+" "+(res.error||(r&&r.error)||"falha"));
           if(res.code==="whatsapp_not_logged")
             return "Você autorizou, mas o WhatsApp Web não está logado neste navegador, então NÃO enviei nada. Abra web.whatsapp.com, entre com o QR Code, deixe a aba aberta e peça de novo.";
           if(res.code==="whatsapp_number_invalid")
             return "Você autorizou, mas o WhatsApp Web recusou abrir a conversa pelo número salvo de "+contact.name+", mesmo tentando de novo numa aba nova, então NÃO enviei nada. O preenchimento pode estar certo: confira só se esse número tem WhatsApp e se o DDD está junto do número em Configurações > Contatos do WhatsApp.";
+          if(res.code==="send_pending_not_confirmed")
+            return "Você autorizou e a mensagem para "+contact.name+" apareceu na conversa, mas ficou com relógio de pendente, sem o tique de enviada ao servidor — então NÃO afirmo que chegou. Confira a conversa no WhatsApp Web e a conexão do celular; não peça para mandar de novo antes de olhar, para não duplicar.";
           if(res.code==="send_not_verified"||res.ok)
             return "Você autorizou e tentei enviar para "+contact.name+", mas NÃO consegui confirmar a mensagem na conversa do WhatsApp Web, então não afirmo que foi enviada. Confira a conversa aberta: se a mensagem não estiver lá e o texto estiver na caixa, aperte enviar você mesmo.";
           if(res.code==="whatsapp_conversation_not_found"||res.code==="whatsapp_text_mismatch"||res.code==="whatsapp_send_button_missing")
@@ -17483,9 +17485,9 @@
       var missing=[];
       if(!p.settings.whatsappAlertsEnabled)missing.push("ligar o aviso em Configurações > Contatos do WhatsApp");
       if(!principals.length)missing.push("marcar pelo menos um contato como principal");
-      if(typeof extState==="undefined"||!extState.installed)missing.push("instalar a extensão 1.0.118 neste navegador");
+      if(typeof extState==="undefined"||!extState.installed)missing.push("instalar a extensão 1.0.119 neste navegador");
       else if(!extState.authorized)missing.push("autorizar a extensão no popup dela");
-      else if(!extState.whatsappIncomingAlerts)missing.push("atualizar a extensão para 1.0.118, substituir o conteúdo da pasta sem apagar a pasta e recarregar em edge://extensions ou chrome://extensions");
+      else if(!extState.whatsappIncomingAlerts)missing.push("atualizar a extensão para 1.0.119, substituir o conteúdo da pasta sem apagar a pasta e recarregar em edge://extensions ou chrome://extensions");
       var w=(typeof extState!=="undefined"&&extState.whatsappWatch)||{};
       if(extState&&extState.installed&&extState.authorized&&extState.whatsappIncomingAlerts){
         if(!w.whatsappTabs)missing.push("abrir web.whatsapp.com em outra aba deste navegador");
@@ -18274,7 +18276,7 @@
   // Extensão companheira (Chrome/Edge): ponte via postMessage com o
   // content script, que só existe na origem oficial. Sem extensão ou
   // sem autorização no popup dela, nada acontece por aqui.
-  var extState={installed:false,authorized:false,version:"",whatsappVerifiedSend:false,whatsappRepeatSend:false,backgroundOpen:false,googleAddAccount:false,browserControl:false,whatsappIncomingAlerts:false,whatsappAnswerCall:false,whatsappWatch:null};
+  var extState={installed:false,authorized:false,version:"",whatsappVerifiedSend:false,whatsappRepeatSend:false,whatsappServerAckSend:false,backgroundOpen:false,googleAddAccount:false,browserControl:false,whatsappIncomingAlerts:false,whatsappAnswerCall:false,whatsappWatch:null};
   var extPending={},extSeq=0;
   function extRenderState(){
     var label=extState.installed
@@ -18304,6 +18306,7 @@
         extState.version=String(r.result.version||extState.version||"");
         extState.whatsappVerifiedSend=!!(r.result.capabilities&&r.result.capabilities.whatsappVerifiedSend);
         extState.whatsappRepeatSend=!!(r.result.capabilities&&r.result.capabilities.whatsappRepeatSend);
+        extState.whatsappServerAckSend=!!(r.result.capabilities&&r.result.capabilities.whatsappServerAckSend);
         extState.backgroundOpen=!!(r.result.capabilities&&r.result.capabilities.backgroundOpen);
         extState.googleAddAccount=!!(r.result.capabilities&&r.result.capabilities.googleAddAccount);
         extState.browserControl=!!(r.result.capabilities&&r.result.capabilities.browserControl);
@@ -20490,7 +20493,7 @@
       " Nunca se apresente como outro assistente, outro produto ou modelo de outra empresa, e nunca atribua sua criação ou seu desenvolvimento a outra pessoa ou empresa."+
       " Não mencione fornecedores, modelos ou a tecnologia por trás de você."+
       " Nunca diga que é humana. Se não souber, admita."+
-      " Você tem acesso às ações do KorweBot pela ferramenta executar_acao_korwebot: tocar, pausar e parar música salva, abrir sites e links salvos, mandar mensagem no WhatsApp para contatos salvos, agenda, lembretes, memória, clima e os demais comandos do site. Quando a pessoa pedir qualquer ação do site, chame a ferramenta com o pedido completo e exato dela em português e só conte o resultado depois que a ferramenta responder; nunca finja que executou. Ações sensíveis (enviar WhatsApp, e-mail ou mexer em outra aba) NÃO executam de primeira: a ferramenta devolve o pedido de confirmação com pessoa e texto exatos; leia essa confirmação para a pessoa e só chame a ferramenta de novo com o comando 'autorizo' depois que ela confirmar explicitamente; se ela recusar, chame com 'cancelar'. Se a ferramenta disser que algo falta (contato não salvo, permissão desligada, música não salva), explique exatamente isso e o caminho, sem inventar sucesso.";
+      " Você tem acesso às ações do KorweBot pela ferramenta executar_acao_korwebot: tocar, pausar e parar música salva, abrir sites e links salvos, mandar mensagem no WhatsApp para contatos salvos, agenda, lembretes, memória, clima e os demais comandos do site. Quando a pessoa pedir qualquer ação do site, chame a ferramenta com o pedido completo e exato dela em português e só conte o resultado depois que a ferramenta responder; nunca finja que executou. Ações sensíveis (enviar WhatsApp, e-mail ou mexer em outra aba) NÃO executam de primeira: a ferramenta devolve o pedido de confirmação com pessoa e texto exatos; leia essa confirmação para a pessoa e só chame a ferramenta de novo com o comando 'autorizo' depois que ela confirmar explicitamente; se ela recusar, chame com 'cancelar'. Se a ferramenta disser que algo falta (contato não salvo, permissão desligada, música não salva), explique exatamente isso e o caminho, sem inventar sucesso. No WhatsApp, repita o resultado real da ferramenta: só diga que enviou se ela confirmar o tique de enviada; se ela disser que não confirmou, ficou pendente ou não enviou, diga exatamente isso, nunca transforme em enviei.";
   }
   // 1.0.378 (ordem do Davi): a Quinta-Feira da conversa ao vivo
   // tem acesso a todas as acoes do site. A ferramenta cai no mesmo
@@ -27258,7 +27261,7 @@
           (ownerWa?'':
           '<h3>Aviso de contato principal</h3>'+
           '<p>Marque abaixo quem é <strong>contato principal</strong>. Com a aba do KorweBot aberta no computador, ela avisa sozinha por voz em segundos quando um contato principal mandar mensagem nova no WhatsApp — exemplo: “o Arnaldo acabou de te mandar uma mensagem no WhatsApp”. Ela não abre a conversa, não responde e não marca como lida.</p>'+
-          '<p><strong>Para funcionar:</strong> WhatsApp Web aberto e logado em outra aba do mesmo navegador e extensão companheira 1.0.118 autorizada. Com o navegador fechado ou o WhatsApp deslogado, não tem como avisar. Se a aba dormir, o aviso sai ao acordar, sem fingir que foi na hora. Durante a verificação de entrada, uma ligação do WhatsApp ou com o microfone desligado por você, ela guarda o aviso e fala logo depois.</p>'+
+          '<p><strong>Para funcionar:</strong> WhatsApp Web aberto e logado em outra aba do mesmo navegador e extensão companheira 1.0.119 autorizada. Com o navegador fechado ou o WhatsApp deslogado, não tem como avisar. Se a aba dormir, o aviso sai ao acordar, sem fingir que foi na hora. Durante a verificação de entrada, uma ligação do WhatsApp ou com o microfone desligado por você, ela guarda o aviso e fala logo depois.</p>'+
           '<label class="switch-row"><span class="grow">Avisar por voz quando contato principal mandar mensagem</span>'+
           '<input type="checkbox" class="switch" id="wa-alerts-enabled"'+(p.settings.whatsappAlertsEnabled?" checked":"")+'></label>'+
           '<label class="switch-row"><span class="grow">Também ler a mensagem em voz alta</span>'+
