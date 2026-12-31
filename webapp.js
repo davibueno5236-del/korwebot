@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.396", WEB_VERSION_CODE = 397;
+  var WEB_VERSION = "1.0.397", WEB_VERSION_CODE = 398;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -20775,7 +20775,14 @@
         var quota=/quota|429|RESOURCE_EXHAUSTED|rate.?limit|exceeded|limit/i.test(why)||
           (code===1011&&lived<30000);
         if(quota){
-          liveRetryCount=0;liveStatus("");
+          liveRetryCount=0;
+          // 1.0.397 (relato do Davi 31/12: na versao simples ela
+          // nao respondia de jeito nenhum): o aviso de limite era
+          // so um toast de 3s e o status era limpo — para ele,
+          // silencio sem motivo. Agora o motivo fica na tela.
+          liveStatus(liveOwnKey
+            ?"⚡ Conversa ao vivo: limite da sua chave Gemini atingido agora (20 sessões/dia no gratuito; renova umas 5h da manhã). Toque de novo mais tarde."
+            :"⚡ Conversa ao vivo: limite gratuito do servidor atingido agora. Cole sua chave Gemini em Configurações ou tente mais tarde.");
           toast(liveOwnKey
             ?"A conversa ao vivo caiu rápido (código 1011): limite da sua chave Gemini atingido agora — no plano gratuito são só 20 sessões por dia e 5 por minuto, e cada religada conta uma. A cota diária renova à meia-noite do Pacífico (umas 5h da manhã aqui). Com sua chave ela já usa outro modelo (gemini-4-live), diferente do servidor."+(why?" Motivo do Google: "+why:"")
             :"A conversa ao vivo caiu rápido (código 1011): limite de uso do servidor atingido agora — no plano gratuito são só 20 sessões por dia, compartilhadas. Cole sua própria chave do Gemini em Configurações: com ela a conversa usa outro modelo, direto na sua conta, sem servidor."+(why?" Motivo do Google: "+why:""));
@@ -20793,17 +20800,27 @@
           return;
         }
         liveRetryCount=0;
-        liveStatus("");
+        liveStatus("⚡ A conversa ao vivo caiu"+(code?" (código "+code+")":"")+(why?": "+why:"")+". Toque em Conversa ao vivo para tentar de novo.");
         toast("A conversa ao vivo caiu"+(code?" (código "+code+")":"")+
           (why?": "+why:"")+
           ". Toque em Conversa ao vivo para tentar de novo.");
       }
       ws.onerror=function(){liveHandleDrop(0,"");};
       ws.onclose=function(ev){liveHandleDrop(ev&&ev.code?ev.code:0,ev&&ev.reason?ev.reason:"");};
+      // 1.0.397: se o Google nao confirmar o setup em 12s (quota/
+      // modelo), antes ficava "conectando" para sempre e o
+      // microfone nunca abria: silencio total. Agora fecha e o
+      // motivo fica na tela, sem religar queimando cota.
+      setTimeout(function(){
+        if(gen!==liveGen||!liveChatOn||liveSetupDone||liveDropped)return;
+        liveErrMsg=liveErrMsg||"o Google não confirmou a sessão em 12 segundos (limite ou modelo indisponível agora)";
+        try{ws.close(4000);}catch(e){liveHandleDrop(4000,liveErrMsg);}
+      },12000);
     }catch(err){
       if(gen!==liveGen)return;
       liveRetryCount=0;liveTokenCache=null;liveTokenPromise=null;
-      stopLiveChat(false);liveStatus("");
+      stopLiveChat(false);
+      liveStatus("⚡ Conversa ao vivo não abriu: "+((err&&err.message)||err));
       toast("Conversa ao vivo não abriu: "+((err&&err.message)||err)+
         " Toque de novo para tentar.");
     }
