@@ -446,6 +446,23 @@
       settings.ownerWakeNameVersion = Math.max(lWakeVer, rWakeVer);
       if (wakeWin.wakeName) settings.wakeName = wakeWin.wakeName;
     }
+    // 1.0.391: migracao "minha chave, sem servidor" do dono nao
+    // pode ser desfeita pela nuvem: se um lado ja migrou
+    // (keysModeFix391 + usageMode keys) e o outro nao escolheu o
+    // servidor na mao depois disso, vale o lado migrado.
+    var lMig = (L.settings || {}).keysModeFix391 && (L.settings || {}).usageMode === "keys";
+    var rMig = (R.settings || {}).keysModeFix391 && (R.settings || {}).usageMode === "keys";
+    if (lMig !== rMig) {
+      var migWin = lMig ? (L.settings || {}) : (R.settings || {});
+      var migLose = lMig ? (R.settings || {}) : (L.settings || {});
+      var loseAt = lMig ? rSetAt : lSetAt, winAt = lMig ? lSetAt : rSetAt;
+      if (!(migLose.usageModeManualServer && loseAt > winAt)) {
+        settings.usageMode = "keys";
+        if (migWin.provider) settings.provider = migWin.provider;
+        settings.keysModeFix390 = true; settings.keysModeFix391 = true;
+        settings.usageModeManualServer = false;
+      }
+    }
     // Sistema de vozes removido (1.0.183): limpa escolha antiga
     // vinda da nuvem para ninguém ficar preso nela.
     delete settings.mordomoVoice;

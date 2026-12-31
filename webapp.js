@@ -56,7 +56,7 @@
   // versão que já estava aberta. Código agora acompanha a
   // convenção e a conferência também compara o NOME da versão:
   // mesmo nome = já está nela, nunca pede recarregar.
-  var WEB_VERSION = "1.0.390", WEB_VERSION_CODE = 391;
+  var WEB_VERSION = "1.0.391", WEB_VERSION_CODE = 392;
   // Modelos sem API (servidor KorweBot): a pessoa não preenche chave.
   // 1.0.323 (ordem do Davi, 28/12 01:13): melhor servidor gratuito
   // com menos limite. O padrão sem API passa a ser o Workers AI da
@@ -3963,10 +3963,20 @@
     // Minhas chaves/Gemini; escolha manual depois fica salva (a
     // bandeira impede a migracao de voltar). A conversa ao vivo ja
     // usava a chave dele direto; agora chat e indicador tambem.
-    if(p.settings.techOwner&&!p.settings.keysModeFix390&&
+    // 1.0.391 (foto do Davi: canto ainda "MODELO SEM API" depois da
+    // 1.0.390): a migracao dependia de techOwner ja marcado e da
+    // bandeira unica; techOwner so e confirmado depois (servidor) e
+    // a nuvem podia devolver usageMode server com a bandeira posta.
+    // Agora vale tambem o e-mail da sessao do dono, sem bandeira
+    // unica: com chave Gemini salva e sem escolha manual pelo
+    // servidor, o modo e Minhas chaves/Gemini, sem servidor.
+    var ownerSession=false;
+    try{ownerSession=String((store.session&&store.session.email)||"").trim().toLowerCase()==="davibueno5236@gmail.com";}catch(e){}
+    if((p.settings.techOwner||ownerSession)&&
+       !p.settings.usageModeManualServer&&
        String((p.settings.keys&&p.settings.keys.gemini)||"").trim()){
       p.settings.usageMode="keys";p.settings.provider="gemini";
-      p.settings.keysModeFix390=true;
+      p.settings.keysModeFix390=true;p.settings.keysModeFix391=true;
     }
     // 1.0.311: padrão sem API sai do Gemini Flash. Quem nunca escolheu
     // modelo migra do antigo padrão; na conta do dono, qualquer Gemini
@@ -5913,7 +5923,7 @@
         acceptEvVisual(j,evKey);
         if(j.profileNotes)j.profileNotesResult=applyProfileNotes(j.profileNotes);
         var p=profile();
-        if(p){p.settings.techOwner=j.state==="unlimited";persist();}
+        if(p){p.settings.techOwner=j.state==="unlimited";profile();persist();renderAll();if(techOn())updateTechHud();}
         if(j.trialStart)techTrialSaveLocal(j.trialStart);
         techTrialState=j;try{var jl=document.getElementById("juliana-tools-link");if(jl)jl.hidden=j.julianaTools!==true;}catch(e){}return j;
       }).catch(function(err){
@@ -5999,7 +6009,7 @@
       .then(function(r){return r.json();})
       .then(function(j){
         if(!j||!j.success)throw new Error((j&&j.code)||"owner_failed");
-        if(p){p.settings.techOwner=true;persist();}
+        if(p){p.settings.techOwner=true;profile();persist();renderAll();if(techOn())updateTechHud();}
         techTrialState=j;acceptEvVisual(j,evKey);return j;
       });
   }
@@ -7414,7 +7424,7 @@
         '<div class="ev-approved-weather-big"><strong data-field="weather-temp">—</strong>'+
         '<span data-field="weather-cond">carregando</span></div>'+
         '<div class="ev-approved-kv" data-field="weather-rows"></div></section>'+
-      '<label class="ev-approved-model-picker ev-code-model" for="ev-foto-model-select"><span>MODELO SEM API</span>'+
+      '<label class="ev-approved-model-picker ev-code-model" for="ev-foto-model-select"><span class="ev-foto-model-label">MODELO SEM API</span>'+
         '<select id="ev-foto-model-select" aria-label="Modelo sem API" title="Modelo sem API"></select></label>';
     bottom.innerHTML=evCodePanel("c3 ev-mix-m")+
       '<section class="ev-approved-panel ev-approved-audio ev-mix-n">'+
@@ -7426,6 +7436,48 @@
         '<div class="ev-approved-kv" data-field="account-rows"></div>'+
         '<div class="ev-approved-kv"><div><span>plano</span><b data-field="account-plan">verificando</b></div></div></section>';
     evCodeStart();
+  }
+
+  // 1.0.391 (foto do Davi: canto da tela aprovada ainda "MODELO SEM
+  // API / Gemini 3.5 Flash-Lite (sem API)" depois da 1.0.390): este
+  // seletor da tela aprovada nao tinha sido corrigido — listava
+  // sempre os modelos do servidor e trocar nele jogava o modo de
+  // volta pro servidor. Agora espelha o seletor do Modo: com a
+  // chave dele, rotulo MINHA CHAVE DE API e provedores; no servidor,
+  // modelos sem API. Trocar aqui respeita o modo atual.
+  function syncEvFotoModelPicker(p){
+    var sel=$("ev-foto-model-select");if(!sel||!p)return;
+    if(!sel.getAttribute("data-wired")){
+      sel.setAttribute("data-wired","1");
+      sel.addEventListener("change",function(){
+        var pp=profile();if(!pp)return;
+        if(pp.settings.usageMode==="server"){
+          pp.settings.serverModel=this.value;pp.settings.serverModelExplicit=true;
+          pp.settings.serverModelNoApi311=true;pp.settings.usageModeManualServer=true;
+          persist();renderAll();renderEvVisual(true);
+          toast("Modelo sem API: "+serverModelLabel(this.value));
+        }else{
+          pp.settings.provider=this.value;pp.settings.usageModeManualServer=false;
+          persist();renderAll();renderEvVisual(true);
+          toast("Minha chave de API: "+PROVIDERS[this.value].label+" · "+pp.settings.models[this.value]);
+        }
+      });
+    }
+    var server=p.settings.usageMode==="server";
+    var mode=server?"server":"keys";
+    if(sel.getAttribute("data-mode")!==mode){
+      sel.setAttribute("data-mode",mode);sel.innerHTML="";
+      var items=server?SERVER_MODELS:Object.keys(PROVIDERS).map(function(k){
+        return{id:k,label:PROVIDERS[k].label+" · "+(p.settings.models[k]||"")};});
+      items.forEach(function(m){
+        var o=document.createElement("option");o.value=m.id;o.textContent=m.label;sel.appendChild(o);});
+    }
+    var lab=document.querySelector(".ev-foto-model-label");
+    if(lab)lab.textContent=server?"MODELO SEM API":"MINHA CHAVE DE API";
+    var aria=server?"Modelo sem API":"Minha chave de API";
+    sel.setAttribute("aria-label",aria);sel.title=aria;
+    var val=server?p.settings.serverModel:p.settings.provider;
+    if(document.activeElement!==sel&&sel.value!==val)sel.value=val;
   }
   function evFotoField(name){
     var foto=$("ev-foto");return foto?foto.querySelector('[data-field="'+name+'"]'):null;
@@ -7575,22 +7627,7 @@
     // conta real
     evFotoSet("account-name","Davi Bueno");
     evFotoSet("account-plan","plano "+plan);
-    var fotoModel=$("ev-foto-model-select");
-    if(fotoModel){
-      if(!fotoModel.getAttribute("data-wired")){
-        fotoModel.setAttribute("data-wired","1");
-        fotoModel.addEventListener("change",function(){
-          var pp=profile();if(!pp)return;
-          pp.settings.usageMode="server";pp.settings.serverModel=this.value;
-          pp.settings.serverModelExplicit=true;pp.settings.serverModelNoApi311=true;
-          persist();renderAll();renderEvVisual(true);
-          toast("Modelo sem API: "+serverModelLabel(this.value));
-        });
-      }
-      if(!fotoModel.options.length)SERVER_MODELS.forEach(function(m){
-        var o=document.createElement("option");o.value=m.id;o.textContent=m.label;fotoModel.appendChild(o);});
-      if(document.activeElement!==fotoModel)fotoModel.value=d.p.settings.serverModel;
-    }
+    syncEvFotoModelPicker(d.p);
     evFotoSetHtml("account-rows",[
       ["conta",d.cloud&&d.cloud.email?d.cloud.email:"sem login na nuvem"],
       ["nuvem",d.cloudStatus],["voz",voiceShort]
@@ -7619,14 +7656,7 @@
   function wireEvFoto(){
     if(evFotoWired)return;evFotoWired=true;
     var foto=$("ev-foto");if(!foto)return;
-    var fotoModel=$("ev-foto-model-select");
-    if(fotoModel&&!fotoModel.getAttribute("data-wired")){fotoModel.setAttribute("data-wired","1");fotoModel.addEventListener("change",function(){
-      var p=profile();if(!p)return;
-      p.settings.usageMode="server";p.settings.serverModel=this.value;
-      p.settings.serverModelExplicit=true;p.settings.serverModelNoApi311=true;
-      persist();renderAll();renderEvVisual(true);
-      toast("Modelo sem API: "+serverModelLabel(this.value));
-    });}
+    syncEvFotoModelPicker(profile());
     var pc=$("ev-foto-particles");
     if(pc&&!pc.children.length){
       var seed=7,ph="";
@@ -9262,7 +9292,7 @@
   function syncEvModelPicker(){
     var src=$("tech-model-select"),dst=$("ev-model-select");
     if(!src||!dst)return;
-    if(!src.options.length)syncTechModelPicker(profile());
+    syncTechModelPicker(profile());
     var sig=Array.prototype.map.call(src.options,function(o){return o.value+"="+o.textContent;}).join("|");
     if(dst.getAttribute("data-sig")!==sig){
       dst.innerHTML=src.innerHTML;dst.setAttribute("data-sig",sig);
@@ -9933,11 +9963,11 @@
       sel.setAttribute("aria-label",label);sel.title=label;
       // 1.0.390: o rotulo visivel era fixo "MODELO SEM API" no HTML
       // e nunca mudava, mesmo com a chave dele em uso.
-      var lab=document.querySelector('label[for="tech-model-select"]');
-      if(lab)lab.textContent=server?"MODELO SEM API":"MINHA CHAVE DE API";
-      var evLab=document.querySelector(".ev-model-label");
-      if(evLab)evLab.textContent=server?"MODELO SEM API":"MINHA CHAVE DE API";
     }
+    var lab=document.querySelector('label[for="tech-model-select"]');
+    if(lab)lab.textContent=server?"MODELO SEM API":"MINHA CHAVE DE API";
+    var evLab=document.querySelector(".ev-model-label");
+    if(evLab)evLab.textContent=server?"MODELO SEM API":"MINHA CHAVE DE API";
     var val=server?p.settings.serverModel:p.settings.provider;
     if(sel.value!==val&&document.activeElement!==sel)sel.value=val;
     if(name){
@@ -27593,10 +27623,10 @@
           '<p>Use todas as IAs (Muse, Claude, Gemini, Groq e ChatGPT) com as suas próprias chaves. É a opção mais completa para quem já tem chave.</p>'+
           '<button class="btn '+(!server?"":"primary2")+'" id="use-keys" '+(!server?"disabled":"")+'>'+(!server?"Em uso":"Usar minhas chaves")+'</button></div>';
         var usm=body.querySelector("#usage-server-model");
-        if(usm)usm.onchange=function(){p.settings.usageMode="server";p.settings.serverModel=this.value;p.settings.serverModelExplicit=true;p.settings.serverModelNoApi311=true;persist();renderAll();draw();toast("Modelo sem API: "+serverModelLabel(this.value));};
+        if(usm)usm.onchange=function(){p.settings.usageMode="server";p.settings.usageModeManualServer=true;p.settings.usageModeManualServer=true;p.settings.serverModel=this.value;p.settings.serverModelExplicit=true;p.settings.serverModelNoApi311=true;persist();renderAll();draw();toast("Modelo sem API: "+serverModelLabel(this.value));};
         var bs=body.querySelector("#use-server"),bk=body.querySelector("#use-keys");
-        if(bs)bs.onclick=function(){p.settings.usageMode="server";persist();renderAll();draw();toast("Agora você está usando o servidor KorweBot.");};
-        if(bk)bk.onclick=function(){p.settings.usageMode="keys";persist();renderAll();draw();toast("Agora você está usando suas chaves de API.");};
+        if(bs)bs.onclick=function(){p.settings.usageMode="server";p.settings.usageModeManualServer=true;persist();renderAll();draw();toast("Agora você está usando o servidor KorweBot.");};
+        if(bk)bk.onclick=function(){p.settings.usageMode="keys";p.settings.usageModeManualServer=false;persist();renderAll();draw();toast("Agora você está usando suas chaves de API.");};
       }
       draw();
     });
@@ -27627,7 +27657,7 @@
         body.querySelector("#llm-extra").innerHTML="";
       }
       body.querySelector("#llm-server-model").addEventListener("change",function(){
-        p.settings.usageMode="server";p.settings.serverModel=this.value;
+        p.settings.usageMode="server";p.settings.usageModeManualServer=true;p.settings.serverModel=this.value;
         p.settings.serverModelExplicit=true;p.settings.serverModelNoApi311=true;
         persist();renderAll();toast("Modelo sem API: "+serverModelLabel(this.value));
       });
@@ -27642,7 +27672,7 @@
         p.settings.keys[provider]=body.querySelector("#llm-key").value.trim();
         // 1.0.390: salvar chave preenchida liga o modo Minhas chaves
         // na hora (antes ficava no servidor e o canto dizia sem API).
-        if(p.settings.keys[provider])p.settings.usageMode="keys";
+        if(p.settings.keys[provider]){p.settings.usageMode="keys";p.settings.usageModeManualServer=false;}
         persist();renderAll();drawFields();
         toast(p.settings.keys[provider]
           ?("Motor "+PROVIDERS[provider].label+" salvo · usando sua chave, sem servidor")
