@@ -4803,3 +4803,12 @@ body:not(.tech) .composer-note{font-size:.65rem;line-height:1.15}
 .ev-approved-kv span{color:#7fd8ef;text-transform:uppercase;letter-spacing:.1em;font-size:.78em}
 .ev-approved-kv b{color:#dff7ff;font-weight:600;text-align:right;overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap}
+
+/* 1.0.399: seletor de modelo e campo da chave bem grandes no modo simples (Davi: estava muito pequeno) */
+.model-api-row{flex:1 1 100%;display:flex;gap:10px;align-items:stretch;width:100%}
+body:not(.tech) .model-api-row .server-model{flex:1 1 300px;min-width:220px;height:58px;min-height:58px;border-radius:16px;font-size:1.05rem;font-weight:700;padding:.7rem .9rem;cursor:pointer}
+body:not(.tech) #simple-gemini-key{flex:2 1 360px;min-width:240px;height:58px;min-height:58px;border-radius:16px;font-size:1.05rem;padding:.7rem 1rem;background:var(--bg2);border:2px solid var(--accent);color:var(--text)}
+body:not(.tech) #simple-gemini-key[hidden]{display:none!important}
+@media(max-width:760px){.model-api-row{flex-direction:column}body:not(.tech) .model-api-row .server-model,body:not(.tech) #simple-gemini-key{flex:1 1 auto;width:100%;min-width:0;height:60px;min-height:60px;font-size:1.05rem}}
+
+body:not(.tech) .input-row{flex-wrap:wrap}
